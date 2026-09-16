@@ -36,6 +36,7 @@ interface StrategyCatalogItem {
   description: string;
   action: string;
   triggerCondition: string;
+  badgeLabel: string;
   badgeColor: string;
 }
 
@@ -43,52 +44,70 @@ const STRATEGY_CATALOG: Record<string, StrategyCatalogItem> = {
   credential_decoy: {
     id: 'credential_decoy',
     name: 'Synthetic Credential Decoy',
-    description: 'Deploys fake AWS IAM keys, service account credentials, and database passwords when credential probing or harvesting is detected.',
+    description: 'Generates synthetic AWS IAM keys, service account credentials, and database passwords when credential probing or harvesting is detected.',
     action: 'Synthetic credentials presented in output / canary cloud key generated',
     triggerCondition: 'Adversary accesses config files or runs credential hunting commands',
+    badgeLabel: 'AVAILABLE STRATEGY',
     badgeColor: 'border-amber-500/40 text-amber-300 bg-amber-950/40',
   },
   system_emulation: {
     id: 'system_emulation',
     name: 'Synthetic Host Architecture',
-    description: 'Presents simulated kernel versions, hardware topology, and enterprise hostnames to prolong adversary reconnaissance.',
+    description: 'Presents simulated kernel versions, hardware topology, and enterprise hostnames within honeypot shell.',
     action: 'Emulated uname/hostname/os-release responses tailored to Linux enterprise targets',
     triggerCondition: 'Adversary executes system/OS discovery commands',
+    badgeLabel: 'HOST EMULATION',
     badgeColor: 'border-cyan-500/40 text-cyan-300 bg-cyan-950/40',
   },
   delay_injection: {
     id: 'delay_injection',
     name: 'Latency & Throttle Injection',
-    description: 'Introduces micro-delays on command execution to disrupt automated botnet scripts and rate-limit credential sprayers.',
-    action: 'Artificial 250ms - 1500ms execution latency injected per command',
+    description: 'Execution pacing policy configured to disrupt automated botnet scripts and rate-limit credential sprayers.',
+    action: 'Simulated execution latency injected per automated probe',
     triggerCondition: 'High-frequency automated probing detected',
+    badgeLabel: 'CONFIGURED POLICY',
     badgeColor: 'border-blue-500/40 text-blue-300 bg-blue-950/40',
   },
   decoy_storage: {
     id: 'decoy_storage',
     name: 'Decoy Cloud Asset & Honey-Bucket',
-    description: 'Simulates accessible S3 buckets, blob storage, and internal company repositories containing watermarked canary files.',
+    description: 'Simulates accessible S3 buckets and internal repositories containing watermarked canary files in adaptive engine.',
     action: 'Synthetic storage manifests generated with tracking beacons',
     triggerCondition: 'Adversary executes cloud CLI or data exfiltration commands',
+    badgeLabel: 'AVAILABLE STRATEGY',
     badgeColor: 'border-purple-500/40 text-purple-300 bg-purple-950/40',
   },
   containment_isolation: {
     id: 'containment_isolation',
     name: 'Containment & Session Sandboxing',
-    description: 'Restricts adversary command execution to a completely isolated in-memory sandbox upon destructive action.',
-    action: 'Simulated command execution with isolated virtual file system',
-    triggerCondition: 'Dangerous privilege escalation or root-kit installation detected',
+    description: 'Restricts adversary command execution to an isolated in-memory honeypot container boundary.',
+    action: 'Container-level isolation enclosing all socket and process interactions',
+    triggerCondition: 'Privilege escalation attempt or exploit syntax detected',
+    badgeLabel: 'ACTIVE ISOLATION',
     badgeColor: 'border-rose-500/40 text-rose-300 bg-rose-950/40',
   },
   passive_monitoring: {
     id: 'passive_monitoring',
-    name: 'Passive Telemetry & Profiling (Fallback)',
+    name: 'Passive Telemetry & Profiling (Baseline)',
     description: 'Default baseline policy recording all raw keystrokes, timing, and network sockets without active decoy response.',
     action: 'Session logged to ClickHouse, mapped to MITRE ATT&CK',
     triggerCondition: 'General baseline connection / unclassified intent',
+    badgeLabel: 'ACTIVE BASELINE',
     badgeColor: 'border-slate-500/40 text-slate-300 bg-slate-900',
   },
 };
+
+const BASELINE_CAPABILITIES: StrategyCatalogItem[] = [
+  STRATEGY_CATALOG.system_emulation,
+  STRATEGY_CATALOG.containment_isolation,
+  STRATEGY_CATALOG.passive_monitoring,
+];
+
+const DYNAMIC_STRATEGIES: StrategyCatalogItem[] = [
+  STRATEGY_CATALOG.credential_decoy,
+  STRATEGY_CATALOG.decoy_storage,
+  STRATEGY_CATALOG.delay_injection,
+];
 
 function determineDeceptionDecision(intent: string, skillLevel: number, commandCount: number) {
   const norm = intent.toLowerCase();
@@ -97,6 +116,7 @@ function determineDeceptionDecision(intent: string, skillLevel: number, commandC
       strategy: STRATEGY_CATALOG.credential_decoy,
       trigger: 'Repeated credential probing / password file access',
       action: 'Presented synthetic AWS/SSH credential decoys with canary token',
+      result: 'Decoy Canary Delivered',
       rationale: 'Attacker demonstrated credential-hunting behavior; deploying decoys monitors exfiltration destinations.',
       isFallback: false,
     };
@@ -106,6 +126,7 @@ function determineDeceptionDecision(intent: string, skillLevel: number, commandC
       strategy: STRATEGY_CATALOG.system_emulation,
       trigger: 'OS & environment enumeration commands executed',
       action: 'Rendered emulated enterprise Linux system responses',
+      result: 'Host Emulation Delivered',
       rationale: 'Attacker probing system capabilities; emulating a high-value host keeps the adversary engaged.',
       isFallback: false,
     };
@@ -115,6 +136,7 @@ function determineDeceptionDecision(intent: string, skillLevel: number, commandC
       strategy: STRATEGY_CATALOG.decoy_storage,
       trigger: 'Storage access or data staged for exfiltration',
       action: 'Exposed synthetic cloud storage honey-file with tracking beacon',
+      result: 'Canary Storage Exposed',
       rationale: 'Data exfiltration intent identified; canary files allow tracking adversary infrastructure.',
       isFallback: false,
     };
@@ -124,30 +146,34 @@ function determineDeceptionDecision(intent: string, skillLevel: number, commandC
       strategy: STRATEGY_CATALOG.containment_isolation,
       trigger: 'High-risk privilege escalation attempt or exploit syntax',
       action: 'Contained session to sandboxed in-memory dummy container',
+      result: 'Isolation Enforced',
       rationale: 'High threat adversary detected; sandboxing protects host while capturing zero-day payloads.',
       isFallback: false,
     };
   }
 
-  // Fallback
+  // Fallback / Baseline
   return {
     strategy: STRATEGY_CATALOG.passive_monitoring,
     trigger: commandCount > 0 ? 'General shell command sequence' : 'Connection handshake without interactive shell',
     action: 'Telemetry bus streaming & MITRE ATT&CK extraction',
+    result: 'Honeypot Isolation Maintained',
     rationale: 'Insufficient specialized intent signatures matched; fallback passive profiling engaged.',
     isFallback: true,
   };
 }
 
 export default function AdaptationsPage() {
-  const { sessions, fetchSessions, timeWindowHours } = useDashboardStore();
+  const { sessions, fetchSessions, stats, fetchStats, timeWindowHours } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStrategy, setFilterStrategy] = useState<string>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'fallback' | 'passive'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     fetchSessions({ hours: timeWindowHours, limit: 300 });
-  }, [fetchSessions, timeWindowHours]);
+    fetchStats(timeWindowHours);
+  }, [fetchSessions, fetchStats, timeWindowHours]);
 
   const copyToClipboard = useCallback(async (text: string, key: string) => {
     const ok = await safeCopyToClipboard(text);
@@ -166,7 +192,14 @@ export default function AdaptationsPage() {
         s.command_count || s.commands_executed || 0
       );
       const threat = evaluateThreat(s.threat_score ?? s.skill_level ?? 0);
-      const intentInfo = normalizeIntent(s.intent);
+      const intentInfo = normalizeIntent(s.intent, s.command_count || s.commands_executed || 0);
+
+      // Consistent threat tier label and rationale
+      const isUnassessed = (s.skill_level ?? 0) === 0 && (s.threat_score ?? 0) === 0;
+      const threatLabel = isUnassessed ? 'UNCLASSIFIED' : threat.label.toUpperCase();
+      const threatTierText = isUnassessed
+        ? 'UNCLASSIFIED (0/10 - Raw Telemetry)'
+        : `${threatLabel} (${s.skill_level ?? 1}/10)`;
 
       return {
         session_id: s.session_id,
@@ -175,13 +208,23 @@ export default function AdaptationsPage() {
         timestamp: s.start_time,
         command_count: s.command_count || s.commands_executed || 0,
         intent: intentInfo.label,
-        threat_level: threat.label.toUpperCase(),
+        threat_level: threatLabel,
         threat_badge: threat.badgeClass,
+        threat_tier_text: threatTierText,
         skill_level: s.skill_level ?? 0,
         ...decision,
       };
     });
   }, [sessions]);
+
+  // Counts for quick filter pills:
+  // Active Deception strictly counts only sessions where a dynamic strategy was triggered (excludes baseline platform telemetry)
+  const counts = useMemo(() => {
+    const active = decisionsList.filter((d) => !d.isFallback && d.strategy.id !== 'passive_monitoring').length;
+    const fallback = decisionsList.filter((d) => d.isFallback).length;
+    const passive = decisionsList.filter((d) => d.strategy.id === 'passive_monitoring').length;
+    return { all: decisionsList.length, active, fallback, passive };
+  }, [decisionsList]);
 
   const filteredDecisions = useMemo(() => {
     return decisionsList.filter((d) => {
@@ -192,15 +235,23 @@ export default function AdaptationsPage() {
         d.session_id.toLowerCase().includes(q) ||
         d.intent.toLowerCase().includes(q);
 
+      // Quick tab filter: ACTIVE DECEPTION strictly isolates dynamic adaptations
+      if (activeTab === 'active' && (d.isFallback || d.strategy.id === 'passive_monitoring')) return false;
+      if (activeTab === 'fallback' && !d.isFallback) return false;
+      if (activeTab === 'passive' && d.strategy.id !== 'passive_monitoring') return false;
+
+      // Strategy dropdown filter
       const matchesStrategy =
         filterStrategy === 'all' ||
-        (filterStrategy === 'active' && !d.isFallback) ||
+        (filterStrategy === 'active' && !d.isFallback && d.strategy.id !== 'passive_monitoring') ||
         (filterStrategy === 'fallback' && d.isFallback) ||
         d.strategy.id === filterStrategy;
 
       return matchesSearch && matchesStrategy;
     });
-  }, [decisionsList, searchQuery, filterStrategy]);
+  }, [decisionsList, searchQuery, activeTab, filterStrategy]);
+
+  const totalSessionsCount = stats?.total_sessions || decisionsList.length;
 
   return (
     <div className="space-y-6 font-mono pb-12">
@@ -212,13 +263,16 @@ export default function AdaptationsPage() {
             <span>ADAPTIVE DECEPTION COMMAND & DECISION LOGS</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Dynamic policy decisions, synthetic decoy deployments, and full reasoning chains ({timeWindowHours >= 87600 ? 'All-Time' : `Last ${timeWindowHours}h`})
+            Policy decisions, fallback handling, and deception action rationale ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <button
-            onClick={() => fetchSessions({ hours: timeWindowHours, limit: 300 })}
+            onClick={() => {
+              fetchSessions({ hours: timeWindowHours, limit: 300 });
+              fetchStats(timeWindowHours);
+            }}
             className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
             title="Refresh adaptation decisions"
           >
@@ -227,23 +281,63 @@ export default function AdaptationsPage() {
         </div>
       </div>
 
-      {/* Autonomous Strategy Catalog */}
+      {/* Platform Baseline Capabilities */}
       <div className="space-y-3">
-        <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-          <Shield className="w-4 h-4 text-cyan-400" />
-          <span>DECEPTION STRATEGY REPERTOIRE</span>
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+          <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <Shield className="w-4 h-4 text-cyan-400" />
+            <span>PLATFORM BASELINE CAPABILITIES (CONTINUOUS DECEPTION RUNTIME)</span>
+          </h2>
+          <span className="text-[10px] text-slate-400">
+            Active across all sessions by honeypot sandbox &amp; telemetry architecture
+          </span>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {Object.values(STRATEGY_CATALOG).map((strat) => (
+          {BASELINE_CAPABILITIES.map((strat) => (
             <div
               key={strat.id}
               className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-white">{strat.name}</span>
-                <span className={cn('px-2 py-0.5 rounded text-[9px] font-bold border', strat.badgeColor)}>
-                  {strat.id === 'passive_monitoring' ? 'BASELINE' : 'ACTIVE DECOY'}
+                <span className={cn('px-2 py-0.5 rounded text-[9px] font-bold border whitespace-nowrap', strat.badgeColor)}>
+                  {strat.badgeLabel}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                {strat.description}
+              </p>
+              <div className="text-[10px] text-slate-500 pt-1 border-t border-cyan-500/10">
+                <span className="text-slate-400 font-semibold">Scope:</span> {strat.triggerCondition}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Dynamic Adaptive Deception Strategies */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+          <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <Zap className="w-4 h-4 text-purple-400" />
+            <span>DYNAMIC ADAPTIVE DECEPTION STRATEGIES (CONDITIONAL POLICIES)</span>
+          </h2>
+          <span className="text-[10px] text-slate-400">
+            Invoked dynamically when adversary intent signatures are classified
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {DYNAMIC_STRATEGIES.map((strat) => (
+            <div
+              key={strat.id}
+              className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">{strat.name}</span>
+                <span className={cn('px-2 py-0.5 rounded text-[9px] font-bold border whitespace-nowrap', strat.badgeColor)}>
+                  {strat.badgeLabel}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 leading-relaxed">
@@ -259,6 +353,64 @@ export default function AdaptationsPage() {
 
       {/* Deception Decision Records */}
       <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-1">
+          <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-cyan-400" />
+            <span>SESSION ADAPTIVE DECISION &amp; POLICY AUDIT LOGS</span>
+          </h2>
+          <span className="text-[10px] text-slate-400">
+            Dynamic adaptations evaluated per session vs. baseline fallback telemetry
+          </span>
+        </div>
+        {/* Quick Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setActiveTab('all')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
+              activeTab === 'all'
+                ? 'bg-cyan-950/60 border-cyan-400 text-cyan-200 shadow-sm shadow-cyan-950/50'
+                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+            )}
+          >
+            ALL DECISIONS ({counts.all})
+          </button>
+          <button
+            onClick={() => setActiveTab('active')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
+              activeTab === 'active'
+                ? 'bg-purple-950/60 border-purple-400 text-purple-200 shadow-sm shadow-purple-950/50'
+                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+            )}
+          >
+            ACTIVE DECEPTION ({counts.active})
+          </button>
+          <button
+            onClick={() => setActiveTab('fallback')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
+              activeTab === 'fallback'
+                ? 'bg-slate-800 border-slate-600 text-white'
+                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+            )}
+          >
+            FALLBACK POLICY ({counts.fallback})
+          </button>
+          <button
+            onClick={() => setActiveTab('passive')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
+              activeTab === 'passive'
+                ? 'bg-blue-950/60 border-blue-400 text-blue-200'
+                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+            )}
+          >
+            PASSIVE TELEMETRY ({counts.passive})
+          </button>
+        </div>
+
+        {/* Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#070e22] p-3.5 rounded-xl border border-cyan-500/20">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
@@ -277,15 +429,15 @@ export default function AdaptationsPage() {
               onChange={(e) => setFilterStrategy(e.target.value)}
               className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
-              <option value="all">All Policy Decisions</option>
+              <option value="all">All Strategies</option>
               <option value="active">Active Decoy Responses Only</option>
               <option value="fallback">Fallback Baseline Policies</option>
               <option value="credential_decoy">Credential Decoy Strategy</option>
               <option value="system_emulation">System Emulation Strategy</option>
               <option value="containment_isolation">Containment Isolation</option>
             </select>
-            <div className="text-xs text-slate-400">
-              <span className="text-cyan-300 font-bold">{filteredDecisions.length}</span> Records
+            <div className="text-xs text-slate-400 whitespace-nowrap">
+              Showing <span className="text-cyan-300 font-bold">{filteredDecisions.length}</span> of {totalSessionsCount} Decisions
             </div>
           </div>
         </div>
@@ -300,7 +452,12 @@ export default function AdaptationsPage() {
             filteredDecisions.slice(0, 30).map((d) => (
               <div
                 key={d.session_id}
-                className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3 hover:border-cyan-500/40 transition-all"
+                className={cn(
+                  'p-4 rounded-xl border space-y-3 transition-all',
+                  d.isFallback
+                    ? 'bg-[#060b18] border-cyan-500/15 hover:border-cyan-500/30'
+                    : 'bg-[#070e22] border-purple-500/30 hover:border-purple-500/50 shadow-sm shadow-purple-950/30'
+                )}
               >
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-cyan-500/15">
@@ -332,45 +489,45 @@ export default function AdaptationsPage() {
                   </div>
                 </div>
 
-                {/* Reasoning Chain Flow: OBSERVED -> CLASSIFIED -> THREAT -> POLICY -> ACTION -> RESULT */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 text-xs">
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
+                {/* Deception Decision Flow: OBSERVED -> CLASSIFIED -> THREAT -> TRIGGER -> ACTION -> RESULT */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">1. OBSERVED</span>
-                    <span className="font-bold text-slate-200 mt-0.5 block truncate">
+                    <span className="font-bold text-slate-200 mt-1 block break-words">
                       {d.command_count > 0 ? `${d.command_count} Commands` : 'Auth Connection'}
                     </span>
                   </div>
 
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">2. CLASSIFIED</span>
-                    <span className="font-bold text-cyan-300 mt-0.5 block truncate">{d.intent}</span>
+                    <span className="font-bold text-cyan-300 mt-1 block break-words">{d.intent}</span>
                   </div>
 
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.threat_tier_text}>
                     <span className="text-[9px] text-slate-500 uppercase block">3. THREAT TIER</span>
-                    <span className={cn('font-bold mt-0.5 block text-[11px]', d.threat_badge)}>
-                      {d.threat_level} ({d.skill_level}/10)
+                    <span className={cn('font-bold mt-1 block text-[11px] break-words', d.threat_badge)}>
+                      {d.threat_tier_text}
                     </span>
                   </div>
 
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.trigger}>
                     <span className="text-[9px] text-slate-500 uppercase block">4. TRIGGER</span>
-                    <span className="font-bold text-amber-300 mt-0.5 block truncate" title={d.trigger}>
+                    <span className="font-bold text-amber-300 mt-1 block text-[11px] leading-snug break-words">
                       {d.trigger}
                     </span>
                   </div>
 
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
-                    <span className="text-[9px] text-slate-500 uppercase block">5. ACTION DEPLOYED</span>
-                    <span className="font-bold text-purple-300 mt-0.5 block truncate" title={d.action}>
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.action}>
+                    <span className="text-[9px] text-slate-500 uppercase block">5. POLICY ACTION</span>
+                    <span className="font-bold text-purple-300 mt-1 block text-[11px] leading-snug break-words">
                       {d.action}
                     </span>
                   </div>
 
-                  <div className="p-2 rounded bg-[#040816] border border-cyan-500/10">
+                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">6. RESULT</span>
-                    <span className="font-bold text-emerald-400 mt-0.5 block truncate">
-                      Containment Sustained
+                    <span className="font-bold text-emerald-400 mt-1 block text-[11px] leading-snug break-words">
+                      {d.result}
                     </span>
                   </div>
                 </div>

@@ -2540,6 +2540,40 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("no persistence occurred", res.risk_assessment.contextual_impact.lower())
             self.assertIn("no evidence of persistence was observed", res.risk_assessment.contextual_impact.lower())
 
+    async def test_get_technique_sessions_endpoint(self):
+        """Verify /mitre/techniques/{technique_id}/sessions fetches historical sessions for a technique."""
+        mock_res_sids = MagicMock()
+        mock_res_sids.named_results.return_value = [{"session_id": "sess_1082_a"}]
+        mock_res_sess = MagicMock()
+        mock_res_sess.named_results.return_value = [{
+            "session_id": "sess_1082_a",
+            "attacker_ip": "1.2.3.4",
+            "country": "KR",
+            "start_time": "2026-03-01 10:00:00",
+            "end_time": "2026-03-01 10:05:00",
+            "intent": "discovery",
+            "skill_level": 4,
+        }]
+        self.mock_ch.query.side_effect = [mock_res_sids, mock_res_sess]
+
+        res = await api_main.get_technique_sessions("T1082", limit=10)
+        self.assertEqual(len(res), 1)
+        self.assertEqual(res[0]["session_id"], "sess_1082_a")
+        self.assertEqual(res[0]["attacker_ip"], "1.2.3.4")
+        self.assertEqual(res[0]["intent"], "discovery")
+
+    async def test_list_auth_attempts_all_time_no_timestamp_clause(self):
+        """Verify list_auth_attempts with hours >= 87600 omits restrictive timestamp clause."""
+        mock_res = MagicMock()
+        mock_res.named_results.return_value = []
+        self.mock_ch.query.return_value = mock_res
+
+        await api_main.list_auth_attempts(hours=87600, limit=50)
+        call_sql = str(self.mock_ch.query.call_args[0][0])
+        self.assertNotIn("timestamp >=", call_sql)
+        self.assertIn("1=1", call_sql)
+
+
 
 
 

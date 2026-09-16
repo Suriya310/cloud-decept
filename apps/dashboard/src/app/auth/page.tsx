@@ -25,7 +25,17 @@ import { safeCopyToClipboard } from '@/lib/clipboard';
 import { getCountryName } from '@/lib/countries';
 
 export default function AuthenticationForensicsPage() {
-  const { globalAuth, globalAuthLoading, fetchGlobalAuth, authStats, fetchAuthStats, timeWindowHours } = useDashboardStore();
+  const {
+    globalAuth,
+    globalAuthLoading,
+    globalAuthError,
+    fetchGlobalAuth,
+    authStats,
+    authStatsLoading,
+    authStatsError,
+    fetchAuthStats,
+    timeWindowHours,
+  } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -70,38 +80,61 @@ export default function AuthenticationForensicsPage() {
     });
   }, [globalAuth, searchQuery, statusFilter]);
 
-  // Aggregate stats (authoritative queries, falling back to filtered table only during active search)
+  // Determine explicit telemetry states
   const isFiltered = Boolean(searchQuery || statusFilter !== 'all');
+  const isApiError = Boolean((authStatsError || globalAuthError) && !authStats && (!globalAuth || globalAuth.length === 0));
+  const isLoading = (authStatsLoading || globalAuthLoading) && !authStats && (!globalAuth || globalAuth.length === 0);
 
-  const totalProbes = isFiltered
+  // Authoritative metrics vs filtered subsets
+  const totalEventsVal: number | null = isFiltered
     ? filteredAuth.length
-    : (authStats?.total_probes && authStats.total_probes > 0
-        ? authStats.total_probes
-        : filteredAuth.length);
+    : authStats
+    ? authStats.total_probes
+    : globalAuth && globalAuth.length > 0
+    ? globalAuth.length
+    : isApiError
+    ? null
+    : 0;
 
-  const authenticatedSessions = isFiltered
+  const authSessionsVal: number | null = isFiltered
     ? filteredAuth.filter((a) => a.success).length
-    : (authStats?.authenticated_sessions && authStats.authenticated_sessions > 0
-        ? authStats.authenticated_sessions
-        : filteredAuth.filter((a) => a.success).length);
+    : authStats
+    ? authStats.authenticated_sessions
+    : globalAuth && globalAuth.length > 0
+    ? filteredAuth.filter((a) => a.success).length
+    : isApiError
+    ? null
+    : 0;
 
-  const uniqueSources = isFiltered
+  const uniqueSourcesVal: number | null = isFiltered
     ? new Set(filteredAuth.map((a) => a.attacker_ip || a.src_ip || 'unknown')).size
-    : (authStats?.unique_sources && authStats.unique_sources > 0
-        ? authStats.unique_sources
-        : new Set(filteredAuth.map((a) => a.attacker_ip || a.src_ip || 'unknown')).size);
+    : authStats
+    ? authStats.unique_sources
+    : globalAuth && globalAuth.length > 0
+    ? new Set(filteredAuth.map((a) => a.attacker_ip || a.src_ip || 'unknown')).size
+    : isApiError
+    ? null
+    : 0;
 
-  const uniqueUsernames = isFiltered
+  const uniqueUsernamesVal: number | null = isFiltered
     ? new Set(filteredAuth.map((a) => a.username?.trim()).filter(Boolean)).size
-    : (authStats?.unique_usernames && authStats.unique_usernames > 0
-        ? authStats.unique_usernames
-        : new Set(filteredAuth.map((a) => a.username?.trim()).filter(Boolean)).size);
+    : authStats
+    ? authStats.unique_usernames
+    : globalAuth && globalAuth.length > 0
+    ? new Set(filteredAuth.map((a) => a.username?.trim()).filter(Boolean)).size
+    : isApiError
+    ? null
+    : 0;
 
-  const uniquePasswords = isFiltered
+  const uniquePasswordsVal: number | null = isFiltered
     ? new Set(filteredAuth.map((a) => a.password?.trim()).filter(Boolean)).size
-    : (authStats?.unique_passwords && authStats.unique_passwords > 0
-        ? authStats.unique_passwords
-        : new Set(filteredAuth.map((a) => a.password?.trim()).filter(Boolean)).size);
+    : authStats
+    ? authStats.unique_passwords
+    : globalAuth && globalAuth.length > 0
+    ? new Set(filteredAuth.map((a) => a.password?.trim()).filter(Boolean)).size
+    : isApiError
+    ? null
+    : 0;
 
   // Top Targeted Usernames (filtered blanks/placeholders)
   const topUsernames = useMemo(() => {
@@ -174,6 +207,12 @@ export default function AuthenticationForensicsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const formatKpi = (val: number | null) => {
+    if (isLoading) return '...';
+    if (val === null) return '—';
+    return val.toLocaleString();
+  };
+
   return (
     <div className="space-y-5 font-mono pb-12">
       {/* Header */}
@@ -197,17 +236,39 @@ export default function AuthenticationForensicsPage() {
             className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 transition-all"
             title="Refresh authentication events"
           >
-            <RefreshCw className={cn('w-4 h-4 text-cyan-400', globalAuthLoading && 'animate-spin')} />
+            <RefreshCw className={cn('w-4 h-4 text-cyan-400', (globalAuthLoading || authStatsLoading) && 'animate-spin')} />
           </button>
           <button
             onClick={exportToCSV}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 transition-all"
+            disabled={filteredAuth.length === 0}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 transition-all disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
             <span>EXPORT CSV</span>
           </button>
         </div>
       </div>
+
+      {/* Local API Error / Data Unavailable Notice */}
+      {isApiError && (
+        <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span>
+              <strong>AUTH DATA UNAVAILABLE:</strong> Authentication telemetry could not be loaded from ClickHouse. Displaying unavailable status.
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              fetchGlobalAuth({ hours: timeWindowHours, limit: 300 });
+              fetchAuthStats(timeWindowHours);
+            }}
+            className="px-2.5 py-1 rounded bg-amber-900/60 border border-amber-500/50 text-[11px] font-bold text-amber-200 hover:bg-amber-800 transition-all w-fit"
+          >
+            Retry Telemetry Fetch
+          </button>
+        </div>
+      )}
 
       {/* Policy Notice Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#070e22] border border-cyan-500/20 text-xs">
@@ -223,31 +284,39 @@ export default function AuthenticationForensicsPage() {
       {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
-          <span className="text-[10px] text-slate-400 uppercase">AUTH PROBES LOGGED</span>
-          <div className="text-xl font-bold text-white mt-1">{totalProbes.toLocaleString()}</div>
-          <span className="text-[9px] text-slate-500">{isFiltered ? 'Matching Filter Query' : 'Total Ingested Events'}</span>
+          <span className="text-[10px] text-slate-400 uppercase">AUTHENTICATION EVENTS</span>
+          <div className="text-xl font-bold text-white mt-1">{formatKpi(totalEventsVal)}</div>
+          <span className="text-[9px] text-slate-500">
+            {isFiltered ? 'Matching Filter Query' : isApiError ? 'Telemetry Unavailable' : 'Total Ingested Events'}
+          </span>
         </div>
         <div className="p-3 rounded-xl bg-[#070e22] border border-emerald-500/30">
           <span className="text-[10px] text-emerald-400 uppercase font-bold">AUTHENTICATED SESSIONS</span>
-          <div className="text-xl font-bold text-emerald-400 mt-1">{authenticatedSessions.toLocaleString()}</div>
+          <div className="text-xl font-bold text-emerald-400 mt-1">{formatKpi(authSessionsVal)}</div>
           <span className="text-[9px] text-emerald-500/80">
-            Session-Level Verified Access
+            {isApiError ? 'Telemetry Unavailable' : 'Session-Level Verified Access'}
           </span>
         </div>
         <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE AUTH SOURCES</span>
-          <div className="text-xl font-bold text-cyan-300 mt-1">{uniqueSources.toLocaleString()}</div>
-          <span className="text-[9px] text-slate-500">Distinct Originating IPs</span>
+          <div className="text-xl font-bold text-cyan-300 mt-1">{formatKpi(uniqueSourcesVal)}</div>
+          <span className="text-[9px] text-slate-500">
+            {isApiError ? 'Telemetry Unavailable' : 'Distinct Originating IPs'}
+          </span>
         </div>
         <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE USERNAMES</span>
-          <div className="text-xl font-bold text-white mt-1">{uniqueUsernames.toLocaleString()}</div>
-          <span className="text-[9px] text-slate-500">Targeted Account Identifiers</span>
+          <div className="text-xl font-bold text-white mt-1">{formatKpi(uniqueUsernamesVal)}</div>
+          <span className="text-[9px] text-slate-500">
+            {isApiError ? 'Telemetry Unavailable' : 'Targeted Account Identifiers'}
+          </span>
         </div>
         <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE PASSWORDS</span>
-          <div className="text-xl font-bold text-amber-300 mt-1">{uniquePasswords.toLocaleString()}</div>
-          <span className="text-[9px] text-slate-500">Observed Password Values</span>
+          <div className="text-xl font-bold text-amber-300 mt-1">{formatKpi(uniquePasswordsVal)}</div>
+          <span className="text-[9px] text-slate-500">
+            {isApiError ? 'Telemetry Unavailable' : 'Observed Password Values'}
+          </span>
         </div>
       </div>
 
@@ -360,10 +429,40 @@ export default function AuthenticationForensicsPage() {
                     Querying ClickHouse auth attempts...
                   </td>
                 </tr>
+              ) : isApiError ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <div className="max-w-md mx-auto space-y-2">
+                      <div className="text-amber-400 font-bold text-sm">Authentication telemetry could not be loaded.</div>
+                      <p className="text-xs text-slate-500">The telemetry endpoint encountered an error while communicating with the backend datastore.</p>
+                      <button
+                        onClick={() => {
+                          fetchGlobalAuth({ hours: timeWindowHours, limit: 300 });
+                          fetchAuthStats(timeWindowHours);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/30 text-cyan-300 hover:border-cyan-400 text-xs font-mono mt-2"
+                      >
+                        Retry Loading
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : isFiltered ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <div className="text-slate-400">No authentication activity matched the selected filters.</div>
+                    <button
+                      onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}
+                      className="text-xs text-cyan-400 underline mt-1"
+                    >
+                      Clear search and filter criteria
+                    </button>
+                  </td>
+                </tr>
               ) : filteredAuth.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-500">
-                    No authentication events match this query. External connection probes did not issue credentials in this scope.
+                    No authentication events match this scope. External connection probes did not issue credentials in this scope.
                   </td>
                 </tr>
               ) : (

@@ -127,15 +127,32 @@ export function Header() {
           </div>
 
           {/* System API Status */}
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#070e22] border border-cyan-500/20">
+          <div
+            className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#070e22] border border-cyan-500/20"
+            title={
+              connectionStatus?.status === 'healthy'
+                ? 'Backend API and all datastores (ClickHouse, Postgres, Redis) healthy'
+                : connectionStatus?.status === 'degraded'
+                ? 'Backend operational with degraded datastore dependency'
+                : 'Backend API healthcheck endpoint unreachable'
+            }
+          >
             <span
               className={cn(
                 'w-2 h-2 rounded-full',
-                isApiHealthy ? 'bg-emerald-400' : 'bg-rose-500'
+                connectionStatus?.status === 'healthy'
+                  ? 'bg-emerald-400'
+                  : connectionStatus?.status === 'degraded'
+                  ? 'bg-amber-400'
+                  : 'bg-rose-500'
               )}
             />
             <span className="text-[11px] font-mono font-bold tracking-wider text-slate-300 uppercase hidden lg:block">
-              {isApiHealthy ? 'SYSTEM OPERATIONAL' : 'SYSTEM DISCONNECTED'}
+              {connectionStatus?.status === 'healthy'
+                ? 'SYSTEM OPERATIONAL'
+                : connectionStatus?.status === 'degraded'
+                ? 'SYSTEM DEGRADED'
+                : 'BACKEND DISCONNECTED'}
             </span>
           </div>
 

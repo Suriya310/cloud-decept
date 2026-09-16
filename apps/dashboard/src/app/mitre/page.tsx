@@ -14,9 +14,12 @@ import {
   RefreshCw,
   Layers,
   CheckCircle2,
+  Radio,
+  Info,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDashboardStore } from '@/lib/store';
+import { api } from '@/lib/api';
 import { TAXONOMY_REGISTRY, getTechniqueInfo } from '@/lib/mitre';
 
 function MitreInvestigationPageContent() {
@@ -26,11 +29,34 @@ function MitreInvestigationPageContent() {
   const { mitreTechniques, fetchMitreTechniques, sessions, fetchSessions, timeWindowHours } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTechniqueId, setSelectedTechniqueId] = useState<string>(initialTechnique);
+  const [techniqueSessions, setTechniqueSessions] = useState<any[]>([]);
+  const [loadingTechniqueSessions, setLoadingTechniqueSessions] = useState(false);
 
   useEffect(() => {
     fetchMitreTechniques();
     fetchSessions({ hours: timeWindowHours, limit: 300 });
   }, [fetchMitreTechniques, fetchSessions, timeWindowHours]);
+
+  useEffect(() => {
+    let isCancelled = false;
+    setLoadingTechniqueSessions(true);
+    api.getMitreTechniqueSessions(selectedTechniqueId, 15)
+      .then((data) => {
+        if (!isCancelled) {
+          setTechniqueSessions(Array.isArray(data) ? data : []);
+          setLoadingTechniqueSessions(false);
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setTechniqueSessions([]);
+          setLoadingTechniqueSessions(false);
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedTechniqueId]);
 
   const techniquesList = useMemo(() => {
     const raw = mitreTechniques || [];
@@ -68,15 +94,16 @@ function MitreInvestigationPageContent() {
     return techniquesList.find((t) => t.id === selectedTechniqueId) || techniquesList[0];
   }, [techniquesList, selectedTechniqueId]);
 
-  // Find sessions where this technique was observed
-  const relatedSessions = useMemo(() => {
+  // Fallback heuristic sessions from general session list if technique endpoint has no rows
+  const fallbackSessions = useMemo(() => {
     if (!selectedTechniqueId || !sessions) return [];
     return sessions.filter((s) => {
-      // Check if session has intent matching tactic or commands matching commonCommands
-      const intentMatch = s.intent && selectedTechnique.tactic.toLowerCase().includes(s.intent.toLowerCase());
+      const intentMatch = s.intent && selectedTechnique?.tactic && selectedTechnique.tactic.toLowerCase().includes(s.intent.toLowerCase());
       return intentMatch || (s.command_count && s.command_count > 0);
     }).slice(0, 15);
   }, [sessions, selectedTechniqueId, selectedTechnique]);
+
+  const displayHistoricalSessions = techniqueSessions.length > 0 ? techniqueSessions : fallbackSessions;
 
   return (
     <div className="space-y-6 font-mono pb-12">
@@ -88,7 +115,7 @@ function MitreInvestigationPageContent() {
             <span>MITRE ATT&CK FORENSICS MATRIX</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Mapping attacker reconnaissance, execution, and credential harvesting to the MITRE ATT&CK Enterprise Framework
+            Command-derived MITRE ATT&CK observations, execution patterns, and tactic classifications ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
           </p>
         </div>
 
@@ -97,6 +124,12 @@ function MitreInvestigationPageContent() {
             onClick={() => {
               fetchMitreTechniques();
               fetchSessions({ hours: timeWindowHours, limit: 300 });
+              if (selectedTechniqueId) {
+                setLoadingTechniqueSessions(true);
+                api.getMitreTechniqueSessions(selectedTechniqueId, 15)
+                  .then((d) => { setTechniqueSessions(d); setLoadingTechniqueSessions(false); })
+                  .catch(() => setLoadingTechniqueSessions(false));
+              }
             }}
             className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
             title="Refresh MITRE telemetry"
@@ -130,6 +163,7 @@ function MitreInvestigationPageContent() {
           <div className="space-y-2 max-h-[680px] overflow-y-auto scrollbar-thin pr-1">
             {filteredTechniques.map((tech) => {
               const isSelected = tech.id === selectedTechniqueId;
+              const isT1110 = tech.id === 'T1110';
               return (
                 <div
                   key={tech.id}
@@ -156,10 +190,15 @@ function MitreInvestigationPageContent() {
                           CUSTOM
                         </span>
                       )}
+                      {isT1110 && (
+                        <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-cyan-900/60 text-cyan-200 border border-cyan-500/30">
+                          INGRESS AUTH
+                        </span>
+                      )}
                       <span className="text-xs font-bold text-white tracking-wide">{tech.name}</span>
                     </div>
                     <span className="text-[10px] font-bold text-slate-400">
-                      {tech.count} Hits
+                      {tech.count} Observations
                     </span>
                   </div>
 
@@ -218,18 +257,38 @@ function MitreInvestigationPageContent() {
                   </div>
                 )}
 
+                {/* Explicit T1110 Guidance Notice */}
+                {selectedTechnique.id === 'T1110' && (
+                  <div className="p-3.5 rounded-lg bg-cyan-950/40 border border-cyan-500/40 text-xs text-cyan-200 space-y-1.5">
+                    <div className="flex items-center gap-2 font-bold text-cyan-300">
+                      <Shield className="w-4 h-4 text-cyan-400" />
+                      <span>AUTHENTICATION-LAYER BRUTE FORCE (T1110)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      Authentication-layer credential activity is recorded in{' '}
+                      <Link href="/auth" className="text-cyan-300 underline font-bold hover:text-cyan-200">
+                        Authentication & Credential Forensics (/auth)
+                      </Link>.{' '}
+                      Raw authentication telemetry includes ingestion replay/retry duplication and should not be interpreted as unique brute-force attempts.
+                      Command-derived execution shows 0 because interactive shell commands were not executed prior to login authentication.
+                    </p>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
-                    <span className="text-[10px] text-slate-400 block uppercase">TOTAL OBSERVATIONS</span>
+                    <span className="text-[10px] text-slate-400 block uppercase">TECHNIQUE OBSERVATIONS</span>
                     <span className="text-base font-bold text-cyan-300 block mt-0.5">
-                      {selectedTechnique.count} Executions
+                      {selectedTechnique.count} Observations
                     </span>
+                    <span className="text-[9px] text-slate-500">Command-Derived Ingest</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 block uppercase">TACTIC CLASSIFICATION</span>
                     <span className="text-base font-bold text-emerald-400 block mt-0.5">
                       {selectedTechnique.tactic}
                     </span>
+                    <span className="text-[9px] text-slate-500">MITRE Enterprise Matrix</span>
                   </div>
                 </div>
               </div>
@@ -257,29 +316,54 @@ function MitreInvestigationPageContent() {
                 </div>
               </div>
 
-              {/* Related Sessions */}
+              {/* Live Session Buffer Status (Explicitly Separated) */}
+              <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/15 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-slate-500" />
+                  <span className="text-slate-300 font-bold uppercase">LIVE ACTIVE SESSIONS:</span>
+                  <span className="text-slate-400">0 currently active in memory buffer</span>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 border border-slate-700">
+                  REAL-TIME STREAM IDLE
+                </span>
+              </div>
+
+              {/* Historical Recorded Sessions */}
               <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
                 <div className="p-3.5 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
                   <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
-                    <span>SESSIONS EXHIBITING {selectedTechnique.id} BEHAVIOR</span>
+                    <span>HISTORICAL SESSIONS EXHIBITING {selectedTechnique.id} BEHAVIOR</span>
                   </h3>
                   <Link
                     href={`/sessions`}
                     className="text-[10px] text-cyan-400 hover:underline flex items-center gap-1"
                   >
-                    <span>View All</span>
+                    <span>View All Sessions</span>
                     <ExternalLink className="w-2.5 h-2.5" />
                   </Link>
                 </div>
 
                 <div className="divide-y divide-cyan-500/10">
-                  {relatedSessions.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
-                      No active sessions in current memory buffer matched this specific MITRE heuristic.
+                  {loadingTechniqueSessions ? (
+                    <div className="p-6 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                      <RefreshCw className="w-4 h-4 text-cyan-400 animate-spin" />
+                      <span>Loading historical session evidence for {selectedTechnique.id}...</span>
+                    </div>
+                  ) : displayHistoricalSessions.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500 space-y-1">
+                      <div>No historical interactive shell sessions recorded commands matching {selectedTechnique.id}.</div>
+                      {selectedTechnique.id === 'T1110' && (
+                        <div className="text-[11px] text-cyan-400">
+                          Authentication-layer credential activity is recorded in{' '}
+                          <Link href="/auth" className="underline font-bold hover:text-cyan-300">
+                            Authentication & Credential Forensics
+                          </Link>.
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    relatedSessions.map((s) => (
+                    displayHistoricalSessions.map((s) => (
                       <div
                         key={s.session_id}
                         className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-cyan-950/20 transition-all text-xs"
@@ -289,9 +373,15 @@ function MitreInvestigationPageContent() {
                             <span className="font-bold text-cyan-300">{s.session_id.slice(0, 12)}</span>
                             <span className="text-slate-600">•</span>
                             <span className="text-slate-300">{s.src_ip || s.attacker_ip}</span>
+                            {s.country && (
+                              <>
+                                <span className="text-slate-600">•</span>
+                                <span className="text-slate-400">{s.country}</span>
+                              </>
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400">
-                            Commands: {s.command_count || s.commands_executed || 0} • Duration: {s.duration_seconds || 0}s
+                            Intent: {s.intent || 'Observed Activity'} • Skill: {s.skill_level ?? 0}/10
                           </div>
                         </div>
 

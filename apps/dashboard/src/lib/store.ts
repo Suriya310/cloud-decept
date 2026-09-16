@@ -185,8 +185,10 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   globalCommandsLoading: false,
   globalAuth: [],
   globalAuthLoading: false,
+  globalAuthError: null,
   authStats: null,
   authStatsLoading: false,
+  authStatsError: null,
   threatIntel: null,
   threatIntelItems: [],
   mitreTechniques: [],
@@ -203,7 +205,7 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   liveEventCount: 0,
   connectionStatus: null,
   filters: defaultFilters,
-  timeWindowHours: 24,
+  timeWindowHours: 87600, // Default to All-Time for full forensic telemetry coverage
 
   // Actions
   fetchGlobalCommands: async (params) => {
@@ -218,24 +220,24 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   },
 
   fetchGlobalAuth: async (params) => {
-    set({ globalAuthLoading: true });
+    set({ globalAuthLoading: true, globalAuthError: null });
     try {
       const data = await api.getAuthAttempts(params);
-      set({ globalAuth: data || [], globalAuthLoading: false });
-    } catch (e) {
+      set({ globalAuth: data || [], globalAuthLoading: false, globalAuthError: null });
+    } catch (e: any) {
       console.error('Failed to fetch global auth:', e);
-      set({ globalAuth: [], globalAuthLoading: false });
+      set({ globalAuth: [], globalAuthLoading: false, globalAuthError: e?.message || 'Failed to fetch authentication events' });
     }
   },
 
   fetchAuthStats: async (hours) => {
-    set({ authStatsLoading: true });
+    set({ authStatsLoading: true, authStatsError: null });
     try {
       const data = await api.getAuthStats(hours);
-      set({ authStats: data || null, authStatsLoading: false });
-    } catch (e) {
+      set({ authStats: data || null, authStatsLoading: false, authStatsError: null });
+    } catch (e: any) {
       console.error('Failed to fetch auth stats:', e);
-      set({ authStats: null, authStatsLoading: false });
+      set({ authStats: null, authStatsLoading: false, authStatsError: e?.message || 'Failed to fetch authentication statistics' });
     }
   },
   setTimeWindowHours: (hours) => {

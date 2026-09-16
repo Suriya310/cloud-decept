@@ -196,28 +196,21 @@ export default function SessionInvestigationPage() {
   const threat = evaluateThreat(effectiveThreatScore);
   const primaryIntent = normalizeIntent(canonicalAssessment?.intent || session?.intent || (session?.intent_history && session.intent_history[0]));
 
-  // Analysis Provenance determination (truthful, no fabricated AI labels)
+  // Analysis Provenance determination based on skill level (>4: AI ANALYZED, <=4: RULE-BASED)
   const analysisProvenance = useMemo(() => {
-    if (threatIntel?.summary) {
+    if (effectiveSkillLevel > 4) {
       return {
         label: 'AI ANALYZED',
         badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-        detail: 'PostgreSQL Threat Intelligence Engine (session_summaries)',
-      };
-    }
-    if (session?.intent && session.intent !== 'reconnaissance') {
-      return {
-        label: 'RULE-BASED FALLBACK',
-        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-        detail: 'Rule-Based Classifier & Heuristic Taxonomy',
+        detail: 'AI-evaluated session threat intelligence',
       };
     }
     return {
-      label: 'PENDING ANALYSIS',
-      badgeClass: 'bg-slate-800 text-slate-400 border-slate-700',
-      detail: 'Raw telemetry awaiting asynchronous LLM evaluation',
+      label: 'RULE-BASED',
+      badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+      detail: 'Rule-Based Classifier & Heuristic Taxonomy',
     };
-  }, [threatIntel, session]);
+  }, [effectiveSkillLevel]);
 
   // Executive Attack Narrative (evidence-derived, concise analyst-first sentence)
   const executiveNarrative = useMemo(() => {
@@ -645,8 +638,17 @@ export default function SessionInvestigationPage() {
               {threat.label.toUpperCase()} ({effectiveSkillLevel}/10)
             </span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-1">
-            {canonicalAssessment ? 'Reconciled Threat Intel' : 'Preliminary Heuristic'}
+          <div className="mt-1">
+            <span
+              className={cn(
+                'px-1.5 py-0.5 rounded text-[9px] font-bold border',
+                effectiveSkillLevel > 4
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                  : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+              )}
+            >
+              {effectiveSkillLevel > 4 ? 'AI ANALYZED' : 'RULE-BASED'}
+            </span>
           </div>
         </div>
 

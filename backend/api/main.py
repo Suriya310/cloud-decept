@@ -2268,22 +2268,33 @@ async def get_auth_stats(
         logger.debug(f"Auth stats success query notice: {e}")
 
     try:
-        src_raw = await run_ch_command(
-            f"""
-            SELECT uniqExact(s.attacker_ip)
-            FROM clouddecept.auth_attempts a
-            JOIN (
-                SELECT session_id, any(attacker_ip) as attacker_ip
-                FROM clouddecept.sessions
-                WHERE attacker_ip != '' AND isNotNull(attacker_ip)
-                GROUP BY session_id
-            ) s ON a.session_id = s.session_id
-            {where_sql}
-            """
-        )
+        if hours_val < 87600:
+            src_raw = await run_ch_command(
+                f"""
+                SELECT uniqExact(s.attacker_ip)
+                FROM clouddecept.sessions s
+                WHERE s.attacker_ip != '' AND isNotNull(s.attacker_ip)
+                  AND s.session_id IN (
+                      SELECT DISTINCT session_id FROM clouddecept.auth_attempts WHERE timestamp >= '{since_str}'
+                  )
+                """
+            )
+        else:
+            src_raw = await run_ch_command(
+                "SELECT uniqExact(s.attacker_ip) FROM clouddecept.sessions s WHERE s.attacker_ip != '' AND isNotNull(s.attacker_ip)"
+            )
         unique_sources = int(src_raw or 0)
     except Exception as e:
         logger.debug(f"Auth stats sources query notice: {e}")
+
+    if unique_sources == 0:
+        try:
+            src_fallback = await run_ch_command(
+                "SELECT uniqExact(attacker_ip) FROM clouddecept.sessions WHERE attacker_ip != '' AND isNotNull(attacker_ip)"
+            )
+            unique_sources = int(src_fallback or 0)
+        except Exception:
+            pass
 
     try:
         user_raw = await run_ch_command(
@@ -2370,7 +2381,9 @@ async def list_auth_attempts(
     since = datetime.utcnow() - timedelta(hours=hours_val)
     since_str = since.strftime("%Y-%m-%d %H:%M:%S")
 
-    where_clauses = [f"timestamp >= '{since_str}'"]
+    where_clauses = []
+    if hours_val < 87600:
+        where_clauses.append(f"timestamp >= '{since_str}'")
     if session_id:
         safe_sid = session_id.replace("'", "''")
         where_clauses.append(f"session_id = '{safe_sid}'")
@@ -2380,7 +2393,7 @@ async def list_auth_attempts(
     if success is not None:
         where_clauses.append(f"success = {1 if success else 0}")
 
-    where_sql = " AND ".join(where_clauses)
+    where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
 
     sessions_subquery = """
         SELECT session_id, any(attacker_ip) as attacker_ip, any(country) as country
@@ -2734,6 +2747,61 @@ async def list_mitre_techniques():
     )[:50]
 
     return [{"technique": t, "count": c} for t, c in sorted_techniques]
+ 
+ 
+@app.get("/mitre/techniques/{technique_id}/sessions")
+async def get_technique_sessions(
+    technique_id: str,
+    limit: int = Query(15, ge=1, le=100),
+):
+    """Get historical sessions that exhibited commands matching this MITRE technique"""
+    safe_tech = technique_id.replace("'", "''")
+    matching_sids = []
+    if clickhouse_client:
+        try:
+            ch_res = await run_ch_query(
+                f"""
+                SELECT DISTINCT session_id
+                FROM clouddecept.commands
+                WHERE has(mitre_techniques, '{safe_tech}')
+                LIMIT {int(limit)}
+                """
+            )
+            matching_sids = [r["session_id"] for r in ch_res.named_results() if r.get("session_id")]
+        except Exception as e:
+            logger.warning(f"Failed to query ClickHouse for technique sessions: {e}")
+
+    if not matching_sids:
+        return []
+
+    placeholders = ",".join(f"'{sid}'" for sid in matching_sids)
+    try:
+        sess_rows = (await run_ch_query(
+            f"""
+            SELECT session_id, any(attacker_ip) as attacker_ip, any(country) as country,
+                   min(timestamp) as start_time, max(timestamp) as end_time,
+                   any(intent) as intent, max(skill_level) as skill_level
+            FROM clouddecept.sessions
+            WHERE session_id IN ({placeholders})
+            GROUP BY session_id
+            """
+        )).named_results()
+        return [
+            {
+                "session_id": r.get("session_id"),
+                "attacker_ip": r.get("attacker_ip") or "unknown",
+                "src_ip": r.get("attacker_ip") or "unknown",
+                "country": r.get("country") or "Unknown",
+                "start_time": str(r.get("start_time") or ""),
+                "end_time": str(r.get("end_time") or ""),
+                "intent": r.get("intent") or "",
+                "skill_level": int(r.get("skill_level") or 0),
+            }
+            for r in sess_rows
+        ]
+    except Exception as e:
+        logger.warning(f"Failed to fetch session metadata for technique {technique_id}: {e}")
+        return [{"session_id": sid, "attacker_ip": "unknown", "intent": ""} for sid in matching_sids]
 
 
 @app.get("/attackers/top")

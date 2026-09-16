@@ -175,6 +175,9 @@ export const api = {
   getMitreTechniques: (): Promise<MitreTechniqueCount[]> =>
     fetchJson<MitreTechniqueCount[]>(`${API_BASE}/mitre/techniques`).then((res) => (Array.isArray(res) ? res : [])),
 
+  getMitreTechniqueSessions: (techniqueId: string, limit: number = 15): Promise<any[]> =>
+    fetchJson<any[]>(`${API_BASE}/mitre/techniques/${encodeURIComponent(techniqueId)}/sessions?limit=${limit}`).then((res) => (Array.isArray(res) ? res : [])),
+
   // Global Commands Forensics
   getCommands: (params?: { limit?: number; offset?: number; session_id?: string; command?: string; attacker_ip?: string; intent?: string; hours?: number; include_synthetic?: boolean }): Promise<Command[]> => {
     const search = new URLSearchParams();
@@ -206,17 +209,7 @@ export const api = {
 
   getAuthStats: (hours?: number): Promise<AuthStats> => {
     const search = hours ? `?hours=${hours}` : '';
-    return fetchJson<AuthStats>(`${API_BASE}/auth/stats${search}`).catch(() => ({
-      total_probes: 0,
-      authenticated_sessions: 0,
-      unique_sources: 0,
-      unique_usernames: 0,
-      unique_passwords: 0,
-      top_usernames: [],
-      top_passwords: [],
-      auth_policy: 'password_only',
-      publickey_allowed: false,
-    }));
+    return fetchJson<AuthStats>(`${API_BASE}/auth/stats${search}`);
   },
 
   // Analytics: Top Commands & Attackers

@@ -378,8 +378,10 @@ export interface DashboardState {
   globalCommandsLoading: boolean;
   globalAuth: AuthEvent[];
   globalAuthLoading: boolean;
+  globalAuthError: string | null;
   authStats: AuthStats | null;
   authStatsLoading: boolean;
+  authStatsError: string | null;
   isConnected: boolean;
   isLiveConnected: boolean;
   liveEventCount: number;

@@ -160,6 +160,12 @@ export const api = {
   getCaseFile: (sessionId: string): Promise<any> =>
     fetchJson<any>(`${API_BASE}/sessions/${sessionId}/case-file`),
 
+  getAnalysisRoute: (sessionId: string): Promise<any> =>
+    fetchJson<any>(`${API_BASE}/sessions/${sessionId}/analysis-route`),
+
+  getBehavioralComplexity: (sessionId: string): Promise<any> =>
+    fetchJson<any>(`${API_BASE}/sessions/${sessionId}/behavioral-complexity`),
+
   getAssessment: (sessionId: string): Promise<any> =>
     fetchJson<any>(`${API_BASE}/sessions/${sessionId}/assessment`),
 

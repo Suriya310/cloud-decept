@@ -56,6 +56,34 @@ export interface AdaptiveDeceptionRecord {
   details?: Record<string, any>;
 }
 
+export interface AnalysisRoutingRecord {
+  analysis_tier: 'RULE_BASED' | 'LOCAL_LLM' | 'CLOUD_LLM' | string;
+  provider: string;
+  behavioral_complexity_score: number;
+  bcs_version: string;
+  routing_version: string;
+  thresholds: {
+    local_llm_min_bcs: number;
+    cloud_llm_min_bcs: number;
+    [key: string]: number;
+  };
+  reason: string[];
+  dominant_factors: string[];
+  routed_at: string;
+}
+
+export interface BehavioralComplexityRecord {
+  behavioral_complexity_score: number;
+  complexity_level: 'LOW' | 'MODERATE' | 'HIGH' | 'VERY HIGH' | string;
+  factors: Record<string, {
+    score: number;
+    max_score: number;
+    reason: string;
+  }>;
+  explanation: string[];
+  scoring_version: string;
+}
+
 export interface ForensicCaseFile {
   case_id: string;
   exported_at: string;
@@ -71,6 +99,13 @@ export interface ForensicCaseFile {
   timeline: any[];
   threat_intel?: any;
   adaptive_deception?: AdaptiveDeceptionRecord | null;
+  behavioral_complexity?: BehavioralComplexityRecord;
+  behavioral_complexity_score?: number;
+  complexity_level?: string;
+  complexity_factors?: Record<string, any>;
+  complexity_explanation?: string[];
+  scoring_version?: string;
+  analysis_routing?: AnalysisRoutingRecord;
 }
 
 export interface Command {

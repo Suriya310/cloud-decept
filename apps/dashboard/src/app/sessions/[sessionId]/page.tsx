@@ -39,7 +39,7 @@ import { normalizeIntent } from '@/lib/intents';
 import { evaluateThreat } from '@/lib/threatScore';
 import { safeCopyToClipboard } from '@/lib/clipboard';
 import { api } from '@/lib/api';
-import { FinalAssessment, AIForensicAnalysis } from '@/lib/types';
+import { FinalAssessment, AIForensicAnalysis, AnalysisRoutingRecord } from '@/lib/types';
 
 import { getTechniqueInfo, normalizeMitreId } from '@/lib/mitre';
 
@@ -77,6 +77,7 @@ export default function SessionInvestigationPage() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [adaptiveSession, setAdaptiveSession] = useState<any>(null);
   const [loadingAdaptive, setLoadingAdaptive] = useState(false);
+  const [analysisRouting, setAnalysisRouting] = useState<AnalysisRoutingRecord | null>(null);
   const [commandFilter, setCommandFilter] = useState('');
   const [showRawPasswords, setShowRawPasswords] = useState(false);
 
@@ -131,6 +132,11 @@ export default function SessionInvestigationPage() {
         .then((data) => setAdaptiveSession(data))
         .catch(() => setAdaptiveSession(null))
         .finally(() => setLoadingAdaptive(false));
+
+      // Attempt to load Hierarchical Analysis Routing (HAR v1)
+      api.getAnalysisRoute(sessionId)
+        .then((data) => setAnalysisRouting(data))
+        .catch(() => setAnalysisRouting(null));
     }
   }, [sessionId, fetchSession, fetchSessionCommands, fetchSessionAuth, fetchSessionThreatIntel]);
 
@@ -196,21 +202,45 @@ export default function SessionInvestigationPage() {
   const threat = evaluateThreat(effectiveThreatScore);
   const primaryIntent = normalizeIntent(canonicalAssessment?.intent || session?.intent || (session?.intent_history && session.intent_history[0]));
 
-  // Analysis Provenance determination based on skill level (>4: AI ANALYZED, <=4: RULE-BASED)
+  // Analysis Routing Determination (Hierarchical Analysis Router - HAR v1)
   const analysisProvenance = useMemo(() => {
+    const tier = analysisRouting?.analysis_tier;
+    if (tier === 'CLOUD_LLM') {
+      return {
+        label: 'CLOUD AI ROUTE',
+        badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+        detail: `Cloud Model Route (${analysisRouting?.provider || 'gemini'}) · BCS ${analysisRouting?.behavioral_complexity_score?.toFixed(2) || '0.00'}`,
+      };
+    }
+    if (tier === 'LOCAL_LLM') {
+      return {
+        label: 'LOCAL AI ROUTE',
+        badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        detail: `Local Model Route (${analysisRouting?.provider || 'ollama'}) · BCS ${analysisRouting?.behavioral_complexity_score?.toFixed(2) || '0.00'}`,
+      };
+    }
+    if (tier === 'RULE_BASED') {
+      return {
+        label: 'RULE ANALYSIS',
+        badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+        detail: `Rule Engine Route · BCS ${analysisRouting?.behavioral_complexity_score?.toFixed(2) || '0.00'}`,
+      };
+    }
+
+    // Graceful transitional fallback if analysisRouting is loading/absent
     if (effectiveSkillLevel > 4) {
       return {
-        label: 'AI ANALYZED',
+        label: 'CLOUD AI ROUTE',
         badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-        detail: 'AI-evaluated session threat intelligence',
+        detail: 'Hierarchical Analysis Router evaluation pending',
       };
     }
     return {
-      label: 'RULE-BASED',
+      label: 'RULE ANALYSIS',
       badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-      detail: 'Rule-Based Classifier & Heuristic Taxonomy',
+      detail: 'Hierarchical Analysis Router evaluation pending',
     };
-  }, [effectiveSkillLevel]);
+  }, [analysisRouting, effectiveSkillLevel]);
 
   // Executive Attack Narrative (evidence-derived, concise analyst-first sentence)
   const executiveNarrative = useMemo(() => {
@@ -642,12 +672,10 @@ export default function SessionInvestigationPage() {
             <span
               className={cn(
                 'px-1.5 py-0.5 rounded text-[9px] font-bold border',
-                effectiveSkillLevel > 4
-                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                  : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                analysisProvenance.badgeClass
               )}
             >
-              {effectiveSkillLevel > 4 ? 'AI ANALYZED' : 'RULE-BASED'}
+              {analysisProvenance.label}
             </span>
           </div>
         </div>

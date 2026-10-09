@@ -2032,6 +2032,13 @@ async def get_session_case_file(session_id: str):
     )
     bcs_dict = bcs_result.to_dict()
 
+    # 12. Hierarchical Analysis Router (HAR - Phase 2)
+    from backend.api.analysis_router import route_analysis
+    routing_result = route_analysis(
+        bcs=bcs_result,
+    )
+    routing_dict = routing_result.to_dict()
+
     return {
         "case_id": f"CASE-{session_id[:8].upper()}",
         "exported_at": datetime.utcnow().isoformat() + "Z",
@@ -2049,6 +2056,7 @@ async def get_session_case_file(session_id: str):
         "complexity_factors": bcs_dict["factors"],
         "complexity_explanation": bcs_dict["explanation"],
         "scoring_version": bcs_dict["scoring_version"],
+        "analysis_routing": routing_dict,
     }
 
 
@@ -2060,6 +2068,16 @@ async def get_session_behavioral_complexity(session_id: str):
     """
     case_file = await get_session_case_file(session_id)
     return case_file.get("behavioral_complexity")
+
+
+@app.get("/sessions/{session_id}/analysis-route")
+async def get_session_analysis_route(session_id: str):
+    """
+    Get deterministic Hierarchical Analysis Routing (HAR) decision for a session.
+    Evaluates analysis tier (RULE_BASED, LOCAL_LLM, CLOUD_LLM) based on BCS v1.1.
+    """
+    case_file = await get_session_case_file(session_id)
+    return case_file.get("analysis_routing")
 
 
 @app.post("/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)

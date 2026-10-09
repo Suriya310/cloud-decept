@@ -31,6 +31,8 @@ try:
         set_cached_analysis,
         analyze_session_with_gemini,
     )
+    from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
+    from backend.api.llm_providers.ollama_provider import OllamaProvider
 except ImportError:
     from ai_service import (
         AIForensicAnalysis,
@@ -41,6 +43,8 @@ except ImportError:
         set_cached_analysis,
         analyze_session_with_gemini,
     )
+    from analysis_executor import execute_session_analysis, AnalysisExecutionResult
+    from llm_providers.ollama_provider import OllamaProvider
 
 logging.basicConfig(level=logging.INFO)
 
@@ -2078,6 +2082,69 @@ async def get_session_analysis_route(session_id: str):
     """
     case_file = await get_session_case_file(session_id)
     return case_file.get("analysis_routing")
+
+
+@app.get("/ai/providers/ollama/health")
+async def get_ollama_provider_health():
+    """
+    Check availability of the local Ollama daemon and configured model.
+    Truthful health probe; reports whether Ollama is reachable and model is present.
+    """
+    provider = OllamaProvider()
+    health = await provider.check_health()
+    return health.to_dict()
+
+
+@app.post("/sessions/{session_id}/analysis/execute")
+@app.post("/api/sessions/{session_id}/analysis/execute")
+async def execute_session_analysis_endpoint(
+    session_id: str,
+    force_tier: Optional[str] = Query(None, description="Optional override tier: RULE_BASED, LOCAL_LLM, CLOUD_LLM"),
+):
+    """
+    Execute analytical interpretation according to the Hierarchical Analysis Router (HAR) tier.
+    - RULE_BASED: Deterministic rule evaluation (zero LLM overhead).
+    - LOCAL_LLM: Local Ollama generative analysis (falls back to deterministic rules on failure).
+    - CLOUD_LLM: Deferred/pending (does NOT invoke Gemini automatically in Phase 3).
+    """
+    import re
+    if not session_id or not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+
+    try:
+        case_file = await get_session_case_file(session_id)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to fetch session {session_id} for analysis execution: {e}")
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found or inaccessible")
+
+    fact_block = build_forensic_fact_block(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+
+    routing_dict = case_file.get("analysis_routing")
+    if not routing_dict:
+        from backend.api.analysis_router import route_analysis
+        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
+        routing_dict = routing_result.to_dict()
+
+    try:
+        res = await execute_session_analysis(
+            fact_block=fact_block,
+            routing_decision=routing_dict,
+            force_tier=force_tier,
+        )
+        return res.to_dict()
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Unexpected error executing analysis for session {session_id}: {e}")
+        raise HTTPException(status_code=500, detail="Internal error during analysis execution")
 
 
 @app.post("/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)

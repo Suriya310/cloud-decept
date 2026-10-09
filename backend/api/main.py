@@ -2021,6 +2021,17 @@ async def get_session_case_file(session_id: str):
             }
         }
 
+    # 11. Behavioral Complexity Score (BCS Engine - Phase 1)
+    from backend.api.behavior_complexity import compute_behavioral_complexity
+    bcs_result = compute_behavioral_complexity(
+        commands=cmds_data,
+        auth_attempts=masked_auth,
+        mitre_techniques=mitre_techniques,
+        session_data=session_data,
+        assessment_data=assessment_data,
+    )
+    bcs_dict = bcs_result.to_dict()
+
     return {
         "case_id": f"CASE-{session_id[:8].upper()}",
         "exported_at": datetime.utcnow().isoformat() + "Z",
@@ -2032,7 +2043,23 @@ async def get_session_case_file(session_id: str):
         "timeline": timeline_events,
         "threat_intel": threat_intel_block,
         "adaptive_deception": adaptive_state,
+        "behavioral_complexity": bcs_dict,
+        "behavioral_complexity_score": bcs_dict["behavioral_complexity_score"],
+        "complexity_level": bcs_dict["complexity_level"],
+        "complexity_factors": bcs_dict["factors"],
+        "complexity_explanation": bcs_dict["explanation"],
+        "scoring_version": bcs_dict["scoring_version"],
     }
+
+
+@app.get("/sessions/{session_id}/behavioral-complexity")
+async def get_session_behavioral_complexity(session_id: str):
+    """
+    Get deterministic Behavioral Complexity Score (BCS) and factor breakdown for a session.
+    Operates without LLM invocation; provides explainable complexity classification.
+    """
+    case_file = await get_session_case_file(session_id)
+    return case_file.get("behavioral_complexity")
 
 
 @app.post("/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)

@@ -57,6 +57,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from backend.api.analysis_router import (
     RoutingDecision,
     route_analysis,
+    RouterThresholds,
     ROUTING_VERSION,
 )
 from backend.api.behavior_complexity import (
@@ -88,6 +89,7 @@ from backend.api.analysis_executor import (
 )
 from backend.api.cross_tier_orchestrator import (
     orchestrate_session_analysis,
+    check_staleness,
     is_validated_output_usable,
     OrchestrationResult,
     OrchestrationReason,
@@ -756,7 +758,7 @@ class TestCrossTierOrchestrator(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(res.final_tier, "RULE_BASED")
-        self.assertEqual(res.orchestration_reason, OrchestrationReason.CONTEXT_STALE.value)
+        self.assertEqual(res.orchestration_reason, OrchestrationReason.EVIDENCE_STALE.value)
         mock_gemini.generate_json.assert_not_called()
         mock_ollama.generate_json.assert_not_called()
 
@@ -1174,6 +1176,318 @@ class TestCrossTierOrchestrator(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(res["final_provider"], "rule_engine")
             self.assertIn("attempts", res)
             self.assertIn("metrics", res)
+
+    # =========================================================================
+    # PHASE 7A: PART C — HAR -> CTO INTEGRATION INVARIANT
+    # =========================================================================
+    async def test_part_c_har_to_cto_default_boundaries(self):
+        """
+        Paired test for HAR v1 default boundaries (3.50 / 7.50):
+          3.49 -> RULE_BASED
+          3.50 -> LOCAL_LLM
+          7.49 -> LOCAL_LLM
+          7.50 -> CLOUD_LLM
+        CTO.initial_tier MUST strictly match HAR.analysis_tier.
+        """
+        boundary_cases = [
+            (3.49, "RULE_BASED"),
+            (3.50, "LOCAL_LLM"),
+            (7.49, "LOCAL_LLM"),
+            (7.50, "CLOUD_LLM"),
+        ]
+
+        for score, expected_tier in boundary_cases:
+            har_decision = route_analysis(bcs=score)
+            self.assertEqual(har_decision.analysis_tier, expected_tier)
+
+            cfe, acx, fact_block, _ = make_test_evidence_and_context(score=score, tier=expected_tier)
+
+            mock_ollama = MagicMock()
+            mock_ollama.config = MagicMock(model="qwen2.5:1.5b")
+            mock_ollama.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("qwen2.5:1.5b")))
+
+            mock_gemini = MagicMock()
+            mock_gemini.config = MagicMock(primary_model="gemini-flash-latest")
+            mock_gemini.check_health_sync.return_value = GeminiHealthResult(status="CONFIGURED", primary_model="gemini-flash-latest", fallback_model="gemini-flash-lite-latest", api_key_configured=True)
+            mock_gemini.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("gemini-flash-latest")))
+
+            res = await orchestrate_session_analysis(
+                canonical_evidence=cfe,
+                analysis_context=acx,
+                fact_block=fact_block,
+                routing_decision=har_decision,
+                ollama_provider=mock_ollama,
+                gemini_provider=mock_gemini,
+            )
+
+            # CRITICAL INVARIANT: CTO.initial_tier == HAR.analysis_tier
+            self.assertEqual(
+                res.initial_tier,
+                har_decision.analysis_tier,
+                f"CTO initial_tier ({res.initial_tier}) diverged from HAR tier ({har_decision.analysis_tier}) at score {score}"
+            )
+            self.assertEqual(res.initial_tier, expected_tier)
+
+    async def test_part_c_har_to_cto_overridden_thresholds(self):
+        """
+        Overridden HAR configuration (local=4.0, cloud=8.0):
+          3.99 -> RULE_BASED
+          4.00 -> LOCAL_LLM
+          7.99 -> LOCAL_LLM
+          8.00 -> CLOUD_LLM
+        CTO respects HAR without any CTO code changes (proving CTO is routing-policy independent).
+        """
+        overridden_thresh = RouterThresholds(local_llm_min_bcs=4.0, cloud_llm_min_bcs=8.0)
+        cases = [
+            (3.99, "RULE_BASED"),
+            (4.00, "LOCAL_LLM"),
+            (7.99, "LOCAL_LLM"),
+            (8.00, "CLOUD_LLM"),
+        ]
+
+        for score, expected_tier in cases:
+            har_decision = route_analysis(bcs=score, thresholds=overridden_thresh)
+            self.assertEqual(har_decision.analysis_tier, expected_tier)
+
+            cfe, acx, fact_block, _ = make_test_evidence_and_context(score=score, tier=expected_tier)
+
+            mock_ollama = MagicMock()
+            mock_ollama.config = MagicMock(model="qwen2.5:1.5b")
+            mock_ollama.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("qwen2.5:1.5b")))
+
+            mock_gemini = MagicMock()
+            mock_gemini.config = MagicMock(primary_model="gemini-flash-latest")
+            mock_gemini.check_health_sync.return_value = GeminiHealthResult(status="CONFIGURED", primary_model="gemini-flash-latest", fallback_model="gemini-flash-lite-latest", api_key_configured=True)
+            mock_gemini.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("gemini-flash-latest")))
+
+            res = await orchestrate_session_analysis(
+                canonical_evidence=cfe,
+                analysis_context=acx,
+                fact_block=fact_block,
+                routing_decision=har_decision,
+                ollama_provider=mock_ollama,
+                gemini_provider=mock_gemini,
+            )
+
+            self.assertEqual(res.initial_tier, har_decision.analysis_tier)
+            self.assertEqual(res.initial_tier, expected_tier)
+
+    # =========================================================================
+    # PHASE 7A: PART E — STALENESS TESTS (CASES 1-5)
+    # =========================================================================
+    async def test_part_e_staleness_case_1_current(self):
+        """Case 1: Same forensic hash, same context hash -> CURRENT (executes normally)."""
+        cfe, acx, fact_block, routing_dict = make_test_evidence_and_context(score=5.0, tier="LOCAL_LLM")
+        f_hash = cfe.compute_forensic_evidence_hash()
+        c_hash = acx.compute_analysis_context_hash()
+
+        status, reason = check_staleness(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            stored_forensic_evidence_hash=f_hash,
+            stored_analysis_context_hash=c_hash,
+        )
+        self.assertEqual(status, "CURRENT")
+        self.assertIsNone(reason)
+
+    async def test_part_e_staleness_case_2_different_forensic_hash_evidence_stale(self):
+        """Case 2: Different forensic hash -> EVIDENCE_STALE, zero generative network calls."""
+        cfe, acx, fact_block, routing_dict = make_test_evidence_and_context(score=8.0, tier="CLOUD_LLM")
+        wrong_f_hash = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+        status, reason = check_staleness(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            stored_forensic_evidence_hash=wrong_f_hash,
+        )
+        self.assertEqual(status, "EVIDENCE_STALE")
+        self.assertEqual(reason, OrchestrationReason.EVIDENCE_STALE.value)
+
+        mock_gemini = MagicMock()
+        mock_gemini.generate_json = AsyncMock()
+        mock_ollama = MagicMock()
+        mock_ollama.generate_json = AsyncMock()
+
+        res = await orchestrate_session_analysis(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            fact_block=fact_block,
+            routing_decision=routing_dict,
+            ollama_provider=mock_ollama,
+            gemini_provider=mock_gemini,
+            stored_forensic_evidence_hash=wrong_f_hash,
+        )
+
+        self.assertEqual(res.final_tier, "RULE_BASED")
+        self.assertEqual(res.orchestration_reason, OrchestrationReason.EVIDENCE_STALE.value)
+        self.assertEqual(res.metrics["generative_attempt_count"], 0)
+        mock_gemini.generate_json.assert_not_called()
+        mock_ollama.generate_json.assert_not_called()
+
+    async def test_part_e_staleness_case_3_same_forensic_different_context_stale(self):
+        """Case 3: Same forensic hash, different analysis-context hash -> CONTEXT_STALE, zero generative network calls."""
+        cfe, acx, fact_block, routing_dict = make_test_evidence_and_context(score=8.0, tier="CLOUD_LLM")
+        f_hash = cfe.compute_forensic_evidence_hash()
+        wrong_c_hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+        status, reason = check_staleness(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            stored_forensic_evidence_hash=f_hash,
+            stored_analysis_context_hash=wrong_c_hash,
+        )
+        self.assertEqual(status, "CONTEXT_STALE")
+        self.assertEqual(reason, OrchestrationReason.CONTEXT_STALE.value)
+
+        mock_gemini = MagicMock()
+        mock_gemini.generate_json = AsyncMock()
+        mock_ollama = MagicMock()
+        mock_ollama.generate_json = AsyncMock()
+
+        res = await orchestrate_session_analysis(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            fact_block=fact_block,
+            routing_decision=routing_dict,
+            ollama_provider=mock_ollama,
+            gemini_provider=mock_gemini,
+            stored_forensic_evidence_hash=f_hash,
+            stored_analysis_context_hash=wrong_c_hash,
+        )
+
+        self.assertEqual(res.final_tier, "RULE_BASED")
+        self.assertEqual(res.orchestration_reason, OrchestrationReason.CONTEXT_STALE.value)
+        self.assertEqual(res.metrics["generative_attempt_count"], 0)
+        mock_gemini.generate_json.assert_not_called()
+        mock_ollama.generate_json.assert_not_called()
+
+    async def test_part_e_staleness_case_4_request_timestamp_current(self):
+        """Case 4: Only routed_at/request timestamp changes -> context hash unchanged -> CURRENT."""
+        cfe, acx1, fact_block, routing_dict1 = make_test_evidence_and_context(score=5.0, tier="LOCAL_LLM")
+
+        # Create a second routing decision with different routed_at timestamp
+        routing_dict2 = copy.deepcopy(routing_dict1)
+        routing_dict2["routed_at"] = "2099-01-01T00:00:00.000000Z"
+
+        acx2 = build_canonical_analysis_context(
+            forensic_evidence_hash=cfe.compute_forensic_evidence_hash(),
+            assessment_data=acx1.deterministic_assessment.to_dict(),
+            bcs_result=acx1.behavioral_complexity.behavioral_complexity_score,
+            routing_result=routing_dict2,
+            orchestration_policy=acx1.orchestration_policy,
+        )
+
+        # Context hashes must be IDENTICAL because volatile timestamps are omitted from canonical routing
+        self.assertEqual(acx1.compute_analysis_context_hash(), acx2.compute_analysis_context_hash())
+
+        status, reason = check_staleness(
+            canonical_evidence=cfe,
+            analysis_context=acx2,
+            stored_analysis_context_hash=acx1.compute_analysis_context_hash(),
+        )
+        self.assertEqual(status, "CURRENT")
+        self.assertIsNone(reason)
+
+    async def test_part_e_staleness_case_5_cto_policy_change_context_stale(self):
+        """Case 5: CTO policy changes -> forensic hash SAME, context hash changes -> CONTEXT_STALE."""
+        cfe, acx_base, fact_block, routing_dict = make_test_evidence_and_context(score=8.0, tier="CLOUD_LLM")
+        base_c_hash = acx_base.compute_analysis_context_hash()
+
+        # New context created with different CTO policy (local_to_cloud=False)
+        cfg_alt = OrchestrationConfig(local_to_cloud=False)
+        acx_alt = build_canonical_analysis_context(
+            forensic_evidence_hash=cfe.compute_forensic_evidence_hash(),
+            assessment_data=acx_base.deterministic_assessment.to_dict(),
+            bcs_result=acx_base.behavioral_complexity.behavioral_complexity_score,
+            routing_result=routing_dict,
+            orchestration_policy=cfg_alt.to_context_policy(),
+        )
+
+        # Forensic hash is IDENTICAL
+        self.assertEqual(acx_base.forensic_evidence_hash, acx_alt.forensic_evidence_hash)
+        # Context hash is DIFFERENT
+        self.assertNotEqual(base_c_hash, acx_alt.compute_analysis_context_hash())
+
+        # When evaluated against stored base context hash, alt context is CONTEXT_STALE
+        status, reason = check_staleness(
+            canonical_evidence=cfe,
+            analysis_context=acx_alt,
+            stored_analysis_context_hash=base_c_hash,
+        )
+        self.assertEqual(status, "CONTEXT_STALE")
+        self.assertEqual(reason, OrchestrationReason.CONTEXT_STALE.value)
+
+    # =========================================================================
+    # PHASE 7A: PART H — INITIAL vs FINAL TIER PRESERVATION
+    # =========================================================================
+    async def test_part_h_initial_vs_final_tier_immutability(self):
+        """
+        HAR = LOCAL_LLM.
+        Local fails -> Cloud succeeds.
+        Assert:
+          routing_decision.analysis_tier == LOCAL_LLM (object NOT mutated)
+          res.initial_tier == LOCAL_LLM
+          res.final_tier == CLOUD_LLM
+        """
+        cfe, acx, fact_block, _ = make_test_evidence_and_context(score=5.0, tier="LOCAL_LLM")
+        har_decision = route_analysis(bcs=5.0)
+        self.assertEqual(har_decision.analysis_tier, "LOCAL_LLM")
+
+        mock_ollama = MagicMock()
+        mock_ollama.config = MagicMock(model="qwen2.5:1.5b")
+        mock_ollama.generate_json = AsyncMock(side_effect=TimeoutError("Ollama timeout"))
+
+        mock_gemini = MagicMock()
+        mock_gemini.config = MagicMock(primary_model="gemini-flash-latest")
+        mock_gemini.check_health_sync.return_value = GeminiHealthResult(status="CONFIGURED", primary_model="gemini-flash-latest", fallback_model="gemini-flash-lite-latest", api_key_configured=True)
+        mock_gemini.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("gemini-flash-latest")))
+
+        res = await orchestrate_session_analysis(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            fact_block=fact_block,
+            routing_decision=har_decision,
+            ollama_provider=mock_ollama,
+            gemini_provider=mock_gemini,
+        )
+
+        # 1. HAR RoutingDecision object was NEVER mutated
+        self.assertEqual(har_decision.analysis_tier, "LOCAL_LLM")
+
+        # 2. CTO initial_tier preserved from HAR
+        self.assertEqual(res.initial_tier, "LOCAL_LLM")
+
+        # 3. CTO final_tier records actual executing tier
+        self.assertEqual(res.final_tier, "CLOUD_LLM")
+        self.assertTrue(res.metrics["tier_changed"])
+        self.assertTrue(res.metrics["escalation_used"])
+
+    # =========================================================================
+    # PHASE 7A: PART G — VALIDATED DECISION STATE INTERFACE
+    # =========================================================================
+    async def test_part_g_validated_decision_state_quarantines_unvalidated_claims(self):
+        """get_validated_decision_state() returns clean validated analytical state for adaptive deception without raw claims."""
+        cfe, acx, fact_block, routing_dict = make_test_evidence_and_context(score=5.0, tier="LOCAL_LLM")
+
+        mock_ollama = MagicMock()
+        mock_ollama.config = MagicMock(model="qwen2.5:1.5b")
+        mock_ollama.generate_json = AsyncMock(return_value=(make_model_response(), make_mock_metrics("qwen2.5:1.5b")))
+
+        res = await orchestrate_session_analysis(
+            canonical_evidence=cfe,
+            analysis_context=acx,
+            fact_block=fact_block,
+            routing_decision=routing_dict,
+            ollama_provider=mock_ollama,
+        )
+
+        decision_state = res.get_validated_decision_state()
+        self.assertIsInstance(decision_state, dict)
+        self.assertIn("incident_summary", decision_state)
+        self.assertIn("key_evidence", decision_state)
+        self.assertIn("risk_assessment", decision_state)
+        # Raw model payload or unvalidated claim dumps are not part of validated decision state
+        self.assertNotIn("raw_model_analysis", decision_state)
 
 
 if __name__ == "__main__":

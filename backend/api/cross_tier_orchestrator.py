@@ -303,6 +303,15 @@ class OrchestrationResult:
             "executed_at": self.executed_at,
         }
 
+    def get_validated_decision_state(self) -> Dict[str, Any]:
+        """
+        Returns the safe validated analytical state for downstream consumers (e.g., adaptive deception).
+        Consists strictly of validated claims / validated deterministic + generative interpretation.
+        Excludes raw_model_analysis, quarantined_claims, and rejected_claims.
+        """
+        return copy.deepcopy(self.validated_analysis or {})
+
+
 
 # =============================================================================
 # DETERMINISTIC USEFULNESS & REASON CLASSIFIERS (Parts G, H, I)
@@ -389,6 +398,37 @@ def classify_tier_failure_reason(tier: str, exec_res: AnalysisExecutionResult) -
     return OrchestrationReason.ACCEPTED.value
 
 
+def check_staleness(
+    canonical_evidence: CanonicalForensicEvidence,
+    analysis_context: CanonicalAnalysisContext,
+    stored_forensic_evidence_hash: Optional[str] = None,
+    stored_analysis_context_hash: Optional[str] = None,
+) -> Tuple[str, Optional[str]]:
+    """
+    Evaluates staleness state across forensic evidence and analysis context (Parts D, E).
+    - EVIDENCE_STALE: current forensic evidence hash does not match stored or context-linked forensic hash.
+                      Meaning: underlying reconstructed session evidence changed.
+    - CONTEXT_STALE: forensic hashes match, but stored analysis context hash does not match current context hash.
+                     Meaning: forensic evidence is unchanged, but deterministic assessment, BCS, HAR, or CTO policy context changed.
+    - CURRENT: both forensic evidence and analysis context hashes match stored/linked values.
+
+    Returns:
+        (status, reason_code) where status is in ("CURRENT", "EVIDENCE_STALE", "CONTEXT_STALE")
+    """
+    current_forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
+    context_linked_forensic_hash = analysis_context.forensic_evidence_hash
+    expected_forensic_hash = stored_forensic_evidence_hash or context_linked_forensic_hash
+
+    if current_forensic_hash != expected_forensic_hash or current_forensic_hash != context_linked_forensic_hash:
+        return "EVIDENCE_STALE", OrchestrationReason.EVIDENCE_STALE.value
+
+    current_context_hash = analysis_context.compute_analysis_context_hash()
+    if stored_analysis_context_hash is not None and stored_analysis_context_hash != current_context_hash:
+        return "CONTEXT_STALE", OrchestrationReason.CONTEXT_STALE.value
+
+    return "CURRENT", None
+
+
 # =============================================================================
 # MAIN CROSS-TIER ORCHESTRATION PIPELINE (Parts C, D, E, F, M, AB)
 # =============================================================================
@@ -401,6 +441,8 @@ async def orchestrate_session_analysis(
     ollama_provider: Optional[OllamaProvider] = None,
     gemini_provider: Optional[GeminiProvider] = None,
     config: Optional[OrchestrationConfig] = None,
+    stored_forensic_evidence_hash: Optional[str] = None,
+    stored_analysis_context_hash: Optional[str] = None,
 ) -> OrchestrationResult:
     """
     Executes deterministic cross-tier orchestration across RULE_BASED, LOCAL_LLM, and CLOUD_LLM.
@@ -432,20 +474,23 @@ async def orchestrate_session_analysis(
     attempted_tiers: List[str] = []
     generative_attempts = 0
 
-    # 0. STALE EVIDENCE / CONTEXT INGRESS CHECK (Part V)
-    if canonical_evidence.compute_forensic_evidence_hash() != analysis_context.forensic_evidence_hash:
+    # 0. STALENESS INGRESS CHECK (Parts D, E)
+    staleness_status, stale_reason = check_staleness(
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+        stored_forensic_evidence_hash=stored_forensic_evidence_hash,
+        stored_analysis_context_hash=stored_analysis_context_hash,
+    )
+    if staleness_status != "CURRENT" and stale_reason is not None:
         logger.error(
-            f"Stale analysis context detected for session {session_id}: canonical evidence hash {forensic_hash} "
-            f"does not match analysis_context forensic_evidence_hash {analysis_context.forensic_evidence_hash}; "
+            f"{staleness_status} detected for session {session_id} (reason: {stale_reason}); "
             f"terminating immediately to deterministic rule analysis without generative cascades."
         )
-        stale_reason = OrchestrationReason.CONTEXT_STALE.value
-        fallback_res = await execute_session_analysis(
-            fact_block=fact_block,
-            routing_decision=routing_dict,
+        rule_analysis = generate_deterministic_analysis(resolved_fact_block, reason_note=stale_reason)
+        rule_envelope = create_deterministic_validation_envelope(
             canonical_evidence=canonical_evidence,
             analysis_context=analysis_context,
-            force_tier="RULE_BASED",
+            rule_analysis=rule_analysis.model_dump(),
         )
         attempt_obj = TierAttempt(
             attempt_number=1,
@@ -495,7 +540,7 @@ async def orchestrate_session_analysis(
             final_analysis_source="RULE_BASED",
             orchestration_reason=stale_reason,
             attempts=attempts,
-            validated_analysis=fallback_res.validated_analysis,
+            validated_analysis=rule_envelope.validated_analysis,
             forensic_evidence_hash=forensic_hash,
             analysis_context_hash=context_hash,
             routing_decision=routing_dict,

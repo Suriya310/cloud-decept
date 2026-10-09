@@ -2301,6 +2301,162 @@ async def orchestrate_session_analysis_endpoint(
     return await execute_session_analysis_endpoint(session_id=session_id)
 
 
+@app.post("/sessions/{session_id}/deception/decide")
+@app.post("/api/sessions/{session_id}/deception/decide")
+async def decide_deception_endpoint(
+    session_id: str,
+):
+    """
+    Deterministic Deception Engine (DDE v1) — Phase 8.
+    Evaluates allowlisted deception strategies against validated analytical state.
+    Zero environment modification.
+    """
+    import re
+    if not session_id or not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+
+    try:
+        case_file = await get_session_case_file(session_id)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to fetch session {session_id} for deception decision: {e}")
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found or inaccessible")
+
+    fact_block = build_forensic_fact_block(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+
+    routing_dict = case_file.get("analysis_routing")
+    if not routing_dict:
+        from backend.api.analysis_router import route_analysis
+        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
+        routing_dict = routing_result.to_dict()
+
+    canonical_evidence = build_canonical_forensic_evidence(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+    forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
+
+    analysis_context = build_canonical_analysis_context(
+        forensic_evidence_hash=forensic_hash,
+        assessment_data=case_file.get("assessment", {}),
+        bcs_result=case_file.get("behavioral_complexity", 0.0),
+        routing_result=routing_dict,
+        orchestration_policy=OrchestrationConfig.from_env().to_context_policy(),
+    )
+
+    from backend.api.cross_tier_orchestrator import orchestrate_session_analysis
+    from backend.api.deception_controller import extract_validated_decision_state, decide_deception_action
+
+    orch_res = await orchestrate_session_analysis(
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+        fact_block=fact_block,
+        routing_decision=routing_dict,
+    )
+
+    validated_state = extract_validated_decision_state(
+        orchestration_result=orch_res,
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+    )
+
+    decision = decide_deception_action(validated_state)
+    return decision.to_dict()
+
+
+@app.post("/sessions/{session_id}/deception/apply")
+@app.post("/api/sessions/{session_id}/deception/apply")
+async def apply_deception_endpoint(
+    session_id: str,
+    dry_run: Optional[bool] = Query(None, description="Dry run flag (default: true)"),
+):
+    """
+    Applies allowlisted deception capability chosen by DDE v1.
+    Revalidates forensic evidence and analysis context fingerprints before application.
+    """
+    import re
+    if not session_id or not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+
+    try:
+        case_file = await get_session_case_file(session_id)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to fetch session {session_id} for deception application: {e}")
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found or inaccessible")
+
+    fact_block = build_forensic_fact_block(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+
+    routing_dict = case_file.get("analysis_routing")
+    if not routing_dict:
+        from backend.api.analysis_router import route_analysis
+        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
+        routing_dict = routing_result.to_dict()
+
+    canonical_evidence = build_canonical_forensic_evidence(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+    forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
+
+    analysis_context = build_canonical_analysis_context(
+        forensic_evidence_hash=forensic_hash,
+        assessment_data=case_file.get("assessment", {}),
+        bcs_result=case_file.get("behavioral_complexity", 0.0),
+        routing_result=routing_dict,
+        orchestration_policy=OrchestrationConfig.from_env().to_context_policy(),
+    )
+
+    from backend.api.cross_tier_orchestrator import orchestrate_session_analysis
+    from backend.api.deception_controller import (
+        extract_validated_decision_state,
+        decide_deception_action,
+        apply_deception_action,
+    )
+
+    orch_res = await orchestrate_session_analysis(
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+        fact_block=fact_block,
+        routing_decision=routing_dict,
+    )
+
+    validated_state = extract_validated_decision_state(
+        orchestration_result=orch_res,
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+    )
+
+    decision = decide_deception_action(validated_state)
+    result = apply_deception_action(
+        decision=decision,
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+        dry_run=dry_run,
+    )
+    return result.to_dict()
+
+
 @app.post("/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)
 @app.post("/api/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)
 async def analyze_session_ai(session_id: str):

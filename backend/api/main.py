@@ -47,6 +47,12 @@ try:
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
     )
+    from backend.api.cross_tier_orchestrator import (
+        orchestrate_session_analysis,
+        OrchestrationResult,
+        OrchestrationConfig,
+        ORCHESTRATION_VERSION,
+    )
 except ImportError:
     from ai_service import (
         AIForensicAnalysis,
@@ -72,6 +78,12 @@ except ImportError:
         EVIDENCE_SCHEMA_VERSION,
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
+    )
+    from cross_tier_orchestrator import (
+        orchestrate_session_analysis,
+        OrchestrationResult,
+        OrchestrationConfig,
+        ORCHESTRATION_VERSION,
     )
 
 logging.basicConfig(level=logging.INFO)
@@ -2249,22 +2261,44 @@ async def execute_session_analysis_endpoint(
         assessment_data=case_file.get("assessment", {}),
         bcs_result=case_file.get("behavioral_complexity", 0.0),
         routing_result=routing_dict,
+        orchestration_policy=OrchestrationConfig.from_env().to_context_policy(),
     )
 
     try:
-        res = await execute_session_analysis(
-            fact_block=fact_block,
-            routing_decision=routing_dict,
-            force_tier=force_tier,
-            canonical_evidence=canonical_evidence,
-            analysis_context=analysis_context,
-        )
-        return res.to_dict()
+        if force_tier:
+            res = await execute_session_analysis(
+                fact_block=fact_block,
+                routing_decision=routing_dict,
+                force_tier=force_tier,
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+            )
+            return res.to_dict()
+        else:
+            orch_res = await orchestrate_session_analysis(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                fact_block=fact_block,
+                routing_decision=routing_dict,
+            )
+            return orch_res.to_dict()
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         logger.error(f"Unexpected error executing analysis for session {session_id}: {e}")
         raise HTTPException(status_code=500, detail="Internal error during analysis execution")
+
+
+@app.post("/sessions/{session_id}/analysis/orchestrate")
+@app.post("/api/sessions/{session_id}/analysis/orchestrate")
+async def orchestrate_session_analysis_endpoint(
+    session_id: str,
+):
+    """
+    Deterministic Cross-Tier Analysis Orchestration (Phase 7).
+    Executes cross-tier adaptation across RULE_BASED, LOCAL_LLM, and CLOUD_LLM.
+    """
+    return await execute_session_analysis_endpoint(session_id=session_id)
 
 
 @app.post("/sessions/{session_id}/ai-analysis", response_model=AIAnalysisResponse)

@@ -245,7 +245,7 @@ def generate_deterministic_analysis(
     country = str(attacker.get("country") or "Unknown")
 
     threat = fact_block.get("threat", {})
-    deterministic_sev = (threat.get("severity") or fact_block.get("verified_severity") or "LOW").upper()
+    deterministic_sev = (threat.get("severity") or threat.get("verified_severity") or fact_block.get("verified_severity") or "LOW").upper()
     threat_score = int(threat.get("score") or fact_block.get("threat_score") or 0)
     skill_level = int(threat.get("skill_level") or fact_block.get("skill_level") or 1)
 
@@ -477,6 +477,7 @@ def sanitize_and_validate_ai_analysis(
     threat = fact_block.get("threat", {})
     deterministic_sev = str(
         threat.get("severity")
+        or threat.get("verified_severity")
         or fact_block.get("verified_severity")
         or "LOW"
     ).upper()

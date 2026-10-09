@@ -9,7 +9,7 @@ Architectural Guarantees:
 3. Deterministic evidence boundary: Gemini receives structured evidence and cannot
    invent commands, authentication outcomes, IP attributions, or MITRE IDs.
 4. Deterministic severity supremacy: Authoritative CloudDecept severity levels
-   are mathematically locked server-side and cannot be downgraded by LLM output.
+   are authoritative deterministic forensic values server-side and cannot be downgraded by LLM output.
 5. Structured JSON validation: Model outputs are validated server-side using Pydantic.
 """
 

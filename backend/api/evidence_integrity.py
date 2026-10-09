@@ -64,7 +64,8 @@ logger = logging.getLogger("backend-api.evidence-integrity")
 
 EVIDENCE_SCHEMA_VERSION = "cfe-v1.1"
 LEGACY_EVIDENCE_SCHEMA_VERSION = "cfe-v1"
-ANALYSIS_CONTEXT_VERSION = "acx-v1"
+ANALYSIS_CONTEXT_VERSION = "acx-v1.1"
+LEGACY_ANALYSIS_CONTEXT_VERSION = "acx-v1"
 ANALYSIS_EVIDENCE_VERSION = "aev-v1.1"
 LEGACY_ANALYSIS_EVIDENCE_VERSION = "aev-v1"
 RECONSTRUCTION_VERSION = "session-recon-v1"
@@ -299,25 +300,29 @@ class CanonicalRouting:
 @dataclass
 class CanonicalAnalysisContext:
     """
-    Deterministic analysis context object (acx-v1).
+    Deterministic analysis context object (acx-v1.1).
     Answers: 'Under exactly what deterministic analysis configuration was this
     forensic evidence interpreted/routed?'
-    Binds forensic_evidence_hash with deterministic assessment, BCS, and HAR.
+    Binds forensic_evidence_hash with deterministic assessment, BCS, HAR, and stable orchestration policy.
     """
     context_schema_version: str
     forensic_evidence_hash: str
     deterministic_assessment: CanonicalAssessment
     behavioral_complexity: CanonicalBehavioralComplexity
     routing: CanonicalRouting
+    orchestration_policy: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        d = {
             "context_schema_version": self.context_schema_version,
             "forensic_evidence_hash": self.forensic_evidence_hash,
             "deterministic_assessment": self.deterministic_assessment.to_dict(),
             "behavioral_complexity": self.behavioral_complexity.to_dict(),
             "routing": self.routing.to_dict(),
         }
+        if self.orchestration_policy is not None:
+            d["orchestration_policy"] = self.orchestration_policy
+        return d
 
     def to_canonical_json(self) -> str:
         return json.dumps(
@@ -603,11 +608,12 @@ def build_canonical_analysis_context(
     assessment_data: Dict[str, Any],
     bcs_result: Union[BehavioralComplexityResult, Dict[str, Any], float],
     routing_result: Union[RoutingDecision, Dict[str, Any]],
+    orchestration_policy: Optional[Dict[str, Any]] = None,
 ) -> CanonicalAnalysisContext:
     """
-    Constructs the CanonicalAnalysisContext object (acx-v1).
+    Constructs the CanonicalAnalysisContext object (acx-v1.1).
     Answers: 'Under exactly what deterministic analysis configuration was this
-    forensic evidence interpreted/routed?'
+    forensic evidence interpreted/routed/orchestrated?'
     """
     # 1. Deterministic Assessment
     threat_score = int(assessment_data.get("threat_score") or 0)
@@ -687,12 +693,17 @@ def build_canonical_analysis_context(
         thresholds=thresh,
     )
 
+    clean_policy: Optional[Dict[str, Any]] = None
+    if orchestration_policy is not None:
+        clean_policy = {k: v for k, v in sorted(orchestration_policy.items())}
+
     return CanonicalAnalysisContext(
         context_schema_version=ANALYSIS_CONTEXT_VERSION,
         forensic_evidence_hash=forensic_evidence_hash,
         deterministic_assessment=canonical_assessment,
         behavioral_complexity=canonical_bcs,
         routing=canonical_routing,
+        orchestration_policy=clean_policy,
     )
 
 

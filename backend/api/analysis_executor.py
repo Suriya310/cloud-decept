@@ -44,6 +44,14 @@ try:
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
     )
+    from backend.api.forensic_output_validator import (
+        validate_forensic_output,
+        create_deterministic_validation_envelope,
+        create_not_executed_validation_envelope,
+        ValidationStatus,
+        ForensicValidationResult,
+        VALIDATION_VERSION,
+    )
 except ImportError:
     from analysis_router import RoutingDecision, ROUTING_VERSION
     from llm_providers.ollama_provider import OllamaProvider, OllamaConfig
@@ -64,6 +72,14 @@ except ImportError:
         EVIDENCE_SCHEMA_VERSION,
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
+    )
+    from forensic_output_validator import (
+        validate_forensic_output,
+        create_deterministic_validation_envelope,
+        create_not_executed_validation_envelope,
+        ValidationStatus,
+        ForensicValidationResult,
+        VALIDATION_VERSION,
     )
 
 logger = logging.getLogger("backend-api.analysis-executor")
@@ -91,6 +107,9 @@ class AnalysisExecutionResult:
     routing_version: str = ROUTING_VERSION
     evidence_hash: str = ""  # Deprecated alias for forensic_evidence_hash
     analysis: Optional[Dict[str, Any]] = None
+    validated_analysis: Optional[Dict[str, Any]] = None
+    raw_model_analysis: Optional[Dict[str, Any]] = None
+    validation_result: Optional[Dict[str, Any]] = None
     fallback_reason: Optional[str] = None
     note: Optional[str] = None
     metrics: Dict[str, Any] = field(default_factory=dict)
@@ -99,6 +118,10 @@ class AnalysisExecutionResult:
     def __post_init__(self):
         if not self.evidence_hash:
             self.evidence_hash = self.forensic_evidence_hash
+        if self.validated_analysis and not self.analysis:
+            self.analysis = self.validated_analysis
+        elif self.analysis and not self.validated_analysis:
+            self.validated_analysis = self.analysis
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -119,6 +142,9 @@ class AnalysisExecutionResult:
             "routing_version": self.routing_version,
             "evidence_hash": self.evidence_hash,
             "analysis": self.analysis,
+            "validated_analysis": self.validated_analysis,
+            "raw_model_analysis": self.raw_model_analysis,
+            "validation_result": self.validation_result,
             "fallback_reason": self.fallback_reason,
             "note": self.note,
             "metrics": self.metrics,
@@ -512,6 +538,11 @@ async def execute_session_analysis(
     # =========================================================================
     if effective_tier == "RULE_BASED":
         analysis = generate_deterministic_analysis(resolved_fact_block)
+        val_res = create_deterministic_validation_envelope(
+            canonical_evidence=canonical_evidence,
+            analysis_context=analysis_context,
+            rule_analysis=analysis.model_dump(),
+        )
         elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
         return AnalysisExecutionResult(
             execution_version=EXECUTION_VERSION,
@@ -527,14 +558,17 @@ async def execute_session_analysis(
             evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
             analysis_context_version=ANALYSIS_CONTEXT_VERSION,
             analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
-            analysis=analysis.model_dump(),
+            analysis=val_res.validated_analysis,
+            validated_analysis=val_res.validated_analysis,
+            raw_model_analysis=None,
+            validation_result=val_res.to_dict(),
             fallback_reason=None,
             note="Deterministic rule analysis executed successfully with zero LLM overhead.",
             metrics={"latency_ms": elapsed_ms, "prompt_tokens": 0, "completion_tokens": 0},
         )
 
     # =========================================================================
-    # TIER 2: LOCAL_LLM (Ollama via AnalysisEvidenceView)
+    # TIER 2: LOCAL_LLM (Ollama via AnalysisEvidenceView & FOV v1)
     # =========================================================================
     elif effective_tier == "LOCAL_LLM":
         provider = ollama_provider or OllamaProvider()
@@ -545,14 +579,68 @@ async def execute_session_analysis(
                 system_instruction=sys_prompt,
                 user_prompt=user_prompt,
             )
-            validated_analysis = sanitize_and_validate_ai_analysis(
+            model_analysis = sanitize_and_validate_ai_analysis(
                 raw_response=raw_response,
                 fact_block=resolved_fact_block,
                 model_name=provider.config.model,
             )
+
+            # Phase 5: Deterministic Forensic Output Validation
+            val_res = validate_forensic_output(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                raw_model_analysis=model_analysis.model_dump(),
+                provider_metadata={"provider": "ollama", "model": provider.config.model},
+                evidence_view=evidence_view,
+            )
+
             elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
             eval_count = raw_metrics.get("eval_count") or 0
             prompt_eval_count = raw_metrics.get("prompt_eval_count") or 0
+
+            # Part Q: If validation rejected the model output, fall back to rule-based analysis
+            if val_res.validation_status == ValidationStatus.REJECTED.value:
+                logger.warning(
+                    f"Forensic validation rejected local LLM output for session {session_id} "
+                    f"({val_res.reason}); falling back gracefully to deterministic rule analysis."
+                )
+                fallback_reason = f"Forensic validation rejected model output: {val_res.reason}"
+                fallback_analysis = generate_deterministic_analysis(
+                    resolved_fact_block,
+                    reason_note=fallback_reason,
+                )
+                fallback_envelope = create_deterministic_validation_envelope(
+                    canonical_evidence=canonical_evidence,
+                    analysis_context=analysis_context,
+                    rule_analysis=fallback_analysis.model_dump(),
+                )
+                return AnalysisExecutionResult(
+                    execution_version=EXECUTION_VERSION,
+                    session_id=session_id,
+                    requested_tier=routed_tier,
+                    executed_tier="RULE_BASED",
+                    provider="rule_engine",
+                    model="rule_engine",
+                    status="FALLBACK_RULE_BASED",
+                    routing_decision=routing_dict,
+                    forensic_evidence_hash=forensic_hash,
+                    analysis_context_hash=context_hash,
+                    evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                    analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                    analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                    analysis=fallback_envelope.validated_analysis,
+                    validated_analysis=fallback_envelope.validated_analysis,
+                    raw_model_analysis=raw_response,
+                    validation_result=val_res.to_dict(),
+                    fallback_reason=fallback_reason,
+                    note="Local LLM output failed forensic validation boundaries; successfully fell back to deterministic rule analysis.",
+                    metrics={
+                        "latency_ms": elapsed_ms,
+                        "prompt_tokens": prompt_eval_count,
+                        "completion_tokens": eval_count,
+                        "validation_latency_ms": val_res.metrics.get("validation_latency_ms", 0.0),
+                    },
+                )
 
             return AnalysisExecutionResult(
                 execution_version=EXECUTION_VERSION,
@@ -568,14 +656,18 @@ async def execute_session_analysis(
                 evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
                 analysis_context_version=ANALYSIS_CONTEXT_VERSION,
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
-                analysis=validated_analysis.model_dump(),
+                analysis=val_res.validated_analysis,
+                validated_analysis=val_res.validated_analysis,
+                raw_model_analysis=raw_response,
+                validation_result=val_res.to_dict(),
                 fallback_reason=None,
-                note=f"Local generative analysis generated by Ollama ({provider.config.model}) from AnalysisEvidenceView.",
+                note=f"Local generative analysis generated by Ollama ({provider.config.model}) and validated ({val_res.validation_status}) by FOV v1.",
                 metrics={
                     "latency_ms": elapsed_ms,
                     "prompt_tokens": prompt_eval_count,
                     "completion_tokens": eval_count,
                     "total_duration_ns": raw_metrics.get("total_duration_ns"),
+                    "validation_latency_ms": val_res.metrics.get("validation_latency_ms", 0.0),
                 },
             )
 
@@ -588,6 +680,11 @@ async def execute_session_analysis(
             fallback_analysis = generate_deterministic_analysis(
                 resolved_fact_block,
                 reason_note=fallback_reason,
+            )
+            fallback_envelope = create_deterministic_validation_envelope(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                rule_analysis=fallback_analysis.model_dump(),
             )
             elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
@@ -605,17 +702,25 @@ async def execute_session_analysis(
                 evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
                 analysis_context_version=ANALYSIS_CONTEXT_VERSION,
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
-                analysis=fallback_analysis.model_dump(),
+                analysis=fallback_envelope.validated_analysis,
+                validated_analysis=fallback_envelope.validated_analysis,
+                raw_model_analysis=None,
+                validation_result=fallback_envelope.to_dict(),
                 fallback_reason=fallback_reason,
                 note="Ollama local execution failed or timed out; successfully fell back to deterministic rule analysis.",
                 metrics={"latency_ms": elapsed_ms, "error": str(e)},
             )
 
     # =========================================================================
-    # TIER 3: CLOUD_LLM (Gemini - Deferred to Phase 5)
+    # TIER 3: CLOUD_LLM (Gemini - Deferred to Phase 6)
     # =========================================================================
     elif effective_tier == "CLOUD_LLM":
         elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        val_envelope = create_not_executed_validation_envelope(
+            canonical_evidence=canonical_evidence,
+            analysis_context=analysis_context,
+            tier="CLOUD_LLM",
+        )
         return AnalysisExecutionResult(
             execution_version=EXECUTION_VERSION,
             session_id=session_id,
@@ -631,10 +736,13 @@ async def execute_session_analysis(
             analysis_context_version=ANALYSIS_CONTEXT_VERSION,
             analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
             analysis=None,
+            validated_analysis=None,
+            raw_model_analysis=None,
+            validation_result=val_envelope.to_dict(),
             fallback_reason=None,
             note=(
                 "Session routed to CLOUD_LLM (BCS meets cloud threshold). "
-                "Automated cloud inference is deferred pending SOC manual dispatch or Phase 5 automated integration."
+                "Automated cloud inference is deferred pending SOC manual dispatch or Phase 6 automated integration."
             ),
             metrics={"latency_ms": elapsed_ms},
         )

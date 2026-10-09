@@ -517,8 +517,10 @@ class TestEvidenceIntegrity(unittest.IsolatedAsyncioTestCase):
 
     def test_story_a_dual_reproducibility(self):
         """
-        Story A Reproducibility Test:
-        Reconstruct Story A (9707d005efc0) forensic evidence and analysis context twice independently.
+        Story A Dual Reproducibility Test:
+        Reconstruct Story A fixture twice independently.
+        (Note: Story A's full authoritative 17-command telemetry calculates BCS = 7.99 / HIGH / CLOUD_LLM;
+         here, a synthetic 5-command test fixture is used to test hash invariance and in-memory mutation).
         Assert forensic_hash_1 == forensic_hash_2 AND context_hash_1 == context_hash_2.
         Tamper with command in memory -> changes BOTH hashes.
         Tamper with BCS in memory -> changes ONLY analysis_context_hash.

@@ -90,7 +90,7 @@ class GeminiConfig:
 @dataclass
 class GeminiHealthResult:
     """Truthful health and configuration status for Gemini Cloud Provider."""
-    status: str  # AVAILABLE | UNAVAILABLE | MISCONFIGURED | RATE_LIMITED
+    status: str  # CONFIGURED | AVAILABLE | UNAVAILABLE | MISCONFIGURED | RATE_LIMITED
     primary_model: str
     fallback_model: str
     api_key_configured: bool
@@ -119,6 +119,7 @@ class GeminiProvider:
         """
         Verifies configuration and API key availability.
         Uses lightweight state check without burning LLM inference quota.
+        Returns CONFIGURED rather than claiming AVAILABLE without active network probe.
         """
         if not self.config.api_key:
             return GeminiHealthResult(
@@ -130,7 +131,7 @@ class GeminiProvider:
             )
 
         return GeminiHealthResult(
-            status="AVAILABLE",
+            status="CONFIGURED",
             primary_model=self.config.primary_model,
             fallback_model=self.config.fallback_model,
             api_key_configured=True,

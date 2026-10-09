@@ -2306,8 +2306,22 @@ async def analyze_session_ai(session_id: str):
     )
     forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
 
-    # Check cache for unchanged evidence
-    cached = get_cached_analysis(session_id, forensic_hash)
+    routing_dict = case_file.get("analysis_routing")
+    if not routing_dict:
+        from backend.api.analysis_router import route_analysis
+        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
+        routing_dict = routing_result.to_dict()
+
+    analysis_context = build_canonical_analysis_context(
+        forensic_evidence_hash=forensic_hash,
+        assessment_data=case_file.get("assessment", {}),
+        bcs_result=case_file.get("behavioral_complexity", 0.0),
+        routing_result=routing_dict,
+    )
+    context_hash = analysis_context.compute_analysis_context_hash()
+
+    # Check cache for unchanged evidence and context
+    cached = get_cached_analysis(session_id, forensic_hash, context_hash)
     if cached:
         cached_analysis = AIForensicAnalysis.model_validate(cached)
         return AIAnalysisResponse(
@@ -2326,19 +2340,6 @@ async def analyze_session_ai(session_id: str):
             status_code=503,
             detail="AI analysis unavailable: GEMINI_API_KEY is not configured on the server",
         )
-
-    routing_dict = case_file.get("analysis_routing")
-    if not routing_dict:
-        from backend.api.analysis_router import route_analysis
-        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
-        routing_dict = routing_result.to_dict()
-
-    analysis_context = build_canonical_analysis_context(
-        forensic_evidence_hash=forensic_hash,
-        assessment_data=case_file.get("assessment", {}),
-        bcs_result=case_file.get("behavioral_complexity", 0.0),
-        routing_result=routing_dict,
-    )
 
     try:
         aev = create_analysis_evidence_view(
@@ -2376,7 +2377,7 @@ async def analyze_session_ai(session_id: str):
             final_analysis = AIForensicAnalysis.model_validate(analysis_dict)
             model_name = res.model or "gemini"
 
-        set_cached_analysis(session_id, forensic_hash, final_analysis.model_dump())
+        set_cached_analysis(session_id, forensic_hash, final_analysis.model_dump(), context_hash=context_hash)
         return AIAnalysisResponse(
             session_id=session_id,
             analysis=final_analysis,

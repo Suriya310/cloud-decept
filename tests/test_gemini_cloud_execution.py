@@ -960,7 +960,7 @@ class TestGeminiCloudExecution(unittest.IsolatedAsyncioTestCase):
         config_configured = GeminiConfig(api_key=secret_key)
         provider_configured = GeminiProvider(config_configured)
         health_configured = provider_configured.check_health_sync()
-        self.assertEqual(health_configured.status, "AVAILABLE")
+        self.assertEqual(health_configured.status, "CONFIGURED")
         self.assertTrue(health_configured.api_key_configured)
 
         # Verify key is never exposed
@@ -976,7 +976,7 @@ class TestGeminiCloudExecution(unittest.IsolatedAsyncioTestCase):
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-env-key"}, clear=False):
             health_res = await api_main.get_gemini_provider_health()
-            self.assertEqual(health_res["status"], "AVAILABLE")
+            self.assertEqual(health_res["status"], "CONFIGURED")
             self.assertTrue(health_res["api_key_configured"])
             self.assertIn("primary_model", health_res)
             self.assertIn("fallback_model", health_res)

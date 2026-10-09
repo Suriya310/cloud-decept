@@ -249,26 +249,98 @@ def compute_evidence_hash(fact_block: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_bytes).hexdigest()[:16]
 
 
-def get_cached_analysis(session_id: str, evidence_hash: str) -> Optional[dict[str, Any]]:
+# In-process lightweight cache: {cache_key: (analysis_dict, timestamp, evidence_hash, context_hash)}
+_SESSION_CACHE_INDEX: dict[str, str] = {}
+
+
+def get_cached_analysis(
+    session_id: str,
+    evidence_hash: str,
+    context_hash: Optional[str] = None,
+) -> Optional[dict[str, Any]]:
     """
-    Retrieves cached analysis strictly bound to both session_id and evidence_hash.
-    Prevents cross-session cache contamination.
+    Retrieves cached analysis strictly bound to session_id, evidence_hash,
+    and optionally context_hash.
+    Prevents cross-session and cross-version cache contamination.
     """
-    cache_key = f"{session_id}:{evidence_hash}"
-    entry = _AI_ANALYSIS_CACHE.get(cache_key)
+    if context_hash:
+        cache_key = f"{session_id}:{evidence_hash}:{context_hash}"
+        entry = _AI_ANALYSIS_CACHE.get(cache_key)
+        if entry:
+            return entry[0]
+
+    # Fallback to evidence_hash key (for backward compatibility)
+    legacy_key = f"{session_id}:{evidence_hash}"
+    entry = _AI_ANALYSIS_CACHE.get(legacy_key)
     if entry:
+        cached_context = entry[3] if len(entry) > 3 else ""
+        if context_hash and cached_context and cached_context != context_hash:
+            # Context has diverged
+            return None
         return entry[0]
     return None
 
 
-def set_cached_analysis(session_id: str, evidence_hash: str, analysis: dict[str, Any]) -> None:
-    """Stores analysis in lightweight cache strictly bound to session_id and evidence_hash."""
-    cache_key = f"{session_id}:{evidence_hash}"
+def set_cached_analysis(
+    session_id: str,
+    evidence_hash: str,
+    analysis: dict[str, Any],
+    context_hash: Optional[str] = None,
+) -> None:
+    """Stores analysis in lightweight cache strictly bound to session_id, evidence_hash, and context_hash."""
+    ctx_hash = context_hash or str(analysis.get("analysis_context_hash") or "")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    entry_tuple = (analysis, now_iso, evidence_hash, ctx_hash)
+
+    # Store with dual key if context_hash available
+    if ctx_hash:
+        dual_key = f"{session_id}:{evidence_hash}:{ctx_hash}"
+        if len(_AI_ANALYSIS_CACHE) >= _CACHE_MAX_ENTRIES:
+            oldest_key = next(iter(_AI_ANALYSIS_CACHE))
+            _AI_ANALYSIS_CACHE.pop(oldest_key, None)
+        _AI_ANALYSIS_CACHE[dual_key] = entry_tuple
+        _SESSION_CACHE_INDEX[session_id] = dual_key
+
+    # Also store legacy key
+    legacy_key = f"{session_id}:{evidence_hash}"
     if len(_AI_ANALYSIS_CACHE) >= _CACHE_MAX_ENTRIES:
-        # Evict oldest entry
         oldest_key = next(iter(_AI_ANALYSIS_CACHE))
         _AI_ANALYSIS_CACHE.pop(oldest_key, None)
-    _AI_ANALYSIS_CACHE[cache_key] = (analysis, datetime.now(timezone.utc).isoformat())
+    _AI_ANALYSIS_CACHE[legacy_key] = entry_tuple
+    _SESSION_CACHE_INDEX[session_id] = legacy_key
+
+
+def evaluate_cached_analysis(
+    session_id: str,
+    current_evidence_hash: str,
+    current_context_hash: Optional[str] = None,
+) -> tuple[str, Optional[dict[str, Any]]]:
+    """
+    Evaluates cache status with dual-digest staleness discrimination:
+    - ("HIT", analysis_dict): Both evidence and context hashes match.
+    - ("EVIDENCE_STALE", None): Forensic evidence has changed since last cache.
+    - ("CONTEXT_STALE", None): Evidence matches, but analysis context/routing policy changed.
+    - ("MISS", None): No cached record exists for this session.
+    """
+    cached_key = _SESSION_CACHE_INDEX.get(session_id)
+    if not cached_key:
+        return "MISS", None
+
+    entry = _AI_ANALYSIS_CACHE.get(cached_key)
+    if not entry:
+        return "MISS", None
+
+    cached_analysis = entry[0]
+    cached_ev_hash = entry[2] if len(entry) > 2 else ""
+    cached_ctx_hash = entry[3] if len(entry) > 3 else ""
+
+    if cached_ev_hash != current_evidence_hash:
+        return "EVIDENCE_STALE", None
+
+    if current_context_hash and cached_ctx_hash and cached_ctx_hash != current_context_hash:
+        return "CONTEXT_STALE", None
+
+    return "HIT", cached_analysis
 
 
 def build_gemini_prompt(fact_block: dict[str, Any]) -> tuple[str, str]:

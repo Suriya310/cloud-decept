@@ -164,6 +164,8 @@ class ForensicValidationResult:
     claim_results: List[Dict[str, Any]] = field(default_factory=list)
     corrections: List[Dict[str, Any]] = field(default_factory=list)
     unsupported_claims: List[Dict[str, Any]] = field(default_factory=list)
+    quarantined_claims: List[Dict[str, Any]] = field(default_factory=list)
+    quarantined_evidence: List[str] = field(default_factory=list)
     rejected_claims: List[Dict[str, Any]] = field(default_factory=list)
     validation_summary: Dict[str, Any] = field(default_factory=dict)
     metrics: Dict[str, Any] = field(default_factory=dict)
@@ -180,6 +182,8 @@ class ForensicValidationResult:
             "claim_results": self.claim_results,
             "corrections": self.corrections,
             "unsupported_claims": self.unsupported_claims,
+            "quarantined_claims": self.quarantined_claims,
+            "quarantined_evidence": self.quarantined_evidence,
             "rejected_claims": self.rejected_claims,
             "validation_summary": self.validation_summary,
             "metrics": self.metrics,
@@ -767,23 +771,60 @@ def validate_forensic_output(
             "contextual_impact": "Activity contained within isolated honeypot boundary.",
         }
 
-    # 2. Command Count Normalization in Key Evidence / Summary
+    # 2. Command Count Normalization in Key Evidence / Summary / Claims
     key_ev = working_analysis.get("key_evidence", [])
     clean_key_ev = []
+    recorded_cmd_correction = False
     for ev in key_ev:
-        match_cnt = re.search(r"(\d+)\s+commands", ev, re.IGNORECASE)
+        match_cnt = re.search(r"(\d+)\s+commands", str(ev), re.IGNORECASE)
         if match_cnt:
             found_cnt = int(match_cnt.group(1))
             if found_cnt != authoritative_cmd_count:
+                if not recorded_cmd_correction:
+                    corrections.append(CorrectionRecord(
+                        field="command_count",
+                        model_value=found_cnt,
+                        authoritative_value=authoritative_cmd_count,
+                        reason=f"Model stated {found_cnt} commands; corrected to authoritative {authoritative_cmd_count}",
+                    ))
+                    recorded_cmd_correction = True
+                ev = re.sub(r"\b\d+\s+commands", f"{authoritative_cmd_count} commands", str(ev), flags=re.IGNORECASE)
+        clean_key_ev.append(ev)
+    working_analysis["key_evidence"] = clean_key_ev
+
+    # Normalize summary command count
+    inc_sum = working_analysis.get("incident_summary", "")
+    match_sum = re.search(r"(\d+)\s+commands", str(inc_sum), re.IGNORECASE)
+    if match_sum:
+        found_cnt = int(match_sum.group(1))
+        if found_cnt != authoritative_cmd_count:
+            if not recorded_cmd_correction:
                 corrections.append(CorrectionRecord(
                     field="command_count",
                     model_value=found_cnt,
                     authoritative_value=authoritative_cmd_count,
                     reason=f"Model stated {found_cnt} commands; corrected to authoritative {authoritative_cmd_count}",
                 ))
-                ev = re.sub(r"\b\d+\s+commands", f"{authoritative_cmd_count} commands", ev, flags=re.IGNORECASE)
-        clean_key_ev.append(ev)
-    working_analysis["key_evidence"] = clean_key_ev
+                recorded_cmd_correction = True
+            working_analysis["incident_summary"] = re.sub(r"\b\d+\s+commands", f"{authoritative_cmd_count} commands", str(inc_sum), flags=re.IGNORECASE)
+
+    # Normalize claims command count
+    if "claims" in working_analysis and isinstance(working_analysis["claims"], list):
+        for c in working_analysis["claims"]:
+            if isinstance(c, dict) and "statement" in c:
+                match_c = re.search(r"(\d+)\s+commands", str(c["statement"]), re.IGNORECASE)
+                if match_c:
+                    found_cnt = int(match_c.group(1))
+                    if found_cnt != authoritative_cmd_count:
+                        if not recorded_cmd_correction:
+                            corrections.append(CorrectionRecord(
+                                field="command_count",
+                                model_value=found_cnt,
+                                authoritative_value=authoritative_cmd_count,
+                                reason=f"Model stated {found_cnt} commands; corrected to authoritative {authoritative_cmd_count}",
+                            ))
+                            recorded_cmd_correction = True
+                        c["statement"] = re.sub(r"\b\d+\s+commands", f"{authoritative_cmd_count} commands", str(c["statement"]), flags=re.IGNORECASE)
 
     # 3. MITRE Technique Containment (Part K)
     canonical_tech_ids = {m.technique_id for m in canonical_evidence.mitre_observations}
@@ -947,6 +988,37 @@ def validate_forensic_output(
         final_status = ValidationStatus.VALID.value
         reason = "All factual claims are supported by canonical forensic evidence"
 
+    # Quarantine unsupported claims from trusted output (Phase 6A Part E)
+    quarantined_claims: List[Dict[str, Any]] = list(unsupported_claims)
+    quarantined_evidence: List[str] = []
+
+    if unsupported_claims:
+        unsupported_stmts = {str(u.get("statement") or "").strip() for u in unsupported_claims if u.get("statement")}
+
+        current_key_ev = working_analysis.get("key_evidence", [])
+        retained_key_ev = []
+        for ev in current_key_ev:
+            ev_str = str(ev).strip()
+            if ev_str in unsupported_stmts or any(u_stmt in ev_str for u_stmt in unsupported_stmts if len(u_stmt) > 10):
+                quarantined_evidence.append(ev)
+            else:
+                retained_key_ev.append(ev)
+        working_analysis["key_evidence"] = retained_key_ev
+
+        current_intent = str(working_analysis.get("likely_intent") or "").strip()
+        if current_intent and (current_intent in unsupported_stmts or any(u_stmt in current_intent for u_stmt in unsupported_stmts if len(u_stmt) > 10)):
+            if not current_intent.startswith("[UNSUPPORTED INTERPRETATION]"):
+                working_analysis["likely_intent"] = f"[UNSUPPORTED INTERPRETATION] {current_intent}"
+
+        if "claims" in working_analysis and isinstance(working_analysis["claims"], list):
+            working_analysis["claims"] = [
+                c for c in working_analysis["claims"]
+                if not (isinstance(c, dict) and str(c.get("statement") or "").strip() in unsupported_stmts)
+            ]
+
+        working_analysis["quarantined_claims"] = quarantined_claims
+        working_analysis["quarantined_evidence"] = quarantined_evidence
+
     latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
     summary = {
@@ -978,6 +1050,8 @@ def validate_forensic_output(
         claim_results=claim_results,
         corrections=[c.to_dict() for c in corrections],
         unsupported_claims=unsupported_claims,
+        quarantined_claims=quarantined_claims,
+        quarantined_evidence=quarantined_evidence,
         rejected_claims=rejected_claims,
         validation_summary=summary,
         metrics=metrics,

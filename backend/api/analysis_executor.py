@@ -16,6 +16,7 @@ Generative model analysis executes strictly over the sanitized AnalysisEvidenceV
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -354,6 +355,113 @@ def generate_deterministic_analysis(
     )
 
 
+def normalize_raw_model_analysis(
+    raw_payload: Dict[str, Any],
+    model_name: str,
+) -> Dict[str, Any]:
+    """
+    Normalizes types and container schemas of generative model JSON output
+    WITHOUT mutating or overriding factual content before FOV validation.
+
+    Guarantees (Phase 6A):
+    - Preserves raw_payload completely intact via copy.deepcopy.
+    - Bans overriding verified_severity with authoritative values.
+    - Bans removing unobserved MITRE techniques (leaves for FOV discrepancy accounting).
+    - Bans modifying command sequence, command counts, auth outcome, or attacker IP.
+    """
+    normalized = copy.deepcopy(raw_payload) if isinstance(raw_payload, dict) else {}
+
+    # Ensure strings for narrative fields
+    normalized["incident_summary"] = str(normalized.get("incident_summary") or "").strip()
+    normalized["likely_intent"] = str(normalized.get("likely_intent") or "").strip()
+
+    # Ensure list of strings for evidence & progression
+    key_ev = normalized.get("key_evidence")
+    if not isinstance(key_ev, list):
+        normalized["key_evidence"] = [str(key_ev)] if key_ev else []
+    else:
+        normalized["key_evidence"] = [str(e) for e in key_ev if e is not None]
+
+    prog = normalized.get("attack_progression")
+    if not isinstance(prog, list):
+        normalized["attack_progression"] = [str(prog)] if prog else []
+    else:
+        normalized["attack_progression"] = [str(p) for p in prog if p is not None]
+
+    # Ensure mitre_interpretation is a list of dicts (normalizes ID formatting only, DOES NOT filter unobserved)
+    mitre_list = normalized.get("mitre_interpretation")
+    clean_mitre: List[Dict[str, Any]] = []
+    if isinstance(mitre_list, list):
+        for m in mitre_list:
+            if isinstance(m, dict):
+                t_id = str(m.get("technique_id") or "").strip()
+                interp = str(m.get("interpretation") or "").strip()
+                clean_mitre.append({"technique_id": t_id, "interpretation": interp})
+            elif isinstance(m, str) and m.strip():
+                clean_mitre.append({"technique_id": m.strip(), "interpretation": f"Technique {m.strip()} referenced by model."})
+    normalized["mitre_interpretation"] = clean_mitre
+
+    # Ensure risk_assessment structure WITHOUT overriding verified_severity
+    risk_obj = normalized.get("risk_assessment")
+    if isinstance(risk_obj, dict):
+        clean_risk = {
+            "verified_severity": str(risk_obj.get("verified_severity") or "UNKNOWN").upper(),
+            "contextual_impact": str(risk_obj.get("contextual_impact") or "").strip(),
+        }
+    elif isinstance(risk_obj, str):
+        clean_risk = {
+            "verified_severity": "UNKNOWN",
+            "contextual_impact": risk_obj.strip(),
+        }
+    else:
+        clean_risk = {
+            "verified_severity": "UNKNOWN",
+            "contextual_impact": "",
+        }
+    normalized["risk_assessment"] = clean_risk
+
+    # Recommended actions (sanitize masked IP patterns)
+    rec_actions = normalized.get("recommended_actions")
+    raw_list = rec_actions if isinstance(rec_actions, list) else ([rec_actions] if rec_actions else [])
+    clean_actions = []
+    for act in raw_list:
+        if act is None:
+            continue
+        cleaned_act = str(act)
+        if "***" in cleaned_act:
+            cleaned_act = re.sub(
+                r"(?:originating\s+from\s+)?(?:\d{1,3}\.){3}\*\*\*",
+                "the originating source IP shown in the case record",
+                cleaned_act,
+            )
+            cleaned_act = re.sub(
+                r"iptables\s+.*?\*\*\*.*",
+                "Investigate or block the originating source IP shown in the case record.",
+                cleaned_act,
+            )
+            if "***" in cleaned_act:
+                cleaned_act = re.sub(
+                    r"(?:(?:Block|Investigate)\s+(?:origin\s+)?IP\s+)?(?:\d{1,3}\.){3}\*\*\*",
+                    "Investigate or block the originating source IP shown in the case record.",
+                    cleaned_act,
+                    flags=re.IGNORECASE,
+                )
+            if "***" in cleaned_act:
+                cleaned_act = "Investigate or block the originating source IP shown in the case record."
+        clean_actions.append(cleaned_act)
+    normalized["recommended_actions"] = clean_actions
+
+    # Limitations
+    lims = normalized.get("limitations")
+    if not isinstance(lims, list):
+        normalized["limitations"] = [str(lims)] if lims else []
+    else:
+        normalized["limitations"] = [str(l) for l in lims if l is not None]
+
+    normalized["model_used"] = model_name
+    return normalized
+
+
 def sanitize_and_validate_ai_analysis(
     raw_response: Dict[str, Any],
     fact_block: Dict[str, Any],
@@ -598,17 +706,17 @@ async def execute_session_analysis(
                 system_instruction=sys_prompt,
                 user_prompt=user_prompt,
             )
-            model_analysis = sanitize_and_validate_ai_analysis(
-                raw_response=raw_response,
-                fact_block=resolved_fact_block,
+            raw_model_analysis = copy.deepcopy(raw_response)
+            normalized_input = normalize_raw_model_analysis(
+                raw_payload=raw_response,
                 model_name=provider.config.model,
             )
 
-            # Phase 5: Deterministic Forensic Output Validation
+            # Phase 5 & 6A: Deterministic Forensic Output Validation directly against raw model output
             val_res = validate_forensic_output(
                 canonical_evidence=canonical_evidence,
                 analysis_context=analysis_context,
-                raw_model_analysis=model_analysis.model_dump(),
+                raw_model_analysis=normalized_input,
                 provider_metadata={"provider": "ollama", "model": provider.config.model},
                 evidence_view=evidence_view,
             )
@@ -649,7 +757,7 @@ async def execute_session_analysis(
                     analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                     analysis=fallback_envelope.validated_analysis,
                     validated_analysis=fallback_envelope.validated_analysis,
-                    raw_model_analysis=raw_response,
+                    raw_model_analysis=raw_model_analysis,
                     validation_result=val_res.to_dict(),
                     fallback_reason=fallback_reason,
                     note="Local LLM output failed forensic validation boundaries; successfully fell back to deterministic rule analysis.",
@@ -661,6 +769,8 @@ async def execute_session_analysis(
                     },
                 )
 
+            exec_status = "SUCCESS_WITH_UNSUPPORTED_CLAIMS" if val_res.validation_status == ValidationStatus.UNSUPPORTED.value else "SUCCESS"
+
             return AnalysisExecutionResult(
                 execution_version=EXECUTION_VERSION,
                 session_id=session_id,
@@ -668,7 +778,7 @@ async def execute_session_analysis(
                 executed_tier="LOCAL_LLM",
                 provider="ollama",
                 model=provider.config.model,
-                status="SUCCESS",
+                status=exec_status,
                 routing_decision=routing_dict,
                 forensic_evidence_hash=forensic_hash,
                 analysis_context_hash=context_hash,
@@ -677,7 +787,7 @@ async def execute_session_analysis(
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                 analysis=val_res.validated_analysis,
                 validated_analysis=val_res.validated_analysis,
-                raw_model_analysis=raw_response,
+                raw_model_analysis=raw_model_analysis,
                 validation_result=val_res.to_dict(),
                 fallback_reason=None,
                 note=f"Local generative analysis generated by Ollama ({provider.config.model}) and validated ({val_res.validation_status}) by FOV v1.",
@@ -863,17 +973,17 @@ async def execute_session_analysis(
                 user_prompt=user_prompt,
             )
             model_name = raw_metrics.get("model_used") or provider.config.primary_model
-            model_analysis = sanitize_and_validate_ai_analysis(
-                raw_response=raw_response,
-                fact_block=resolved_fact_block,
+            raw_model_analysis = copy.deepcopy(raw_response)
+            normalized_input = normalize_raw_model_analysis(
+                raw_payload=raw_response,
                 model_name=model_name,
             )
 
-            # Phase 5: Deterministic Forensic Output Validation
+            # Phase 5 & 6A: Deterministic Forensic Output Validation directly against raw model output
             val_res = validate_forensic_output(
                 canonical_evidence=canonical_evidence,
                 analysis_context=analysis_context,
-                raw_model_analysis=model_analysis.model_dump(),
+                raw_model_analysis=normalized_input,
                 provider_metadata={"provider": "gemini", "model": model_name},
                 evidence_view=evidence_view,
             )
@@ -915,7 +1025,7 @@ async def execute_session_analysis(
                     analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                     analysis=fallback_envelope.validated_analysis,
                     validated_analysis=fallback_envelope.validated_analysis,
-                    raw_model_analysis=raw_response,
+                    raw_model_analysis=raw_model_analysis,
                     validation_result=val_res.to_dict(),
                     fallback_reason=fallback_reason,
                     note="Gemini output failed forensic validation boundaries; successfully fell back to deterministic rule analysis.",
@@ -930,6 +1040,8 @@ async def execute_session_analysis(
                     },
                 )
 
+            exec_status = "SUCCESS_WITH_UNSUPPORTED_CLAIMS" if val_res.validation_status == ValidationStatus.UNSUPPORTED.value else "SUCCESS"
+
             return AnalysisExecutionResult(
                 execution_version=EXECUTION_VERSION,
                 session_id=session_id,
@@ -937,7 +1049,7 @@ async def execute_session_analysis(
                 executed_tier="CLOUD_LLM",
                 provider="gemini",
                 model=model_name,
-                status="SUCCESS",
+                status=exec_status,
                 routing_decision=routing_dict,
                 forensic_evidence_hash=forensic_hash,
                 analysis_context_hash=context_hash,
@@ -946,7 +1058,7 @@ async def execute_session_analysis(
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                 analysis=val_res.validated_analysis,
                 validated_analysis=val_res.validated_analysis,
-                raw_model_analysis=raw_response,
+                raw_model_analysis=raw_model_analysis,
                 validation_result=val_res.to_dict(),
                 fallback_reason=None,
                 note=f"Cloud generative analysis generated by Gemini ({model_name}) and validated ({val_res.validation_status}) by FOV v1.",

@@ -16,7 +16,9 @@ Generative model analysis executes strictly over the sanitized AnalysisEvidenceV
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -26,6 +28,7 @@ from typing import Any, Dict, List, Optional, Union
 try:
     from backend.api.analysis_router import RoutingDecision, ROUTING_VERSION
     from backend.api.llm_providers.ollama_provider import OllamaProvider, OllamaConfig
+    from backend.api.llm_providers.gemini_provider import GeminiProvider, GeminiConfig, GeminiHealthResult
     from backend.api.ai_service import (
         AIForensicAnalysis,
         MitreInterpretation,
@@ -40,6 +43,7 @@ try:
         create_analysis_evidence_view,
         build_canonical_forensic_evidence,
         build_canonical_analysis_context,
+        SecurityError,
         EVIDENCE_SCHEMA_VERSION,
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
@@ -55,6 +59,7 @@ try:
 except ImportError:
     from analysis_router import RoutingDecision, ROUTING_VERSION
     from llm_providers.ollama_provider import OllamaProvider, OllamaConfig
+    from llm_providers.gemini_provider import GeminiProvider, GeminiConfig, GeminiHealthResult
     from ai_service import (
         AIForensicAnalysis,
         MitreInterpretation,
@@ -69,6 +74,7 @@ except ImportError:
         create_analysis_evidence_view,
         build_canonical_forensic_evidence,
         build_canonical_analysis_context,
+        SecurityError,
         EVIDENCE_SCHEMA_VERSION,
         ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
@@ -205,11 +211,22 @@ def build_ollama_prompt(evidence_view: Union[AnalysisEvidenceView, Dict[str, Any
         f'  "risk_assessment": {{"verified_severity": "{deterministic_sev}", "contextual_impact": "string"}},\n'
         '  "recommended_actions": ["string"],\n'
         '  "confidence": "High" | "Medium" | "Low",\n'
-        '  "limitations": ["string"]\n'
+        '  "limitations": ["string"],\n'
+        '  "claims": [{"claim_id": "c1", "claim_type": "OBSERVATION"|"INFERENCE"|"RECOMMENDATION"|"LIMITATION", "statement": "string", "evidence_refs": ["string"], "confidence": 0.95}]\n'
         "}"
     )
 
     return system_instruction, user_payload
+
+
+def build_gemini_prompt(evidence_view: Union[AnalysisEvidenceView, Dict[str, Any]]) -> tuple[str, str]:
+    """
+    Constructs provider-neutral, injection-resilient prompt for Google Gemini cloud model.
+    Operates strictly over the AnalysisEvidenceView (aev-v1.1) ensuring zero secret exposure
+    and preserving exact evidentiary parity with local tier.
+    """
+    return build_ollama_prompt(evidence_view)
+
 
 
 def generate_deterministic_analysis(
@@ -439,6 +456,7 @@ async def execute_session_analysis(
     fact_block: Optional[Dict[str, Any]] = None,
     routing_decision: Optional[Union[RoutingDecision, Dict[str, Any]]] = None,
     ollama_provider: Optional[OllamaProvider] = None,
+    gemini_provider: Optional[GeminiProvider] = None,
     force_tier: Optional[str] = None,
     canonical_evidence: Optional[CanonicalForensicEvidence] = None,
     analysis_context: Optional[CanonicalAnalysisContext] = None,
@@ -451,7 +469,8 @@ async def execute_session_analysis(
     - RULE_BASED: Immediate deterministic analysis (zero LLM calls).
     - LOCAL_LLM: Executes local Ollama model using AnalysisEvidenceView.
                  Falls back to deterministic rule analysis on failure.
-    - CLOUD_LLM: Returns CLOUD_EXECUTION_PENDING with dual evidence digests (zero automated Gemini calls).
+    - CLOUD_LLM: Executes Google Gemini cloud model using AnalysisEvidenceView & FOV v1 validation.
+                 Falls back to deterministic rule analysis on failure.
     """
     start_time = time.perf_counter()
 
@@ -712,40 +731,288 @@ async def execute_session_analysis(
             )
 
     # =========================================================================
-    # TIER 3: CLOUD_LLM (Gemini - Deferred to Phase 6)
+    # TIER 3: CLOUD_LLM (Gemini Cloud Provider via AnalysisEvidenceView & FOV v1)
     # =========================================================================
     elif effective_tier == "CLOUD_LLM":
-        elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
-        val_envelope = create_not_executed_validation_envelope(
-            canonical_evidence=canonical_evidence,
-            analysis_context=analysis_context,
-            tier="CLOUD_LLM",
-        )
-        return AnalysisExecutionResult(
-            execution_version=EXECUTION_VERSION,
-            session_id=session_id,
-            requested_tier=routed_tier,
-            executed_tier=None,
-            provider="gemini",
-            model=None,
-            status="CLOUD_EXECUTION_PENDING",
-            routing_decision=routing_dict,
-            forensic_evidence_hash=forensic_hash,
-            analysis_context_hash=context_hash,
-            evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
-            analysis_context_version=ANALYSIS_CONTEXT_VERSION,
-            analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
-            analysis=None,
-            validated_analysis=None,
-            raw_model_analysis=None,
-            validation_result=val_envelope.to_dict(),
-            fallback_reason=None,
-            note=(
-                "Session routed to CLOUD_LLM (BCS meets cloud threshold). "
-                "Automated cloud inference is deferred pending SOC manual dispatch or Phase 6 automated integration."
-            ),
-            metrics={"latency_ms": elapsed_ms},
-        )
+        # Check if cloud execution is configured or provider explicitly supplied
+        has_cloud_credentials = bool(os.getenv("GEMINI_API_KEY"))
+        has_explicit_provider = (gemini_provider is not None)
+
+        if not has_explicit_provider and not has_cloud_credentials:
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            val_envelope = create_not_executed_validation_envelope(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                tier="CLOUD_LLM",
+            )
+            return AnalysisExecutionResult(
+                execution_version=EXECUTION_VERSION,
+                session_id=session_id,
+                requested_tier=routed_tier,
+                executed_tier=None,
+                provider="gemini",
+                model=None,
+                status="CLOUD_EXECUTION_PENDING",
+                routing_decision=routing_dict,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
+                evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                analysis=None,
+                validated_analysis=None,
+                raw_model_analysis=None,
+                validation_result=val_envelope.to_dict(),
+                fallback_reason=None,
+                note=(
+                    "Session routed to CLOUD_LLM (BCS meets cloud threshold). "
+                    "Automated cloud inference is deferred pending GEMINI_API_KEY configuration or explicit provider dispatch."
+                ),
+                metrics={"latency_ms": elapsed_ms},
+            )
+
+        # 1. Secret Shielding Pass: verify no sensitive credential material exists in evidence view
+        try:
+            evidence_view.assert_no_secrets()
+        except SecurityError as sec_err:
+            logger.error(
+                f"Secret shielding failure for session {session_id}: {sec_err}; "
+                f"blocking cloud transmission and falling back to deterministic rule analysis."
+            )
+            fallback_reason = f"SECRET_VALIDATION_FAILED: {str(sec_err)}"
+            fallback_analysis = generate_deterministic_analysis(
+                resolved_fact_block,
+                reason_note=fallback_reason,
+            )
+            fallback_envelope = create_deterministic_validation_envelope(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                rule_analysis=fallback_analysis.model_dump(),
+            )
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            return AnalysisExecutionResult(
+                execution_version=EXECUTION_VERSION,
+                session_id=session_id,
+                requested_tier=routed_tier,
+                executed_tier="RULE_BASED",
+                provider="rule_engine",
+                model="rule_engine",
+                status="FALLBACK_RULE_BASED",
+                routing_decision=routing_dict,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
+                evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                analysis=fallback_envelope.validated_analysis,
+                validated_analysis=fallback_envelope.validated_analysis,
+                raw_model_analysis=None,
+                validation_result=fallback_envelope.to_dict(),
+                fallback_reason=fallback_reason,
+                note="Evidence view failed secret shielding check; cloud transmission blocked and fell back to rule analysis.",
+                metrics={"latency_ms": elapsed_ms, "error": str(sec_err)},
+            )
+
+        provider = gemini_provider or GeminiProvider()
+
+        # Check API key configuration on the provider instance
+        if not provider.config.api_key:
+            logger.warning(
+                f"Gemini API key is not configured for session {session_id}; "
+                f"falling back gracefully to deterministic rule-based analysis."
+            )
+            fallback_reason = "CLOUD_PROVIDER_AUTH_ERROR: GEMINI_API_KEY is not configured on the server"
+            fallback_analysis = generate_deterministic_analysis(
+                resolved_fact_block,
+                reason_note=fallback_reason,
+            )
+            fallback_envelope = create_deterministic_validation_envelope(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                rule_analysis=fallback_analysis.model_dump(),
+            )
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            return AnalysisExecutionResult(
+                execution_version=EXECUTION_VERSION,
+                session_id=session_id,
+                requested_tier=routed_tier,
+                executed_tier="RULE_BASED",
+                provider="rule_engine",
+                model="rule_engine",
+                status="FALLBACK_RULE_BASED",
+                routing_decision=routing_dict,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
+                evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                analysis=fallback_envelope.validated_analysis,
+                validated_analysis=fallback_envelope.validated_analysis,
+                raw_model_analysis=None,
+                validation_result=fallback_envelope.to_dict(),
+                fallback_reason=fallback_reason,
+                note="Gemini cloud execution skipped due to missing API key; successfully fell back to deterministic rule analysis.",
+                metrics={"latency_ms": elapsed_ms},
+            )
+
+        sys_prompt, user_prompt = build_gemini_prompt(evidence_view)
+
+        try:
+            raw_response, raw_metrics = await provider.generate_json(
+                system_instruction=sys_prompt,
+                user_prompt=user_prompt,
+            )
+            model_name = raw_metrics.get("model_used") or provider.config.primary_model
+            model_analysis = sanitize_and_validate_ai_analysis(
+                raw_response=raw_response,
+                fact_block=resolved_fact_block,
+                model_name=model_name,
+            )
+
+            # Phase 5: Deterministic Forensic Output Validation
+            val_res = validate_forensic_output(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                raw_model_analysis=model_analysis.model_dump(),
+                provider_metadata={"provider": "gemini", "model": model_name},
+                evidence_view=evidence_view,
+            )
+
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            prompt_tokens = raw_metrics.get("prompt_tokens", 0)
+            completion_tokens = raw_metrics.get("completion_tokens", 0)
+            total_tokens = raw_metrics.get("total_tokens", prompt_tokens + completion_tokens)
+
+            # If validation rejected the model output, fall back to rule-based analysis
+            if val_res.validation_status == ValidationStatus.REJECTED.value:
+                logger.warning(
+                    f"Forensic validation rejected Gemini output for session {session_id} "
+                    f"({val_res.reason}); falling back gracefully to deterministic rule analysis."
+                )
+                fallback_reason = f"FORENSIC_VALIDATION_REJECTED: {val_res.reason}"
+                fallback_analysis = generate_deterministic_analysis(
+                    resolved_fact_block,
+                    reason_note=fallback_reason,
+                )
+                fallback_envelope = create_deterministic_validation_envelope(
+                    canonical_evidence=canonical_evidence,
+                    analysis_context=analysis_context,
+                    rule_analysis=fallback_analysis.model_dump(),
+                )
+                return AnalysisExecutionResult(
+                    execution_version=EXECUTION_VERSION,
+                    session_id=session_id,
+                    requested_tier=routed_tier,
+                    executed_tier="RULE_BASED",
+                    provider="rule_engine",
+                    model="rule_engine",
+                    status="FALLBACK_RULE_BASED",
+                    routing_decision=routing_dict,
+                    forensic_evidence_hash=forensic_hash,
+                    analysis_context_hash=context_hash,
+                    evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                    analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                    analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                    analysis=fallback_envelope.validated_analysis,
+                    validated_analysis=fallback_envelope.validated_analysis,
+                    raw_model_analysis=raw_response,
+                    validation_result=val_res.to_dict(),
+                    fallback_reason=fallback_reason,
+                    note="Gemini output failed forensic validation boundaries; successfully fell back to deterministic rule analysis.",
+                    metrics={
+                        "latency_ms": elapsed_ms,
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": total_tokens,
+                        "retry_count": raw_metrics.get("retry_count", 0),
+                        "provider_fallback_used": raw_metrics.get("provider_fallback_used", False),
+                        "validation_latency_ms": val_res.metrics.get("validation_latency_ms", 0.0),
+                    },
+                )
+
+            return AnalysisExecutionResult(
+                execution_version=EXECUTION_VERSION,
+                session_id=session_id,
+                requested_tier=routed_tier,
+                executed_tier="CLOUD_LLM",
+                provider="gemini",
+                model=model_name,
+                status="SUCCESS",
+                routing_decision=routing_dict,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
+                evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                analysis=val_res.validated_analysis,
+                validated_analysis=val_res.validated_analysis,
+                raw_model_analysis=raw_response,
+                validation_result=val_res.to_dict(),
+                fallback_reason=None,
+                note=f"Cloud generative analysis generated by Gemini ({model_name}) and validated ({val_res.validation_status}) by FOV v1.",
+                metrics={
+                    "latency_ms": elapsed_ms,
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "total_tokens": total_tokens,
+                    "retry_count": raw_metrics.get("retry_count", 0),
+                    "provider_fallback_used": raw_metrics.get("provider_fallback_used", False),
+                    "validation_latency_ms": val_res.metrics.get("validation_latency_ms", 0.0),
+                },
+            )
+
+        except Exception as e:
+            err_msg = str(e)
+            err_name = type(e).__name__
+            logger.warning(
+                f"Gemini cloud execution failed for session {session_id} ({err_name}: {err_msg}); "
+                f"falling back gracefully to deterministic rule-based analysis."
+            )
+            # Categorize fallback reason
+            if isinstance(e, TimeoutError) or "timed out" in err_msg.lower():
+                fallback_reason = f"CLOUD_PROVIDER_TIMEOUT: {err_msg}"
+            elif "429" in err_msg or "rate limit" in err_msg.lower():
+                fallback_reason = f"CLOUD_PROVIDER_RATE_LIMIT: {err_msg}"
+            elif any(code in err_msg for code in ("401", "403", "auth", "credential", "unauthorized")):
+                fallback_reason = f"CLOUD_PROVIDER_AUTH_ERROR: {err_msg}"
+            elif isinstance(e, (ValueError, json.JSONDecodeError)) or "json" in err_msg.lower() or "candidate" in err_msg.lower():
+                fallback_reason = f"CLOUD_PROVIDER_SCHEMA_ERROR: {err_msg}"
+            else:
+                fallback_reason = f"CLOUD_PROVIDER_FAILED: {err_name} - {err_msg}"
+
+            fallback_analysis = generate_deterministic_analysis(
+                resolved_fact_block,
+                reason_note=fallback_reason,
+            )
+            fallback_envelope = create_deterministic_validation_envelope(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                rule_analysis=fallback_analysis.model_dump(),
+            )
+            elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+            return AnalysisExecutionResult(
+                execution_version=EXECUTION_VERSION,
+                session_id=session_id,
+                requested_tier=routed_tier,
+                executed_tier="RULE_BASED",
+                provider="rule_engine",
+                model="rule_engine",
+                status="FALLBACK_RULE_BASED",
+                routing_decision=routing_dict,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
+                evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
+                analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
+                analysis=fallback_envelope.validated_analysis,
+                validated_analysis=fallback_envelope.validated_analysis,
+                raw_model_analysis=None,
+                validation_result=fallback_envelope.to_dict(),
+                fallback_reason=fallback_reason,
+                note="Gemini cloud execution failed or timed out; successfully fell back to deterministic rule analysis.",
+                metrics={"latency_ms": elapsed_ms, "error": err_msg},
+            )
 
     else:
         raise ValueError(f"Unknown analysis tier: '{effective_tier}'")

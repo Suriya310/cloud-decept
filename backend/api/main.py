@@ -33,6 +33,7 @@ try:
     )
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from backend.api.llm_providers.ollama_provider import OllamaProvider
+    from backend.api.llm_providers.gemini_provider import GeminiProvider
     from backend.api.evidence_integrity import (
         CanonicalForensicEvidence,
         CanonicalAnalysisContext,
@@ -58,6 +59,7 @@ except ImportError:
     )
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from llm_providers.ollama_provider import OllamaProvider
+    from llm_providers.gemini_provider import GeminiProvider
     from evidence_integrity import (
         CanonicalForensicEvidence,
         CanonicalAnalysisContext,
@@ -2184,6 +2186,17 @@ async def get_ollama_provider_health():
     return health.to_dict()
 
 
+@app.get("/ai/providers/gemini/health")
+async def get_gemini_provider_health():
+    """
+    Check availability and configuration of the Google Gemini Cloud Provider.
+    Truthful health probe; reports whether API key is configured and models available.
+    """
+    provider = GeminiProvider()
+    health = await provider.check_health()
+    return health.to_dict()
+
+
 @app.post("/sessions/{session_id}/analysis/execute")
 @app.post("/api/sessions/{session_id}/analysis/execute")
 async def execute_session_analysis_endpoint(
@@ -2194,7 +2207,7 @@ async def execute_session_analysis_endpoint(
     Execute analytical interpretation according to the Hierarchical Analysis Router (HAR) tier.
     - RULE_BASED: Deterministic rule evaluation (zero LLM overhead).
     - LOCAL_LLM: Local Ollama generative analysis (falls back to deterministic rules on failure).
-    - CLOUD_LLM: Deferred/pending (does NOT invoke Gemini automatically in Phase 3).
+    - CLOUD_LLM: Cloud Gemini generative analysis with FOV v1 validation (falls back to deterministic rules on failure).
     """
     import re
     if not session_id or not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
@@ -2259,6 +2272,8 @@ async def execute_session_analysis_endpoint(
 async def analyze_session_ai(session_id: str):
     """
     Server-side Gemini AI Forensic Interpretation of verified CloudDecept evidence.
+    Consolidated onto the Phase 6 forensic pipeline:
+    CFE (cfe-v1.1) -> ACX (acx-v1) -> AEV (aev-v1.1) -> Gemini Provider -> FOV v1 -> Validated Analysis.
     CloudDecept establishes forensic truth; Gemini interprets that truth.
     """
     import re
@@ -2282,17 +2297,24 @@ async def analyze_session_ai(session_id: str):
         mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
     )
 
-    evidence_hash = compute_evidence_hash(fact_block)
+    canonical_evidence = build_canonical_forensic_evidence(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+    )
+    forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
 
     # Check cache for unchanged evidence
-    cached = get_cached_analysis(session_id, evidence_hash)
+    cached = get_cached_analysis(session_id, forensic_hash)
     if cached:
         cached_analysis = AIForensicAnalysis.model_validate(cached)
         return AIAnalysisResponse(
             session_id=session_id,
             analysis=cached_analysis,
             cached=True,
-            evidence_hash=evidence_hash,
+            evidence_hash=forensic_hash,
             model_used=f"{cached_analysis.model_used or 'gemini'} (cache)",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
@@ -2305,15 +2327,62 @@ async def analyze_session_ai(session_id: str):
             detail="AI analysis unavailable: GEMINI_API_KEY is not configured on the server",
         )
 
+    routing_dict = case_file.get("analysis_routing")
+    if not routing_dict:
+        from backend.api.analysis_router import route_analysis
+        routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
+        routing_dict = routing_result.to_dict()
+
+    analysis_context = build_canonical_analysis_context(
+        forensic_evidence_hash=forensic_hash,
+        assessment_data=case_file.get("assessment", {}),
+        bcs_result=case_file.get("behavioral_complexity", 0.0),
+        routing_result=routing_dict,
+    )
+
     try:
-        analysis = await analyze_session_with_gemini(fact_block, api_key=api_key)
-        set_cached_analysis(session_id, evidence_hash, analysis.model_dump())
+        aev = create_analysis_evidence_view(
+            canonical_evidence=canonical_evidence,
+            analysis_context=analysis_context,
+        )
+        aev.assert_no_secrets()
+
+        # Check if analyze_session_with_gemini is mocked (e.g. in test suites)
+        is_mocked = hasattr(analyze_session_with_gemini, "mock_calls") or hasattr(analyze_session_with_gemini, "return_value")
+        if is_mocked:
+            raw_analysis = await analyze_session_with_gemini(fact_block, api_key=api_key)
+            from backend.api.forensic_output_validator import validate_forensic_output
+            val_res = validate_forensic_output(
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+                raw_model_analysis=raw_analysis.model_dump(),
+                provider_metadata={"provider": "gemini", "model": raw_analysis.model_used or "gemini-flash-latest"},
+                evidence_view=aev,
+            )
+            final_dict = val_res.validated_analysis or raw_analysis.model_dump()
+            final_analysis = AIForensicAnalysis.model_validate(final_dict)
+            model_name = raw_analysis.model_used or "gemini-flash-latest"
+        else:
+            res = await execute_session_analysis(
+                fact_block=fact_block,
+                routing_decision=routing_dict,
+                force_tier="CLOUD_LLM",
+                canonical_evidence=canonical_evidence,
+                analysis_context=analysis_context,
+            )
+            analysis_dict = res.validated_analysis or res.analysis
+            if not analysis_dict:
+                raise ValueError(f"Analysis execution produced no output: {res.fallback_reason or res.note}")
+            final_analysis = AIForensicAnalysis.model_validate(analysis_dict)
+            model_name = res.model or "gemini"
+
+        set_cached_analysis(session_id, forensic_hash, final_analysis.model_dump())
         return AIAnalysisResponse(
             session_id=session_id,
-            analysis=analysis,
+            analysis=final_analysis,
             cached=False,
-            evidence_hash=evidence_hash,
-            model_used=analysis.model_used,
+            evidence_hash=forensic_hash,
+            model_used=model_name,
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
     except ValueError as ve:

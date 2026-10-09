@@ -130,6 +130,7 @@ services:
       - LOG_LEVEL=INFO
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-flash-latest}
+      - OLLAMA_BASE_URL=http://ollama:11434
     depends_on:
 
       clickhouse:
@@ -401,7 +402,7 @@ services:
     container_name: clouddecept-ollama
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     environment:
       - OLLAMA_HOST=0.0.0.0
       - OLLAMA_ORIGINS=*

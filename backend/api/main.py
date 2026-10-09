@@ -33,6 +33,15 @@ try:
     )
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from backend.api.llm_providers.ollama_provider import OllamaProvider
+    from backend.api.evidence_integrity import (
+        CanonicalForensicEvidence,
+        AnalysisEvidenceView,
+        create_analysis_evidence_view,
+        build_canonical_forensic_evidence,
+        compare_analysis_evidence_hash,
+        EVIDENCE_SCHEMA_VERSION,
+        ANALYSIS_EVIDENCE_VERSION,
+    )
 except ImportError:
     from ai_service import (
         AIForensicAnalysis,
@@ -45,6 +54,15 @@ except ImportError:
     )
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from llm_providers.ollama_provider import OllamaProvider
+    from evidence_integrity import (
+        CanonicalForensicEvidence,
+        AnalysisEvidenceView,
+        create_analysis_evidence_view,
+        build_canonical_forensic_evidence,
+        compare_analysis_evidence_hash,
+        EVIDENCE_SCHEMA_VERSION,
+        ANALYSIS_EVIDENCE_VERSION,
+    )
 
 logging.basicConfig(level=logging.INFO)
 
@@ -2043,6 +2061,18 @@ async def get_session_case_file(session_id: str):
     )
     routing_dict = routing_result.to_dict()
 
+    # 13. Canonical Forensic Evidence & Integrity (CFE - Phase 4)
+    canonical_evidence = build_canonical_forensic_evidence(
+        session_data=session_data,
+        auth_rows=masked_auth,
+        cmd_rows=cmds_data,
+        assessment_data=assessment_data,
+        mitre_techniques=threat_intel_block.get("techniques", []) if threat_intel_block else [],
+        bcs_result=bcs_result,
+        routing_result=routing_result,
+    )
+    evidence_fingerprint = canonical_evidence.get_fingerprint()
+
     return {
         "case_id": f"CASE-{session_id[:8].upper()}",
         "exported_at": datetime.utcnow().isoformat() + "Z",
@@ -2061,6 +2091,10 @@ async def get_session_case_file(session_id: str):
         "complexity_explanation": bcs_dict["explanation"],
         "scoring_version": bcs_dict["scoring_version"],
         "analysis_routing": routing_dict,
+        "evidence_schema_version": EVIDENCE_SCHEMA_VERSION,
+        "analysis_evidence_version": ANALYSIS_EVIDENCE_VERSION,
+        "evidence_hash": evidence_fingerprint["evidence_hash"],
+        "evidence_integrity": evidence_fingerprint,
     }
 
 
@@ -2082,6 +2116,31 @@ async def get_session_analysis_route(session_id: str):
     """
     case_file = await get_session_case_file(session_id)
     return case_file.get("analysis_routing")
+
+
+@app.get("/sessions/{session_id}/evidence-integrity")
+@app.get("/api/sessions/{session_id}/evidence-integrity")
+async def get_session_evidence_integrity(session_id: str):
+    """
+    Get deterministic Canonical Forensic Evidence (cfe-v1) integrity fingerprint (SHA-256).
+    Binds session evidence to an exact forensic state without exposing internal credentials.
+    """
+    import re
+    if not session_id or not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+
+    case_file = await get_session_case_file(session_id)
+    cmd_list = case_file.get("commands", [])
+    return {
+        "session_id": session_id,
+        "evidence_schema_version": case_file.get("evidence_schema_version", EVIDENCE_SCHEMA_VERSION),
+        "analysis_evidence_version": case_file.get("analysis_evidence_version", ANALYSIS_EVIDENCE_VERSION),
+        "hash_algorithm": "SHA-256",
+        "evidence_hash": case_file.get("evidence_hash"),
+        "command_count": len(cmd_list),
+        "bcs_version": case_file.get("scoring_version", "bcs-v1.1"),
+        "routing_version": case_file.get("analysis_routing", {}).get("routing_version", "har-v1"),
+    }
 
 
 @app.get("/ai/providers/ollama/health")
@@ -2133,11 +2192,22 @@ async def execute_session_analysis_endpoint(
         routing_result = route_analysis(bcs=case_file.get("behavioral_complexity", 0.0))
         routing_dict = routing_result.to_dict()
 
+    canonical_evidence = build_canonical_forensic_evidence(
+        session_data=case_file.get("session", {}),
+        auth_rows=case_file.get("auth_attempts", []),
+        cmd_rows=case_file.get("commands", []),
+        assessment_data=case_file.get("assessment", {}),
+        mitre_techniques=case_file.get("threat_intel", {}).get("techniques", []) if case_file.get("threat_intel") else [],
+        bcs_result=case_file.get("behavioral_complexity", 0.0),
+        routing_result=routing_dict,
+    )
+
     try:
         res = await execute_session_analysis(
             fact_block=fact_block,
             routing_decision=routing_dict,
             force_tier=force_tier,
+            canonical_evidence=canonical_evidence,
         )
         return res.to_dict()
     except ValueError as ve:

@@ -364,8 +364,8 @@ class TestAnalysisExecutor(unittest.IsolatedAsyncioTestCase):
 
         # Check prompt boundaries
         self.assertIn("UNTRUSTED ADVERSARY DATA", sys_prompt)
-        self.assertIn("=== BEGIN VERIFIED CLOUDDECEPT EVIDENCE", user_payload)
-        self.assertIn("=== END VERIFIED CLOUDDECEPT EVIDENCE ===", user_payload)
+        self.assertIn("=== BEGIN ANALYSIS EVIDENCE VIEW", user_payload)
+        self.assertIn("=== END ANALYSIS EVIDENCE VIEW ===", user_payload)
         self.assertIn(malicious_cmd, user_payload)
 
         # Verify system prompt commands supremacy

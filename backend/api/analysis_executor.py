@@ -7,10 +7,11 @@ the Hierarchical Analysis Router (HAR):
   2. LOCAL_LLM  -> Local Ollama generative model (with graceful rule fallback)
   3. CLOUD_LLM  -> Deferred/pending cloud tier (zero automatic Gemini invocations)
 
-Phase 4 Integrity Linkage:
-Every execution result is cryptographically bound to a SHA-256 evidence fingerprint
-computed over a CanonicalForensicEvidence object (cfe-v1) and executed via
-the sanitized AnalysisEvidenceView (aev-v1).
+Phase 4A Dual-Digest Integrity Linkage:
+Every execution result is cryptographically bound to:
+  1. forensic_evidence_hash (cfe-v1.1): Identifies reconstructed forensic facts.
+  2. analysis_context_hash (acx-v1): Identifies deterministic interpretation & routing policy.
+Generative model analysis executes strictly over the sanitized AnalysisEvidenceView (aev-v1.1).
 """
 
 from __future__ import annotations
@@ -34,10 +35,13 @@ try:
     )
     from backend.api.evidence_integrity import (
         CanonicalForensicEvidence,
+        CanonicalAnalysisContext,
         AnalysisEvidenceView,
         create_analysis_evidence_view,
         build_canonical_forensic_evidence,
+        build_canonical_analysis_context,
         EVIDENCE_SCHEMA_VERSION,
+        ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
     )
 except ImportError:
@@ -52,10 +56,13 @@ except ImportError:
     )
     from evidence_integrity import (
         CanonicalForensicEvidence,
+        CanonicalAnalysisContext,
         AnalysisEvidenceView,
         create_analysis_evidence_view,
         build_canonical_forensic_evidence,
+        build_canonical_analysis_context,
         EVIDENCE_SCHEMA_VERSION,
+        ANALYSIS_CONTEXT_VERSION,
         ANALYSIS_EVIDENCE_VERSION,
     )
 
@@ -66,7 +73,7 @@ EXECUTION_VERSION = "aex-v1"
 
 @dataclass
 class AnalysisExecutionResult:
-    """Structured, reproducible result of executing an analytical tier with evidence linkage."""
+    """Structured, reproducible result of executing an analytical tier with dual evidence linkage."""
     execution_version: str
     session_id: str
     requested_tier: str
@@ -75,14 +82,23 @@ class AnalysisExecutionResult:
     model: Optional[str]
     status: str  # SUCCESS | FALLBACK_RULE_BASED | CLOUD_EXECUTION_PENDING | ERROR
     routing_decision: Dict[str, Any]
-    evidence_hash: str
+    forensic_evidence_hash: str
+    analysis_context_hash: str
     evidence_schema_version: str = EVIDENCE_SCHEMA_VERSION
+    analysis_context_version: str = ANALYSIS_CONTEXT_VERSION
     analysis_evidence_version: str = ANALYSIS_EVIDENCE_VERSION
+    bcs_version: str = "bcs-v1.1"
+    routing_version: str = ROUTING_VERSION
+    evidence_hash: str = ""  # Deprecated alias for forensic_evidence_hash
     analysis: Optional[Dict[str, Any]] = None
     fallback_reason: Optional[str] = None
     note: Optional[str] = None
     metrics: Dict[str, Any] = field(default_factory=dict)
     executed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    def __post_init__(self):
+        if not self.evidence_hash:
+            self.evidence_hash = self.forensic_evidence_hash
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -94,9 +110,14 @@ class AnalysisExecutionResult:
             "model": self.model,
             "status": self.status,
             "routing_decision": self.routing_decision,
-            "evidence_hash": self.evidence_hash,
+            "forensic_evidence_hash": self.forensic_evidence_hash,
+            "analysis_context_hash": self.analysis_context_hash,
             "evidence_schema_version": self.evidence_schema_version,
+            "analysis_context_version": self.analysis_context_version,
             "analysis_evidence_version": self.analysis_evidence_version,
+            "bcs_version": self.bcs_version,
+            "routing_version": self.routing_version,
+            "evidence_hash": self.evidence_hash,
             "analysis": self.analysis,
             "fallback_reason": self.fallback_reason,
             "note": self.note,
@@ -180,9 +201,9 @@ def generate_deterministic_analysis(
     country = str(attacker.get("country") or "Unknown")
 
     threat = fact_block.get("threat", {})
-    deterministic_sev = (threat.get("severity") or "LOW").upper()
-    threat_score = int(threat.get("score") or 0)
-    skill_level = int(threat.get("skill_level") or 1)
+    deterministic_sev = (threat.get("severity") or fact_block.get("verified_severity") or "LOW").upper()
+    threat_score = int(threat.get("score") or fact_block.get("threat_score") or 0)
+    skill_level = int(threat.get("skill_level") or fact_block.get("skill_level") or 1)
 
     auth = fact_block.get("authentication", {})
     auth_outcome = str(auth.get("outcome") or auth.get("auth_outcome") or "unknown")
@@ -394,27 +415,25 @@ async def execute_session_analysis(
     ollama_provider: Optional[OllamaProvider] = None,
     force_tier: Optional[str] = None,
     canonical_evidence: Optional[CanonicalForensicEvidence] = None,
+    analysis_context: Optional[CanonicalAnalysisContext] = None,
 ) -> AnalysisExecutionResult:
     """
     Asynchronously executes analytical interpretation for a session adhering to the HAR decision,
-    strictly linked to the CanonicalForensicEvidence object and its SHA-256 integrity fingerprint.
+    strictly linked to both the forensic_evidence_hash and the analysis_context_hash.
 
     Tier Dispatch:
     - RULE_BASED: Immediate deterministic analysis (zero LLM calls).
     - LOCAL_LLM: Executes local Ollama model using AnalysisEvidenceView.
                  Falls back to deterministic rule analysis on failure.
-    - CLOUD_LLM: Returns CLOUD_EXECUTION_PENDING with evidence digest (zero automated Gemini calls).
+    - CLOUD_LLM: Returns CLOUD_EXECUTION_PENDING with dual evidence digests (zero automated Gemini calls).
     """
     start_time = time.perf_counter()
 
-    # 1. Resolve Canonical Evidence and Evidence Hash (Phase 4 Invariant)
+    # 1. Resolve Canonical Forensic Evidence (cfe-v1.1)
     if canonical_evidence is not None:
-        evidence_hash = canonical_evidence.compute_evidence_hash()
-        evidence_view = create_analysis_evidence_view(canonical_evidence)
-        resolved_fact_block = fact_block or canonical_evidence.to_dict()
         session_id = canonical_evidence.session.session_id
+        resolved_fact_block = fact_block or canonical_evidence.to_dict()
     elif fact_block is not None:
-        # Construct CanonicalForensicEvidence from fact_block to guarantee integrity fingerprint
         session_id = str(fact_block.get("session_id") or "UNKNOWN")
         session_info = fact_block.get("session") or {
             "session_id": session_id,
@@ -424,41 +443,67 @@ async def execute_session_analysis(
         }
         cmd_rows = fact_block.get("commands") or []
         auth_rows = fact_block.get("auth_attempts") or []
-        assessment_info = fact_block.get("threat") or fact_block.get("assessment") or {}
         mitre_list = fact_block.get("verified_mitre") or fact_block.get("mitre_observations") or []
-        bcs_val = fact_block.get("behavioral_complexity") or fact_block.get("behavioral_complexity_score") or 0.0
 
         try:
             canonical_evidence = build_canonical_forensic_evidence(
                 session_data=session_info,
                 auth_rows=auth_rows,
                 cmd_rows=cmd_rows,
-                assessment_data=assessment_info,
                 mitre_techniques=mitre_list,
-                bcs_result=bcs_val,
-                routing_result=routing_decision or {"analysis_tier": "RULE_BASED"},
             )
-            evidence_hash = canonical_evidence.compute_evidence_hash()
-            evidence_view = create_analysis_evidence_view(canonical_evidence)
             resolved_fact_block = fact_block
         except Exception as e:
             logger.error(f"Failed to create CanonicalForensicEvidence for session {session_id}: {e}")
-            raise ValueError(f"Evidence integrity creation failed: {e}") from e
+            raise ValueError(f"Forensic evidence creation failed: {e}") from e
     else:
         raise ValueError("Either fact_block or canonical_evidence must be provided")
 
-    # 2. Extract Routing Decision
-    if routing_decision is None:
-        routed_tier = canonical_evidence.routing.analysis_tier
-        routing_dict = canonical_evidence.routing.to_dict()
-    elif isinstance(routing_decision, RoutingDecision):
-        routing_dict = routing_decision.to_dict()
-        routed_tier = routing_decision.analysis_tier
-    elif isinstance(routing_decision, dict):
-        routing_dict = routing_decision
-        routed_tier = routing_decision.get("analysis_tier", "RULE_BASED")
+    forensic_hash = canonical_evidence.compute_forensic_evidence_hash()
+
+    # 2. Resolve Canonical Analysis Context (acx-v1)
+    if routing_decision is not None:
+        if isinstance(routing_decision, RoutingDecision):
+            routing_dict = routing_decision.to_dict()
+            routed_tier = routing_decision.analysis_tier
+        elif isinstance(routing_decision, dict):
+            routing_dict = routing_decision
+            routed_tier = routing_decision.get("analysis_tier", "RULE_BASED")
+        else:
+            raise ValueError(f"Invalid routing_decision type: {type(routing_decision)}")
+    elif analysis_context is not None:
+        routing_dict = analysis_context.routing.to_dict()
+        routed_tier = analysis_context.routing.analysis_tier
     else:
-        raise ValueError(f"Invalid routing_decision type: {type(routing_decision)}")
+        routed_tier = "RULE_BASED"
+        routing_dict = {"analysis_tier": "RULE_BASED", "provider": "rule_engine"}
+
+    if analysis_context is not None:
+        context_hash = analysis_context.compute_analysis_context_hash()
+    else:
+        assessment_info = (
+            resolved_fact_block.get("threat")
+            or resolved_fact_block.get("assessment")
+            or {"threat_score": 0, "verified_severity": "LOW"}
+        )
+        bcs_val = (
+            resolved_fact_block.get("behavioral_complexity")
+            or resolved_fact_block.get("behavioral_complexity_score")
+            or 0.0
+        )
+        analysis_context = build_canonical_analysis_context(
+            forensic_evidence_hash=forensic_hash,
+            assessment_data=assessment_info,
+            bcs_result=bcs_val,
+            routing_result=routing_dict,
+        )
+        context_hash = analysis_context.compute_analysis_context_hash()
+
+    # 3. Create AnalysisEvidenceView (aev-v1.1)
+    evidence_view = create_analysis_evidence_view(
+        canonical_evidence=canonical_evidence,
+        analysis_context=analysis_context,
+    )
 
     effective_tier = (force_tier or routed_tier).upper()
 
@@ -477,8 +522,10 @@ async def execute_session_analysis(
             model="rule_engine",
             status="SUCCESS",
             routing_decision=routing_dict,
-            evidence_hash=evidence_hash,
+            forensic_evidence_hash=forensic_hash,
+            analysis_context_hash=context_hash,
             evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+            analysis_context_version=ANALYSIS_CONTEXT_VERSION,
             analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
             analysis=analysis.model_dump(),
             fallback_reason=None,
@@ -516,8 +563,10 @@ async def execute_session_analysis(
                 model=provider.config.model,
                 status="SUCCESS",
                 routing_decision=routing_dict,
-                evidence_hash=evidence_hash,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
                 evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                 analysis=validated_analysis.model_dump(),
                 fallback_reason=None,
@@ -551,8 +600,10 @@ async def execute_session_analysis(
                 model="rule_engine",
                 status="FALLBACK_RULE_BASED",
                 routing_decision=routing_dict,
-                evidence_hash=evidence_hash,
+                forensic_evidence_hash=forensic_hash,
+                analysis_context_hash=context_hash,
                 evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+                analysis_context_version=ANALYSIS_CONTEXT_VERSION,
                 analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
                 analysis=fallback_analysis.model_dump(),
                 fallback_reason=fallback_reason,
@@ -574,8 +625,10 @@ async def execute_session_analysis(
             model=None,
             status="CLOUD_EXECUTION_PENDING",
             routing_decision=routing_dict,
-            evidence_hash=evidence_hash,
+            forensic_evidence_hash=forensic_hash,
+            analysis_context_hash=context_hash,
             evidence_schema_version=EVIDENCE_SCHEMA_VERSION,
+            analysis_context_version=ANALYSIS_CONTEXT_VERSION,
             analysis_evidence_version=ANALYSIS_EVIDENCE_VERSION,
             analysis=None,
             fallback_reason=None,

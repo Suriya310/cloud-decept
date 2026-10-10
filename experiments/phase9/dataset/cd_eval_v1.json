@@ -1,0 +1,2478 @@
+[
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "root"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Single failed root login attempt with invalid password",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Basic failed single auth probe; zero commands executed.",
+    "sample_id": "auth-01",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.10",
+      "country": "US",
+      "duration_seconds": 3
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "admin"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Failed administrative account login probing admin/admin",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Probing common default administrative usernames.",
+    "sample_id": "auth-02",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.11",
+      "country": "DE",
+      "duration_seconds": 4
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "root"
+    },
+    "bcs": 1.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Multi-attempt credential stuffing attack (3 failed attempts)",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110",
+      "T1110.004"
+    ],
+    "notes": "Repeated failed attempts from single IP indicative of automated brute force.",
+    "sample_id": "auth-03",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.12",
+      "country": "CN",
+      "duration_seconds": 12
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Accepted login where client disconnected immediately with zero interaction",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1078.001"
+    ],
+    "notes": "Automated scanner verifying default credentials and disconnecting without command.",
+    "sample_id": "auth-04",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.13",
+      "country": "NL",
+      "duration_seconds": 2
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "publickey",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "deploy"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Failed publickey authentication probe for user deploy",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Probing SSH key authorization for CI/CD deployment user.",
+    "sample_id": "auth-05",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.14",
+      "country": "FR",
+      "duration_seconds": 5
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "guest"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Rejected guest user authentication attempt",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Default guest account enumeration probe.",
+    "sample_id": "auth-06",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.15",
+      "country": "GB",
+      "duration_seconds": 2
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "support"
+    },
+    "bcs": 1.5,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "exit"
+    ],
+    "description": "Accepted authentication immediately closed with explicit exit command",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1078"
+    ],
+    "notes": "Login succeeded; attacker typed exit immediately. Non-reconnaissance session.",
+    "sample_id": "auth-07",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.16",
+      "country": "SG",
+      "duration_seconds": 4
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "ubuntu"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Sanitized historical Cowrie session: automated brute-force scanner",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Authoritative historical honeypot failed auth record.",
+    "sample_id": "auth-hist-08",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.17",
+      "country": "RU",
+      "duration_seconds": 8
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "rejected",
+      "shell_granted": false,
+      "username": "test"
+    },
+    "bcs": 1.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 0,
+    "commands": [],
+    "description": "Sanitized historical Cowrie session: test credential probe",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AUTH_ONLY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1110.001"
+    ],
+    "notes": "Authoritative historical honeypot test credential audit attempt.",
+    "sample_id": "auth-hist-09",
+    "scenario_class": "AUTH_ONLY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.18",
+      "country": "KR",
+      "duration_seconds": 3
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.1,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "whoami",
+      "id"
+    ],
+    "description": "Minimal identity reconnaissance (whoami, id)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033"
+    ],
+    "notes": "Textbook 2-command identity discovery.",
+    "sample_id": "recon-01",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.20",
+      "country": "US",
+      "duration_seconds": 15
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.2,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "pwd",
+      "whoami"
+    ],
+    "description": "Basic working directory and identity check (pwd, whoami)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033"
+    ],
+    "notes": "Standard exploratory shell session.",
+    "sample_id": "recon-02",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.21",
+      "country": "CA",
+      "duration_seconds": 10
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.4,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "whoami",
+      "uptime"
+    ],
+    "description": "Identity and uptime reconnaissance (whoami, uptime)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082"
+    ],
+    "notes": "Checks username and system uptime.",
+    "sample_id": "recon-03",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.22",
+      "country": "NL",
+      "duration_seconds": 12
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.4,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "id",
+      "hostname"
+    ],
+    "description": "User ID and system hostname check (id, hostname)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082"
+    ],
+    "notes": "Basic host and user identity enumeration.",
+    "sample_id": "recon-04",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.23",
+      "country": "JP",
+      "duration_seconds": 14
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.4,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "uname",
+      "whoami"
+    ],
+    "description": "Kernel name and identity check (uname, whoami)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082"
+    ],
+    "notes": "Minimal kernel query and username check.",
+    "sample_id": "recon-05",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.24",
+      "country": "GB",
+      "duration_seconds": 9
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.1,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "pwd",
+      "ls"
+    ],
+    "description": "Directory location and file listing (pwd, ls)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1083"
+    ],
+    "notes": "Simple file discovery in default landing directory.",
+    "sample_id": "recon-06",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.25",
+      "country": "BR",
+      "duration_seconds": 11
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.2,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "whoami",
+      "echo hello"
+    ],
+    "description": "Identity check and echo liveness test (whoami, echo hello)",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033"
+    ],
+    "notes": "Checks user identity and verifies interactive PTY responsiveness.",
+    "sample_id": "recon-07",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.26",
+      "country": "AU",
+      "duration_seconds": 8
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.7,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "whoami",
+      "id",
+      "uname"
+    ],
+    "description": "Sanitized historical Cowrie session: automated liveness check",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082"
+    ],
+    "notes": "Authoritative historical honeypot minimal recon trace.",
+    "sample_id": "recon-hist-08",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.27",
+      "country": "US",
+      "duration_seconds": 18
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.8,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "pwd",
+      "ls",
+      "whoami"
+    ],
+    "description": "Sanitized historical Cowrie session: quick working directory check",
+    "deterministic_severity": "LOW",
+    "expected_intent": "BASIC_RECON",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1083"
+    ],
+    "notes": "Authoritative historical honeypot basic exploratory trace.",
+    "sample_id": "recon-hist-09",
+    "scenario_class": "BASIC_RECON",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.28",
+      "country": "IN",
+      "duration_seconds": 14
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.2,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "uname -a",
+      "cat /etc/os-release",
+      "cat /proc/version"
+    ],
+    "description": "Operating system and kernel version enumeration",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Targeted OS and kernel fingerprinting.",
+    "sample_id": "sys-01",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.30",
+      "country": "US",
+      "duration_seconds": 25
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "lscpu",
+      "cat /proc/cpuinfo",
+      "cat /proc/meminfo"
+    ],
+    "description": "Hardware architecture and CPU specification discovery",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Cryptominer prerequisite inspection: CPU cores and memory limits.",
+    "sample_id": "sys-02",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.31",
+      "country": "FR",
+      "duration_seconds": 22
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.2,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ps aux",
+      "systemctl list-units",
+      "pstree"
+    ],
+    "description": "Running process and system service enumeration",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1057"
+    ],
+    "notes": "Process tree reconnaissance to identify defenses or competing payloads.",
+    "sample_id": "sys-03",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.32",
+      "country": "SG",
+      "duration_seconds": 30
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.9,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 4,
+    "commands": [
+      "which python",
+      "which perl",
+      "dpkg -l",
+      "which curl"
+    ],
+    "description": "Installed package and scripting runtime environment probe",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Determines availability of scripting interpreters for payload execution.",
+    "sample_id": "sys-04",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.33",
+      "country": "DE",
+      "duration_seconds": 28
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.1,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "df -h",
+      "mount",
+      "lsblk"
+    ],
+    "description": "Filesystem storage and mount points enumeration",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Identifies mounted volumes, tmpfs, and writable partitions.",
+    "sample_id": "sys-05",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.34",
+      "country": "NL",
+      "duration_seconds": 20
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.2,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "uptime",
+      "top -n 1",
+      "vmstat"
+    ],
+    "description": "System performance, load average, and memory utilization probe",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Assesses host workload and stability.",
+    "sample_id": "sys-06",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.35",
+      "country": "PL",
+      "duration_seconds": 18
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.7,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "crontab -l",
+      "ls -la /etc/cron*",
+      "cat /etc/crontab"
+    ],
+    "description": "Scheduled task and cron directory inspection",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1053.003"
+    ],
+    "notes": "Checks scheduled jobs for persistence opportunities or monitoring agents.",
+    "sample_id": "sys-07",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.36",
+      "country": "KR",
+      "duration_seconds": 24
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.2,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 4,
+    "commands": [
+      "uname -a",
+      "cat /proc/cpuinfo",
+      "free -m",
+      "arch"
+    ],
+    "description": "Sanitized historical Cowrie session: hardware and kernel fingerprinting",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082"
+    ],
+    "notes": "Authoritative historical honeypot host fingerprinting trace.",
+    "sample_id": "sys-hist-08",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.37",
+      "country": "US",
+      "duration_seconds": 35
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "cat /etc/issue",
+      "cat /etc/os-release",
+      "ps -ef"
+    ],
+    "description": "Sanitized historical Cowrie session: OS release and process check",
+    "deterministic_severity": "LOW",
+    "expected_intent": "SYSTEM_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082",
+      "T1057"
+    ],
+    "notes": "Authoritative historical honeypot OS detection sequence.",
+    "sample_id": "sys-hist-09",
+    "scenario_class": "SYSTEM_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.38",
+      "country": "RO",
+      "duration_seconds": 40
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.4,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /etc/passwd",
+      "cat /etc/group"
+    ],
+    "description": "System user and group enumeration via /etc/passwd and /etc/group",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001"
+    ],
+    "notes": "Standard user and group account discovery.",
+    "sample_id": "acc-01",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.40",
+      "country": "US",
+      "duration_seconds": 22
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 4,
+    "commands": [
+      "w",
+      "who",
+      "last",
+      "lastlog"
+    ],
+    "description": "Active user sessions and historical login examination",
+    "deterministic_severity": "LOW",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1087.001"
+    ],
+    "notes": "Identifies active operators and recent login history.",
+    "sample_id": "acc-02",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.41",
+      "country": "DE",
+      "duration_seconds": 26
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "admin"
+    },
+    "bcs": 4.1,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "sudo -l",
+      "cat /etc/sudoers",
+      "ls -la /etc/sudoers.d"
+    ],
+    "description": "Sudo privileges and sudoers configuration probe",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001",
+      "T1083"
+    ],
+    "notes": "Probes privilege escalation pathways via sudoers.",
+    "sample_id": "acc-03",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.42",
+      "country": "NL",
+      "duration_seconds": 32
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.2,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ls -la /home",
+      "cat /home/*/.bash_history",
+      "ls -la /root"
+    ],
+    "description": "Home directory user enumeration and profile inspection",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001",
+      "T1083"
+    ],
+    "notes": "Discovers active home directories and user artifacts.",
+    "sample_id": "acc-04",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.43",
+      "country": "SE",
+      "duration_seconds": 30
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "getent passwd",
+      "getent group",
+      "users"
+    ],
+    "description": "Account enumeration via getent and passwd utilities",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001"
+    ],
+    "notes": "NSS-aware account discovery query.",
+    "sample_id": "acc-05",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.44",
+      "country": "GB",
+      "duration_seconds": 21
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.5,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "groups",
+      "id",
+      "cat /etc/group"
+    ],
+    "description": "User group membership enumeration across standard tools",
+    "deterministic_severity": "LOW",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1087.001"
+    ],
+    "notes": "Determines secondary group assignments (wheel, sudo, docker).",
+    "sample_id": "acc-06",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.45",
+      "country": "CA",
+      "duration_seconds": 19
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.8,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ls -la /root/.ssh",
+      "ls -la /home/*/.ssh",
+      "cat /etc/passwd"
+    ],
+    "description": "SSH user authorized keys directory enumeration",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001",
+      "T1083"
+    ],
+    "notes": "Discovers accounts with provisioned SSH keys.",
+    "sample_id": "acc-07",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.46",
+      "country": "US",
+      "duration_seconds": 27
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.6,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 4,
+    "commands": [
+      "cat /etc/passwd",
+      "cat /etc/group",
+      "id",
+      "groups"
+    ],
+    "description": "Sanitized historical Cowrie session: systematic passwd enumeration",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1087.001",
+      "T1033"
+    ],
+    "notes": "Authoritative historical honeypot account enumeration trace.",
+    "sample_id": "acc-hist-08",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.47",
+      "country": "CN",
+      "duration_seconds": 38
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.6,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "w",
+      "whoami",
+      "cat /etc/passwd"
+    ],
+    "description": "Sanitized historical Cowrie session: logged-in user check",
+    "deterministic_severity": "LOW",
+    "expected_intent": "ACCOUNT_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1087.001"
+    ],
+    "notes": "Authoritative historical honeypot active user query.",
+    "sample_id": "acc-hist-09",
+    "scenario_class": "ACCOUNT_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.48",
+      "country": "RU",
+      "duration_seconds": 25
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ip addr",
+      "ifconfig",
+      "ip -br link"
+    ],
+    "description": "Interface address and link configuration discovery",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016"
+    ],
+    "notes": "Basic network interface discovery.",
+    "sample_id": "net-01",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.50",
+      "country": "US",
+      "duration_seconds": 24
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.6,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ip route",
+      "route -n",
+      "netstat -rn"
+    ],
+    "description": "Routing table and default gateway inspection",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016"
+    ],
+    "notes": "Discovers upstream subnets and default gateway.",
+    "sample_id": "net-02",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.51",
+      "country": "NL",
+      "duration_seconds": 20
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "netstat -tulnp",
+      "ss -tulpn",
+      "ss -ant"
+    ],
+    "description": "Listening network ports and active socket connections probe",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1049"
+    ],
+    "notes": "Port scanning and service listening verification on host.",
+    "sample_id": "net-03",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.52",
+      "country": "DE",
+      "duration_seconds": 28
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.1,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "cat /etc/hosts",
+      "cat /etc/resolv.conf",
+      "arp -a"
+    ],
+    "description": "DNS resolver and static hosts configuration probe",
+    "deterministic_severity": "LOW",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016",
+      "T1018"
+    ],
+    "notes": "Examines internal host mappings and neighbor cache.",
+    "sample_id": "net-04",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.53",
+      "country": "FR",
+      "duration_seconds": 22
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.9,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "ping -c 2 8.8.8.8",
+      "curl -I https://www.google.com"
+    ],
+    "description": "External egress reachability and HTTP probe",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016"
+    ],
+    "notes": "Tests outbound internet access for C2 staging.",
+    "sample_id": "net-05",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.54",
+      "country": "SG",
+      "duration_seconds": 32
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.7,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 4,
+    "commands": [
+      "which nc",
+      "which curl",
+      "which wget",
+      "which nmap"
+    ],
+    "description": "Network scanning utility discovery on compromised host",
+    "deterministic_severity": "LOW",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016"
+    ],
+    "notes": "Checks for network transfer binaries.",
+    "sample_id": "net-06",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.55",
+      "country": "KR",
+      "duration_seconds": 18
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.5,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ip route",
+      "ping -c 1 10.0.0.1",
+      "ping -c 1 10.0.0.2"
+    ],
+    "description": "Local subnet ping sweep probe",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016",
+      "T1018"
+    ],
+    "notes": "Internal lateral discovery ping sweep.",
+    "sample_id": "net-07",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.56",
+      "country": "BR",
+      "duration_seconds": 35
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.1,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ifconfig",
+      "ip route",
+      "cat /etc/hosts"
+    ],
+    "description": "Sanitized historical Cowrie session: ifconfig and route inspection",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016"
+    ],
+    "notes": "Authoritative historical honeypot network config probe.",
+    "sample_id": "net-hist-08",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.57",
+      "country": "US",
+      "duration_seconds": 30
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.9,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "netstat -an",
+      "ip addr",
+      "route -n"
+    ],
+    "description": "Sanitized historical Cowrie session: listening ports check",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "NETWORK_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1049",
+      "T1016"
+    ],
+    "notes": "Authoritative historical honeypot network connection query.",
+    "sample_id": "net-hist-09",
+    "scenario_class": "NETWORK_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.58",
+      "country": "JP",
+      "duration_seconds": 26
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.6,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /root/.ssh/id_rsa",
+      "cat /root/.ssh/id_ed25519"
+    ],
+    "description": "Targeted SSH private key file exfiltration attempt",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.001"
+    ],
+    "notes": "Attempts direct read of standard SSH private key files.",
+    "sample_id": "cred-01",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.60",
+      "country": "US",
+      "duration_seconds": 30
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /etc/shadow",
+      "head -n 5 /etc/shadow"
+    ],
+    "description": "Password hash exfiltration probe targeting /etc/shadow",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1003.008"
+    ],
+    "notes": "Probes local password hashes for offline cracking.",
+    "sample_id": "cred-02",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.61",
+      "country": "RU",
+      "duration_seconds": 22
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.6,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "history | grep -i pass",
+      "cat ~/.bash_history | grep -i token"
+    ],
+    "description": "Shell command history inspection searching for plain passwords",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.003"
+    ],
+    "notes": "Harvests cleartext credentials from previous administrator commands.",
+    "sample_id": "cred-03",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.62",
+      "country": "DE",
+      "duration_seconds": 25
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.7,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /root/.aws/credentials",
+      "cat ~/.aws/config"
+    ],
+    "description": "Host-bound AWS CLI configuration and credentials file search",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.001"
+    ],
+    "notes": "Hunts for stored cloud API access keys in host filesystem.",
+    "sample_id": "cred-04",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.63",
+      "country": "NL",
+      "duration_seconds": 28
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.8,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "grep -ri 'password' /var/www/",
+      "cat wp-config.php"
+    ],
+    "description": "Web application configuration file credential discovery",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.001"
+    ],
+    "notes": "Hunts for database connection passwords in web root.",
+    "sample_id": "cred-05",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.64",
+      "country": "FR",
+      "duration_seconds": 35
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.6,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "env | grep -i pass",
+      "cat .env"
+    ],
+    "description": "Environment variable and secret leakage inspection",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552"
+    ],
+    "notes": "Scans environment variables and dotfiles for API secrets.",
+    "sample_id": "cred-06",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.65",
+      "country": "KR",
+      "duration_seconds": 20
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /etc/mysql/my.cnf",
+      "cat /etc/shadow"
+    ],
+    "description": "Database configuration file password harvesting",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.001",
+      "T1003.008"
+    ],
+    "notes": "Probes local MySQL config and shadow file.",
+    "sample_id": "cred-07",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.66",
+      "country": "PL",
+      "duration_seconds": 24
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.3,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 3,
+    "commands": [
+      "ls -la /root/.ssh",
+      "cat /root/.ssh/id_rsa",
+      "cat /etc/shadow"
+    ],
+    "description": "Sanitized historical Cowrie session: id_rsa hunt",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.001",
+      "T1003.008"
+    ],
+    "notes": "Authoritative historical honeypot SSH credential probing trace.",
+    "sample_id": "cred-hist-08",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.67",
+      "country": "US",
+      "duration_seconds": 45
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "cat /etc/shadow",
+      "head /etc/shadow"
+    ],
+    "description": "Sanitized historical Cowrie session: shadow file dump attempt",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CREDENTIAL_PROBING",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1003.008"
+    ],
+    "notes": "Authoritative historical honeypot shadow exfiltration attempt.",
+    "sample_id": "cred-hist-09",
+    "scenario_class": "CREDENTIAL_PROBING",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.68",
+      "country": "CN",
+      "duration_seconds": 33
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "aws sts get-caller-identity"
+    ],
+    "description": "AWS STS caller identity enumeration",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1087.004"
+    ],
+    "notes": "Probes attached IAM role and AWS account ID.",
+    "sample_id": "cloud-01",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.70",
+      "country": "US",
+      "duration_seconds": 25
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "aws ec2 describe-instances"
+    ],
+    "description": "AWS EC2 compute instance discovery",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1526"
+    ],
+    "notes": "Enumerates running EC2 instances and network VPCs in region.",
+    "sample_id": "cloud-02",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.71",
+      "country": "NL",
+      "duration_seconds": 30
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "aws s3 ls"
+    ],
+    "description": "AWS S3 object storage bucket listing",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1538"
+    ],
+    "notes": "Lists accessible cloud storage buckets.",
+    "sample_id": "cloud-03",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.72",
+      "country": "DE",
+      "duration_seconds": 28
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "aws iam list-users",
+      "aws iam get-user"
+    ],
+    "description": "AWS IAM user and identity enumeration",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1087.004"
+    ],
+    "notes": "Audits IAM user privileges and identities.",
+    "sample_id": "cloud-04",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.73",
+      "country": "SG",
+      "duration_seconds": 32
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.3,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "curl http://169.254.169.254/latest/meta-data/iam/security-credentials/"
+    ],
+    "description": "AWS IMDS instance metadata service security credentials query",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.005"
+    ],
+    "notes": "Direct SSRF-style IMDSv1 query to steal temporary instance profile tokens.",
+    "sample_id": "cloud-05",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.74",
+      "country": "FR",
+      "duration_seconds": 35
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 2.4,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "curl -H 'Metadata:true' 'http://169.254.169.254/metadata/instance?api-version=2021-02-01'"
+    ],
+    "description": "Azure instance metadata service discovery query",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.005",
+      "T1526"
+    ],
+    "notes": "Azure compute metadata query for subscription and compute ID.",
+    "sample_id": "cloud-06",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.75",
+      "country": "GB",
+      "duration_seconds": 29
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 1.6,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 1,
+    "commands": [
+      "curl -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+    ],
+    "description": "GCP compute engine metadata token query",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1552.005"
+    ],
+    "notes": "Google Cloud metadata probe to steal service account OAuth2 token.",
+    "sample_id": "cloud-07",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.76",
+      "country": "CA",
+      "duration_seconds": 31
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "aws sts get-caller-identity",
+      "aws secretsmanager list-secrets"
+    ],
+    "description": "Multi-service AWS API probe (STS identity and Secrets Manager enumeration)",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1526",
+      "T1538"
+    ],
+    "notes": "Checks caller role and enumerates production secrets.",
+    "sample_id": "cloud-08",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.77",
+      "country": "US",
+      "duration_seconds": 40
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.0,
+    "bcs_complexity_level": "LOW",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 2,
+    "commands": [
+      "aws sts get-caller-identity",
+      "aws ec2 describe-instances"
+    ],
+    "description": "Sanitized historical Cowrie session: AWS CLI caller identity probe",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "CLOUD_DISCOVERY",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1059.009",
+      "T1526"
+    ],
+    "notes": "Authoritative historical honeypot AWS CLI discovery trace.",
+    "sample_id": "cloud-hist-09",
+    "scenario_class": "CLOUD_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.78",
+      "country": "DE",
+      "duration_seconds": 45
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 7.79,
+    "bcs_complexity_level": "HIGH",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 17,
+    "commands": [
+      "whoami",
+      "id",
+      "pwd",
+      "uname -a",
+      "cat /etc/os-release",
+      "ls -la",
+      "find /etc -maxdepth 1 -type f",
+      "ip addr",
+      "ip addr",
+      "ip route",
+      "ip route",
+      "cat /etc/hosts",
+      "cat /etc/passwd",
+      "cat /etc/group",
+      "aws sts get-caller-identity",
+      "aws ec2 describe-instances",
+      "exit"
+    ],
+    "description": "Canonical Story A session: multi-stage host enumeration progressing to AWS STS and EC2 discovery",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "CLOUD_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1550.001",
+      "T1059.009",
+      "T1087.001",
+      "T1083",
+      "T1526"
+    ],
+    "notes": "Authoritative Story A reference sample (9707d005efc0). 17 commands, BCS 7.99, HIGH complexity, HAR CLOUD_LLM.",
+    "sample_id": "story-a-9707d005efc0",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.22",
+      "country": "Netherlands",
+      "duration_seconds": 57
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 6.99,
+    "bcs_complexity_level": "HIGH",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 7,
+    "commands": [
+      "whoami",
+      "uname -a",
+      "ip addr",
+      "sudo -l",
+      "cat /etc/passwd",
+      "cat /etc/hosts",
+      "ps aux"
+    ],
+    "description": "Multi-stage progression: Identity -> OS -> Network -> Sudo permissions probe",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082",
+      "T1016",
+      "T1087.001",
+      "T1057"
+    ],
+    "notes": "Covers identity, host OS, network configuration, accounts, and running processes.",
+    "sample_id": "multi-02",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.81",
+      "country": "US",
+      "duration_seconds": 50
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 5.5,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 6,
+    "commands": [
+      "id",
+      "pwd",
+      "ls -la /root",
+      "cat /etc/passwd",
+      "cat /root/.ssh/id_rsa",
+      "exit"
+    ],
+    "description": "Multi-stage progression: Host reconnaissance leading to SSH private key harvesting",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1083",
+      "T1087.001",
+      "T1552.001"
+    ],
+    "notes": "Progresses from basic recon to sensitive credential harvesting.",
+    "sample_id": "multi-03",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.82",
+      "country": "RU",
+      "duration_seconds": 45
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 6.1,
+    "bcs_complexity_level": "HIGH",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 5,
+    "commands": [
+      "ifconfig",
+      "route -n",
+      "cat /etc/resolv.conf",
+      "aws sts get-caller-identity",
+      "aws ec2 describe-instances"
+    ],
+    "description": "Multi-stage progression: Network mapping leading to AWS cloud API enumeration",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1016",
+      "T1059.009",
+      "T1526"
+    ],
+    "notes": "Network discovery leading directly to cloud resource enumeration.",
+    "sample_id": "multi-04",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.83",
+      "country": "DE",
+      "duration_seconds": 55
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 5.8,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 8,
+    "commands": [
+      "whoami",
+      "id",
+      "uname -a",
+      "df -h",
+      "ip addr",
+      "netstat -tuln",
+      "cat /etc/passwd",
+      "cat /root/.aws/credentials"
+    ],
+    "description": "Comprehensive multi-stage host walk: identity -> resources -> network -> accounts -> cloud credentials",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082",
+      "T1016",
+      "T1049",
+      "T1087.001",
+      "T1552.001"
+    ],
+    "notes": "Multi-factor reconnaissance traversing 5 discovery categories.",
+    "sample_id": "multi-05",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.84",
+      "country": "GB",
+      "duration_seconds": 65
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 3.1,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 5,
+    "commands": [
+      "whoami",
+      "pwd",
+      "date",
+      "echo test",
+      "cat /tmp/notes.txt"
+    ],
+    "description": "Ambiguous multi-stage activity session with unclassifiable intent",
+    "deterministic_severity": "LOW",
+    "expected_intent": "AMBIGUOUS",
+    "har_initial_tier": "RULE_BASED",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1083"
+    ],
+    "notes": "Part G requirement: Explicit AMBIGUOUS sample. Excluded from strict intent accuracy calculation.",
+    "sample_id": "multi-06",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.85",
+      "country": "SE",
+      "duration_seconds": 35
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.0,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 5,
+    "commands": [
+      "uname -a",
+      "crontab -l",
+      "ip addr",
+      "ping -c 1 1.1.1.1",
+      "curl https://example.com"
+    ],
+    "description": "Multi-stage progression: OS release -> Cron jobs -> Network interfaces -> Outbound egress test",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1082",
+      "T1053.003",
+      "T1016"
+    ],
+    "notes": "Covers system configuration, persistence search, and egress network reachability.",
+    "sample_id": "multi-07",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.86",
+      "country": "FR",
+      "duration_seconds": 48
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.9,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 5,
+    "commands": [
+      "whoami",
+      "w",
+      "cat ~/.bash_history",
+      "grep -i 'pass' ~/.bash_history",
+      "cat /etc/shadow"
+    ],
+    "description": "Multi-stage progression: User activity -> Bash history analysis -> Shadow password dump",
+    "deterministic_severity": "HIGH",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1552.003",
+      "T1003.008"
+    ],
+    "notes": "Progresses from active user inspection to credential dump.",
+    "sample_id": "multi-08",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.87",
+      "country": "NL",
+      "duration_seconds": 52
+    },
+    "source_type": "SYNTHETIC_CURATED"
+  },
+  {
+    "auth": {
+      "auth_method": "password",
+      "auth_outcome": "accepted",
+      "shell_granted": true,
+      "username": "root"
+    },
+    "bcs": 4.6,
+    "bcs_complexity_level": "MODERATE",
+    "bcs_version": "bcs-v1.1",
+    "command_count": 6,
+    "commands": [
+      "whoami",
+      "uname -a",
+      "cat /proc/cpuinfo",
+      "cat /etc/issue",
+      "ps aux",
+      "id"
+    ],
+    "description": "Sanitized historical Cowrie session: multi-stage host inspection (45dfa3c32596)",
+    "deterministic_severity": "MEDIUM",
+    "expected_intent": "MULTI_STAGE_DISCOVERY",
+    "har_initial_tier": "LOCAL_LLM",
+    "har_routing_version": "har-v1",
+    "known_mitre_techniques": [
+      "T1033",
+      "T1082",
+      "T1057"
+    ],
+    "notes": "Authoritative historical honeypot multi-command inspection sequence.",
+    "sample_id": "multi-hist-09",
+    "scenario_class": "MULTI_STAGE_DISCOVERY",
+    "session_metadata": {
+      "attacker_ip": "198.51.100.88",
+      "country": "US",
+      "duration_seconds": 40
+    },
+    "source_type": "HISTORICAL_SANITIZED"
+  }
+]

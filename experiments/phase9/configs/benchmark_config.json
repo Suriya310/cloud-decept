@@ -1,0 +1,20 @@
+{
+  "full_benchmark": {
+    "dataset_path": "experiments/phase9/dataset/cd_eval_v1.json",
+    "dataset_version": "cd-eval-v1",
+    "modes": [
+      "RULE_ONLY",
+      "LOCAL_ONLY",
+      "CLOUD_ONLY",
+      "HIERARCHICAL_CLOUDDECEPT"
+    ],
+    "temperature": 0.2,
+    "local_model": "qwen2.5:1.5b",
+    "cloud_model": "gemini-flash-latest",
+    "gemini_input_cost_per_1m": null,
+    "gemini_output_cost_per_1m": null,
+    "dry_run_deception": true,
+    "stability_subset_repetitions": 3,
+    "output_dir": "experiments/phase9/results"
+  }
+}

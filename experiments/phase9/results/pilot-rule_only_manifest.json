@@ -1,0 +1,103 @@
+{
+  "aggregate_summary": {
+    "completed_at": "2026-10-10T08:15:20.038792+00:00",
+    "experiment_id": "pilot-rule_only",
+    "failed_samples": 0,
+    "intent_accuracy_summary": {
+      "accuracy": 0.0,
+      "ambiguous_excluded": 0,
+      "correct_matches": 0,
+      "evaluable_samples": 8,
+      "human_review_required": 8
+    },
+    "latency_summary_ms": {
+      "max": 0.81,
+      "mean": 0.3,
+      "median": 0.23,
+      "min": 0.19,
+      "p90": 0.81,
+      "p95": 0.81,
+      "sample_count": 8,
+      "std_dev": 0.21
+    },
+    "mitre_mean_metrics": {
+      "mean_f1": 0.0,
+      "mean_precision": 1.0,
+      "mean_recall": 0.0
+    },
+    "mode": "RULE_ONLY",
+    "resource_calls": {
+      "total_cloud_llm_calls": 0,
+      "total_local_llm_calls": 0,
+      "total_rule_engine_calls": 8
+    },
+    "successful_samples": 8,
+    "total_samples": 8
+  },
+  "architecture_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+  "architecture_tag": "clouddecept-architecture-v1",
+  "dataset_hash": "34812bb32f7eac3415573641d1f55795377ee692f31f1d958a608d2ff001402a",
+  "dataset_version": "cd-eval-v1",
+  "dde_summary": {
+    "all_passed": true,
+    "failed_scenarios": 0,
+    "passed_scenarios": 16,
+    "policy_accuracy_percent": 100.0,
+    "total_scenarios": 16
+  },
+  "execution_parameters": {
+    "cloud_model": "gemini-flash-latest",
+    "dry_run_deception": true,
+    "local_model": "qwen2.5:1.5b",
+    "sample_count": 8,
+    "seed": null,
+    "temperature": 0.2
+  },
+  "experiment_id": "pilot-rule_only",
+  "mode": "RULE_ONLY",
+  "orchestration_configuration": {
+    "allow_cloud": true,
+    "allow_local": true,
+    "cloud_to_local": true,
+    "local_to_cloud": true,
+    "max_generative_tiers": 2,
+    "unsupported_policy": "ACCEPT_IF_USABLE"
+  },
+  "platform_environment": {
+    "machine": "AMD64",
+    "python_version": "3.12.14",
+    "release": "11",
+    "system": "Windows"
+  },
+  "result_files": {
+    "dde_results_jsonl": {
+      "filename": "pilot-rule_only_dde_results.jsonl",
+      "record_count": 16,
+      "sha256": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806"
+    },
+    "raw_results_jsonl": {
+      "filename": "pilot-rule_only_results.jsonl",
+      "record_count": 8,
+      "sha256": "afc0150eae14bcb2f3566ad3224fa63676b0b925b98dc5957c60ccd81f943051"
+    },
+    "summary_json": {
+      "filename": "pilot-rule_only_summary.json",
+      "sha256": "3740a99ea741a9f7b2eba354b2bc16cd21e7911fb6772e56b8e4843557ba2dfa"
+    }
+  },
+  "threshold_configuration": {
+    "cloud_llm_min_bcs": 7.5,
+    "local_llm_min_bcs": 3.5
+  },
+  "timestamp_utc": "2026-10-10T08:15:20.038792+00:00",
+  "version_manifest": {
+    "acx_version": "acx-v1.1",
+    "aev_version": "aev-v1.1",
+    "bcs_version": "bcs-v1.1",
+    "cfe_version": "cfe-v1.1",
+    "cto_version": "cto-v1",
+    "dde_version": "dde-v1",
+    "fov_version": "fov-v1",
+    "har_version": "har-v1"
+  }
+}

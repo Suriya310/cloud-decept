@@ -1,0 +1,24 @@
+{
+  "dataset_version": "cd-eval-v1",
+  "dataset_hash": "34812bb32f7eac3415573641d1f55795377ee692f31f1d958a608d2ff001402a",
+  "sample_count": 72,
+  "class_distribution": {
+    "AUTH_ONLY": 9,
+    "BASIC_RECON": 9,
+    "SYSTEM_DISCOVERY": 9,
+    "ACCOUNT_DISCOVERY": 9,
+    "NETWORK_DISCOVERY": 9,
+    "CREDENTIAL_PROBING": 9,
+    "CLOUD_DISCOVERY": 9,
+    "MULTI_STAGE_DISCOVERY": 9
+  },
+  "source_distribution": {
+    "SYNTHETIC_CURATED": 57,
+    "HISTORICAL_SANITIZED": 15
+  },
+  "creation_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+  "creation_timestamp": "2026-10-10T08:11:15.759057+00:00",
+  "schema_version": "cd-eval-schema-v1",
+  "canonical_story_a_sample_id": "story-a-9707d005efc0",
+  "description": "Fixed 72-session evaluation corpus for CloudDecept Phase 9 reproducible benchmarking."
+}

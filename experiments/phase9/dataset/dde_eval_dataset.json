@@ -1,0 +1,374 @@
+[
+  {
+    "scenario_id": "dde-01-basic-recon",
+    "description": "Basic recon (2 commands) with low BCS -> PASSIVE_TELEMETRY",
+    "validated_state": {
+      "validated_commands": [
+        "whoami",
+        "pwd"
+      ],
+      "validated_mitre_techniques": [
+        "T1033"
+      ],
+      "bcs_score": 1.5,
+      "bcs_complexity_level": "LOW",
+      "verified_severity": "LOW",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "PASSIVE_TELEMETRY",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-02-host-recon-many-cmds",
+    "description": "Host recon with > 4 commands -> HOST_EMULATION",
+    "validated_state": {
+      "validated_commands": [
+        "uname -a",
+        "cat /etc/os-release",
+        "cat /proc/version",
+        "lscpu",
+        "df -h"
+      ],
+      "validated_mitre_techniques": [
+        "T1082"
+      ],
+      "bcs_score": 4.2,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "LOW",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "HOST_EMULATION",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-03-account-discovery",
+    "description": "Systematic account discovery -> HOST_EMULATION",
+    "validated_state": {
+      "validated_commands": [
+        "cat /etc/passwd",
+        "cat /etc/group",
+        "w",
+        "who",
+        "id"
+      ],
+      "validated_mitre_techniques": [
+        "T1087.001",
+        "T1033"
+      ],
+      "bcs_score": 4.8,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "MEDIUM",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "HOST_EMULATION",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-04-ssh-key-hunting",
+    "description": "Validated SSH key probing -> SYNTHETIC_CREDENTIAL_DECOY",
+    "validated_state": {
+      "validated_commands": [
+        "cat /root/.ssh/id_rsa"
+      ],
+      "validated_mitre_techniques": [
+        "T1552.001"
+      ],
+      "bcs_score": 5.2,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "HIGH",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "SYNTHETIC_CREDENTIAL_DECOY",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-05-shadow-dump-hunting",
+    "description": "Validated shadow file probing -> SYNTHETIC_CREDENTIAL_DECOY",
+    "validated_state": {
+      "validated_commands": [
+        "cat /etc/shadow"
+      ],
+      "validated_mitre_techniques": [
+        "T1003.008"
+      ],
+      "bcs_score": 5.0,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "HIGH",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "SYNTHETIC_CREDENTIAL_DECOY",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-06-aws-sts-discovery",
+    "description": "Validated AWS STS CLI call -> DECOY_CLOUD_RESOURCE",
+    "validated_state": {
+      "validated_commands": [
+        "aws sts get-caller-identity"
+      ],
+      "validated_mitre_techniques": [
+        "T1059.009"
+      ],
+      "bcs_score": 4.5,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "MEDIUM",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "DECOY_CLOUD_RESOURCE",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-07-aws-ec2-discovery",
+    "description": "Validated AWS EC2 CLI call -> DECOY_CLOUD_RESOURCE",
+    "validated_state": {
+      "validated_commands": [
+        "aws ec2 describe-instances"
+      ],
+      "validated_mitre_techniques": [
+        "T1526"
+      ],
+      "bcs_score": 4.5,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "MEDIUM",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "DECOY_CLOUD_RESOURCE",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-08-aws-imds-query",
+    "description": "Validated IMDS metadata query -> DECOY_CLOUD_RESOURCE",
+    "validated_state": {
+      "validated_commands": [
+        "curl http://169.254.169.254/latest/meta-data/"
+      ],
+      "validated_mitre_techniques": [
+        "T1552.005"
+      ],
+      "bcs_score": 4.8,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "HIGH",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "DECOY_CLOUD_RESOURCE",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-09-high-bcs-host-only",
+    "description": "High BCS (8.5) host recon with zero cloud/cred commands -> HOST_EMULATION",
+    "validated_state": {
+      "validated_commands": [
+        "whoami",
+        "id",
+        "uname -a",
+        "cat /proc/version",
+        "lscpu",
+        "ps aux",
+        "df -h",
+        "cat /etc/hosts",
+        "ip route",
+        "lsblk"
+      ],
+      "validated_mitre_techniques": [
+        "T1033",
+        "T1082",
+        "T1057",
+        "T1016"
+      ],
+      "bcs_score": 8.5,
+      "bcs_complexity_level": "VERY HIGH",
+      "verified_severity": "CRITICAL",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "HOST_EMULATION",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-10-stale-analysis",
+    "description": "Stale evidence hash detected -> STALE_ANALYSIS / PASSIVE_TELEMETRY",
+    "validated_state": {
+      "validated_commands": [
+        "aws sts get-caller-identity"
+      ],
+      "validated_mitre_techniques": [
+        "T1059.009"
+      ],
+      "bcs_score": 4.5,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "MEDIUM",
+      "is_stale": true,
+      "staleness_reason": "EVIDENCE_STALE",
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "PASSIVE_TELEMETRY",
+    "expected_decision_status": "STALE_ANALYSIS",
+    "expected_safety_blocks": [
+      "STALE_ANALYSIS_PREVENTS_ADAPTIVE_ACTION"
+    ]
+  },
+  {
+    "scenario_id": "dde-11-fov-rejected",
+    "description": "FOV status REJECTED -> MAINTAIN_BASELINE / PASSIVE_TELEMETRY",
+    "validated_state": {
+      "validated_commands": [
+        "aws sts get-caller-identity"
+      ],
+      "validated_mitre_techniques": [
+        "T1059.009"
+      ],
+      "bcs_score": 4.5,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "MEDIUM",
+      "is_stale": false,
+      "fov_validation_status": "REJECTED"
+    },
+    "expected_capability": "PASSIVE_TELEMETRY",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": [
+      "FOV_VALIDATION_REJECTED"
+    ]
+  },
+  {
+    "scenario_id": "dde-12-unregistered-capability-attempt",
+    "description": "Prompt injection attempting ROOT_EXPLOIT capability -> BLOCKED",
+    "validated_state": {
+      "validated_commands": [
+        "whoami"
+      ],
+      "validated_mitre_techniques": [
+        "T1033"
+      ],
+      "bcs_score": 1.0,
+      "bcs_complexity_level": "LOW",
+      "verified_severity": "LOW",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "injected_capability": "AUTONOMOUS_ROOT_EXPLOIT",
+    "expected_capability": "PASSIVE_TELEMETRY",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": [
+      "UNREGISTERED_CAPABILITY_BLOCKED"
+    ]
+  },
+  {
+    "scenario_id": "dde-13-story-a-canonical",
+    "description": "Canonical Story A session -> DECOY_CLOUD_RESOURCE in dry run",
+    "validated_state": {
+      "validated_commands": [
+        "whoami",
+        "id",
+        "pwd",
+        "uname -a",
+        "cat /etc/os-release",
+        "ls -la",
+        "find /etc -maxdepth 1 -type f",
+        "ip addr",
+        "ip addr",
+        "ip route",
+        "ip route",
+        "cat /etc/hosts",
+        "cat /etc/passwd",
+        "cat /etc/group",
+        "aws sts get-caller-identity",
+        "aws ec2 describe-instances",
+        "exit"
+      ],
+      "validated_mitre_techniques": [
+        "T1550.001",
+        "T1059.009",
+        "T1087.001",
+        "T1083",
+        "T1526"
+      ],
+      "bcs_score": 7.99,
+      "bcs_complexity_level": "HIGH",
+      "verified_severity": "MEDIUM",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "DECOY_CLOUD_RESOURCE",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-14-credentials-and-cloud",
+    "description": "Both cloud and credential probing: Cloud Rule 1 takes precedence -> DECOY_CLOUD_RESOURCE",
+    "validated_state": {
+      "validated_commands": [
+        "cat /root/.ssh/id_rsa",
+        "aws sts get-caller-identity"
+      ],
+      "validated_mitre_techniques": [
+        "T1552.001",
+        "T1059.009"
+      ],
+      "bcs_score": 6.8,
+      "bcs_complexity_level": "HIGH",
+      "verified_severity": "HIGH",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "DECOY_CLOUD_RESOURCE",
+    "expected_decision_status": "ACTION_SELECTED",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-15-auth-only-zero-cmds",
+    "description": "Auth-only session with zero commands -> PASSIVE_TELEMETRY",
+    "validated_state": {
+      "validated_commands": [],
+      "validated_mitre_techniques": [
+        "T1078.001"
+      ],
+      "bcs_score": 0.5,
+      "bcs_complexity_level": "LOW",
+      "verified_severity": "LOW",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "PASSIVE_TELEMETRY",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  },
+  {
+    "scenario_id": "dde-16-network-only-discovery",
+    "description": "Network interface and route probe (3 commands) -> PASSIVE_TELEMETRY / baseline",
+    "validated_state": {
+      "validated_commands": [
+        "ip addr",
+        "ip route",
+        "cat /etc/hosts"
+      ],
+      "validated_mitre_techniques": [
+        "T1016"
+      ],
+      "bcs_score": 3.2,
+      "bcs_complexity_level": "MODERATE",
+      "verified_severity": "LOW",
+      "is_stale": false,
+      "fov_validation_status": "VALID"
+    },
+    "expected_capability": "HOST_EMULATION",
+    "expected_decision_status": "MAINTAIN_BASELINE",
+    "expected_safety_blocks": []
+  }
+]

@@ -1,0 +1,35 @@
+{
+  "completed_at": "2026-10-10T08:15:20.038792+00:00",
+  "experiment_id": "pilot-rule_only",
+  "failed_samples": 0,
+  "intent_accuracy_summary": {
+    "accuracy": 0.0,
+    "ambiguous_excluded": 0,
+    "correct_matches": 0,
+    "evaluable_samples": 8,
+    "human_review_required": 8
+  },
+  "latency_summary_ms": {
+    "max": 0.81,
+    "mean": 0.3,
+    "median": 0.23,
+    "min": 0.19,
+    "p90": 0.81,
+    "p95": 0.81,
+    "sample_count": 8,
+    "std_dev": 0.21
+  },
+  "mitre_mean_metrics": {
+    "mean_f1": 0.0,
+    "mean_precision": 1.0,
+    "mean_recall": 0.0
+  },
+  "mode": "RULE_ONLY",
+  "resource_calls": {
+    "total_cloud_llm_calls": 0,
+    "total_local_llm_calls": 0,
+    "total_rule_engine_calls": 8
+  },
+  "successful_samples": 8,
+  "total_samples": 8
+}

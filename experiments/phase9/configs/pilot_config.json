@@ -1,0 +1,14 @@
+{
+  "pilot_evaluation": {
+    "experiment_id": "pilot-rule-only-v1",
+    "dataset_path": "experiments/phase9/dataset/cd_eval_v1.json",
+    "dataset_version": "cd-eval-v1",
+    "mode": "RULE_ONLY",
+    "max_samples": 8,
+    "temperature": 0.2,
+    "local_model": "qwen2.5:1.5b",
+    "cloud_model": "gemini-flash-latest",
+    "dry_run_deception": true,
+    "output_dir": "experiments/phase9/results"
+  }
+}

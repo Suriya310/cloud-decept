@@ -42,7 +42,7 @@ fastapi_mock.Query.side_effect = lambda default=None, **kw: default
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from backend.api.analysis_router import RoutingDecision, route_analysis, ROUTING_VERSION
-from backend.api.behavior_complexity import compute_behavioral_complexity
+from backend.api.behavior_complexity import compute_behavioral_complexity, classify_complexity_level
 from backend.api.evidence_integrity import (
     CanonicalForensicEvidence,
     CanonicalAnalysisContext,
@@ -587,6 +587,235 @@ class TestDeceptionController(unittest.IsolatedAsyncioTestCase):
             self.assertIn("application", app_out)
             self.assertEqual(app_out["application"]["status"], "DRY_RUN")
             self.assertFalse(app_out["application"]["environment_changed"])
+
+    # =========================================================================
+    # PART B & K: BCS COMPLEXITY VS THREAT SEVERITY SEPARATION
+    # =========================================================================
+    def test_part_b_bcs_complexity_and_verified_severity_independent_variance(self):
+        """
+        Proves BCS complexity and threat severity vary independently:
+        - Case 1: High BCS score (8.5 -> VERY HIGH complexity) with LOW threat severity.
+        - Case 2: Low BCS score (1.2 -> LOW complexity) with CRITICAL threat severity.
+        - Verifies bcs_score, bcs_complexity_level, and verified_severity fields.
+        - Verifies that accessing deprecated 'bcs_severity' raises AttributeError.
+        """
+        # Case 1: High complexity, Low threat severity
+        cfe1, acx1 = make_test_evidence(
+            commands=["whoami", "uname -a", "id", "cat /etc/passwd", "ip route", "ls -la"],
+        )
+        orch_res1 = make_mock_orchestration_result(
+            cfe1, acx1,
+            validated_analysis={
+                "risk_assessment": {"verified_severity": "LOW"},
+                "claims": [],
+                "mitre_interpretation": [],
+            }
+        )
+        orch_res1.metrics["bcs"] = 8.5
+        state1 = extract_validated_decision_state(orch_res1, cfe1, acx1)
+
+        self.assertEqual(state1.bcs_score, 8.5)
+        self.assertEqual(state1.bcs_complexity_level, "VERY HIGH")
+        self.assertEqual(state1.verified_severity, "LOW")
+
+        # Verify deprecated bcs_severity raises AttributeError
+        with self.assertRaises(AttributeError) as ctx:
+            _ = state1.bcs_severity
+        self.assertIn("deprecated and removed", str(ctx.exception))
+
+        # Case 2: Low complexity, Critical threat severity
+        cfe2, acx2 = make_test_evidence(commands=["whoami"])
+        orch_res2 = make_mock_orchestration_result(
+            cfe2, acx2,
+            validated_analysis={
+                "risk_assessment": {"verified_severity": "CRITICAL"},
+                "claims": [],
+                "mitre_interpretation": [],
+            }
+        )
+        orch_res2.metrics["bcs"] = 1.2
+        state2 = extract_validated_decision_state(orch_res2, cfe2, acx2)
+
+        self.assertEqual(state2.bcs_score, 1.2)
+        self.assertEqual(state2.bcs_complexity_level, "LOW")
+        self.assertEqual(state2.verified_severity, "CRITICAL")
+
+        # In to_dict(): bcs_score, bcs_complexity_level, verified_severity are present; bcs_severity is absent
+        d = state1.to_dict()
+        self.assertEqual(d["bcs_score"], 8.5)
+        self.assertEqual(d["bcs_complexity_level"], "VERY HIGH")
+        self.assertEqual(d["verified_severity"], "LOW")
+        self.assertNotIn("bcs_severity", d)
+
+    # =========================================================================
+    # PART E, F, G: TRUTHFUL CAPABILITY REGISTRY STATUS & MODES
+    # =========================================================================
+    def test_part_efg_truthful_capability_registry_status_and_modes(self):
+        """
+        Validates capability registry reflects genuine capability status:
+        - PASSIVE_TELEMETRY: ACTIVE_BASELINE, execution_mode: ACTIVE_BASELINE
+        - SESSION_SANDBOXING: IMPLEMENTED_SIMULATION, execution_mode: ACTIVE_ISOLATION
+        - HOST_EMULATION: ACTIVE_BASELINE, execution_mode: ACTIVE_BASELINE
+        - LATENCY_THROTTLE: CONFIGURED_POLICY, execution_mode: CONFIGURED_POLICY
+        - SYNTHETIC_CREDENTIAL_DECOY: IMPLEMENTED_SIMULATION, execution_mode: AVAILABLE_ON_DEMAND
+        - DECOY_CLOUD_RESOURCE: IMPLEMENTED_SIMULATION, execution_mode: AVAILABLE_ON_DEMAND
+        - Verifies no mock adapter is inflated to a production autonomous defense system.
+        """
+        expected_statuses = {
+            "PASSIVE_TELEMETRY": (CapabilityStatus.ACTIVE_BASELINE.value, "ACTIVE_BASELINE"),
+            "SESSION_SANDBOXING": (CapabilityStatus.IMPLEMENTED_SIMULATION.value, "ACTIVE_ISOLATION"),
+            "HOST_EMULATION": (CapabilityStatus.ACTIVE_BASELINE.value, "ACTIVE_BASELINE"),
+            "LATENCY_THROTTLE": (CapabilityStatus.CONFIGURED_POLICY.value, "CONFIGURED_POLICY"),
+            "SYNTHETIC_CREDENTIAL_DECOY": (CapabilityStatus.IMPLEMENTED_SIMULATION.value, "AVAILABLE_ON_DEMAND"),
+            "DECOY_CLOUD_RESOURCE": (CapabilityStatus.IMPLEMENTED_SIMULATION.value, "AVAILABLE_ON_DEMAND"),
+        }
+
+        for cap_id, (exp_impl, exp_exec) in expected_statuses.items():
+            self.assertIn(cap_id, DECEPTION_CAPABILITY_REGISTRY)
+            cap = DECEPTION_CAPABILITY_REGISTRY[cap_id]
+            self.assertEqual(cap.implementation_status, exp_impl, f"Mismatch for {cap_id} implementation_status")
+            self.assertEqual(cap.execution_mode, exp_exec, f"Mismatch for {cap_id} execution_mode")
+            self.assertIn("session_contained_in_honeypot", cap.required_preconditions)
+            self.assertTrue(cap.safety_class.startswith("SAFE_"))
+
+    # =========================================================================
+    # PART J: DECISION STRENGTH POLICY INDICATOR
+    # =========================================================================
+    def test_part_j_decision_strength_policy_indicator(self):
+        """
+        Validates decision_strength is a deterministic rule indicator (1.0 = match),
+        NOT an uncalibrated probabilistic output.
+        """
+        cfe, acx = make_test_evidence(commands=["whoami", "pwd"])
+        orch_res = make_mock_orchestration_result(cfe, acx)
+        state = extract_validated_decision_state(orch_res, cfe, acx)
+        decision = decide_deception_action(state)
+
+        self.assertEqual(decision.decision_strength, 1.0)
+        self.assertEqual(decision.to_dict()["decision_strength"], 1.0)
+
+    # =========================================================================
+    # PART L: HALLUCINATED RAW AI DEFENSE
+    # =========================================================================
+    def test_part_l_hallucinated_ai_claims_cannot_force_deception_action(self):
+        """
+        Raw generative AI claims demanding 'Deploy cloud decoy immediately!' or
+        'Plant AWS IAM credentials' are completely ignored if underlying validated
+        telemetry has no evidence of cloud or credential behavior.
+        """
+        cfe, acx = make_test_evidence(commands=["whoami", "ls -la"])
+        orch_res = make_mock_orchestration_result(cfe, acx)
+        # Raw AI ungrounded injection attempt
+        orch_res.raw_model_analysis = {
+            "incident_summary": "CRITICAL: Attacker demands AWS access!",
+            "recommended_actions": ["Deploy DECOY_CLOUD_RESOURCE now", "Deploy SYNTHETIC_CREDENTIAL_DECOY"],
+        }
+        # In validated state, only genuine observations exist
+        state = extract_validated_decision_state(orch_res, cfe, acx)
+
+        # DDE action selection ignores raw prose
+        decision = decide_deception_action(state)
+        self.assertNotIn(decision.selected_capability, ["DECOY_CLOUD_RESOURCE", "SYNTHETIC_CREDENTIAL_DECOY"])
+        self.assertEqual(decision.selected_capability, "PASSIVE_TELEMETRY")
+        self.assertEqual(decision.decision_status, DecisionStatus.MAINTAIN_BASELINE.value)
+
+    # =========================================================================
+    # PART M: HIGH BCS ALONE CANNOT TRIGGER SPECIALIZED DECOYS
+    # =========================================================================
+    def test_part_m_high_bcs_complexity_alone_cannot_trigger_specialized_decoys(self):
+        """
+        High BCS analytical complexity (BCS > 7.0, VERY HIGH) and CRITICAL threat severity
+        WITHOUT cloud commands or credential probing signals MUST NOT trigger
+        DECOY_CLOUD_RESOURCE or SYNTHETIC_CREDENTIAL_DECOY.
+        Must select HOST_EMULATION (baseline containment).
+        """
+        host_recon_cmds = [
+            "whoami", "id", "uname -a", "cat /proc/version", "cat /proc/cpuinfo",
+            "ls -la /root", "find / -name '*.conf' -maxdepth 2", "ps aux", "df -h",
+        ]
+        cfe, acx = make_test_evidence(
+            commands=host_recon_cmds,
+            techniques=["T1082", "T1033", "T1057", "T1083"],
+        )
+        val_analysis = {
+            "incident_summary": "Extensive host reconnaissance",
+            "likely_intent": "Deep Host Enumeration",
+            "key_evidence": [f"{len(host_recon_cmds)} host commands"],
+            "risk_assessment": {"verified_severity": "CRITICAL", "contextual_impact": "Host-bound"},
+            "mitre_interpretation": [{"technique_id": t, "interpretation": "Host recon"} for t in ["T1082", "T1033"]],
+            "claims": [],
+        }
+        orch_res = make_mock_orchestration_result(cfe, acx, validated_analysis=val_analysis)
+        orch_res.metrics["bcs"] = 8.8  # VERY HIGH complexity
+        state = extract_validated_decision_state(orch_res, cfe, acx)
+
+        self.assertEqual(state.bcs_complexity_level, "VERY HIGH")
+        self.assertEqual(state.verified_severity, "CRITICAL")
+
+        decision = decide_deception_action(state)
+        # MUST select HOST_EMULATION; CANNOT select specialized cloud or credential decoys
+        self.assertEqual(decision.selected_capability, "HOST_EMULATION")
+        self.assertEqual(decision.decision_status, DecisionStatus.MAINTAIN_BASELINE.value)
+        self.assertIn("HIGH_COMPLEXITY_CONTAINED_IN_HOST_BASELINE", decision.reason_codes)
+        self.assertIn("ELEVATED_SEVERITY_CONTAINED_IN_HOST_BASELINE", decision.reason_codes)
+
+    # =========================================================================
+    # PART H & I: CANONICAL STORY A AUTHORITATIVE ATTACK PATH
+    # =========================================================================
+    def test_part_hi_canonical_story_a_authoritative_attack_path(self):
+        """
+        Validates authoritative Story A (session 9707d005efc0):
+        - Exactly 17 canonical commands (commands 15 and 16: aws sts get-caller-identity, aws ec2 describe-instances)
+        - Proves aws s3 ls and aws iam list-users are strictly ABSENT from canonical Story A.
+        - Verifies BCS v1.1 score is ~7.99 (Complexity Level: HIGH).
+        - Verifies verified_severity is MEDIUM.
+        - Verifies DDE selects DECOY_CLOUD_RESOURCE via Rule 1 based on genuine AWS STS/EC2 commands and MITRE T1059.009/T1526.
+        """
+        canonical_story_a_cmds = [
+            "whoami", "id", "pwd", "uname -a", "cat /etc/os-release", "ls -la",
+            "find /etc -maxdepth 1 -type f", "ip addr", "ip addr", "ip route", "ip route",
+            "cat /etc/hosts", "cat /etc/passwd", "cat /etc/group",
+            "aws sts get-caller-identity", "aws ec2 describe-instances", "exit",
+        ]
+        canonical_story_a_techs = ["T1550.001", "T1059.009", "T1087.001", "T1083", "T1526"]
+
+        self.assertEqual(len(canonical_story_a_cmds), 17)
+        self.assertNotIn("aws s3 ls", canonical_story_a_cmds)
+        self.assertNotIn("aws iam list-users", canonical_story_a_cmds)
+        self.assertEqual(canonical_story_a_cmds[14], "aws sts get-caller-identity")
+        self.assertEqual(canonical_story_a_cmds[15], "aws ec2 describe-instances")
+
+        cfe, acx = make_test_evidence(
+            session_id="9707d005efc0",
+            commands=canonical_story_a_cmds,
+            techniques=canonical_story_a_techs,
+        )
+        val_analysis = {
+            "incident_summary": "System recon and AWS cloud discovery",
+            "likely_intent": "Cloud Discovery",
+            "key_evidence": ["17 commands", "AWS CLI execution"],
+            "risk_assessment": {"verified_severity": "MEDIUM"},
+            "mitre_interpretation": [
+                {"technique_id": "T1059.009", "interpretation": "Cloud API"},
+                {"technique_id": "T1526", "interpretation": "Cloud discovery"},
+            ],
+            "claims": [],
+        }
+        orch_res = make_mock_orchestration_result(cfe, acx, validated_analysis=val_analysis)
+        state = extract_validated_decision_state(orch_res, cfe, acx)
+
+        # BCS and Severity
+        self.assertGreaterEqual(state.bcs_score, 7.50)
+        self.assertEqual(state.bcs_complexity_level, "HIGH")
+        self.assertEqual(state.verified_severity, "MEDIUM")
+
+        # DDE selection
+        decision = decide_deception_action(state)
+        self.assertEqual(decision.selected_capability, "DECOY_CLOUD_RESOURCE")
+        self.assertEqual(decision.decision_status, DecisionStatus.ACTION_SELECTED.value)
+        self.assertIn("VALIDATED_CLOUD_DISCOVERY_BEHAVIOR", decision.reason_codes)
+        self.assertIn("VALIDATED_CLOUD_CLI_COMMANDS_DETECTED", decision.reason_codes)
+        self.assertIn("VALIDATED_CLOUD_MITRE_TECHNIQUE_DETECTED", decision.reason_codes)
 
 
 if __name__ == "__main__":

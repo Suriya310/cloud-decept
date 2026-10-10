@@ -56,6 +56,7 @@ try:
         check_staleness,
     )
     from backend.api.forensic_output_validator import ValidationStatus
+    from backend.api.behavior_complexity import classify_complexity_level
 except ImportError:
     from evidence_integrity import (
         CanonicalForensicEvidence,
@@ -67,6 +68,7 @@ except ImportError:
         check_staleness,
     )
     from forensic_output_validator import ValidationStatus
+    from behavior_complexity import classify_complexity_level
 
 logger = logging.getLogger("backend-api.deception-controller")
 
@@ -74,7 +76,7 @@ DECEPTION_POLICY_VERSION = "dde-v1"
 
 
 # =============================================================================
-# CAPABILITY REGISTRY & STATUS ENUMS (Parts E, F)
+# CAPABILITY REGISTRY & STATUS ENUMS (Parts E, F, G)
 # =============================================================================
 
 class CapabilityStatus(str, Enum):
@@ -82,6 +84,7 @@ class CapabilityStatus(str, Enum):
     ACTIVE_ISOLATION = "ACTIVE_ISOLATION"
     CONFIGURED_POLICY = "CONFIGURED_POLICY"
     AVAILABLE_ON_DEMAND = "AVAILABLE_ON_DEMAND"
+    IMPLEMENTED_SIMULATION = "IMPLEMENTED_SIMULATION"
     UNAVAILABLE = "UNAVAILABLE"
     EXPERIMENTAL = "EXPERIMENTAL"
 
@@ -135,7 +138,12 @@ class DeceptionCapability:
         }
 
 
-# Authoritative, allowlisted capability registry (Part E)
+# Authoritative, allowlisted capability registry (Parts E, F, G)
+# Implementation status reflects genuine capability readiness:
+# - ACTIVE_BASELINE: Directly active in Cowrie honeypot baseline environment
+# - CONFIGURED_POLICY: Active via deterministic policy configuration
+# - IMPLEMENTED_SIMULATION: Contained mock adapter implemented for patent evaluation
+# Execution mode reflects runtime invocation pattern (ACTIVE_BASELINE, ACTIVE_ISOLATION, AVAILABLE_ON_DEMAND)
 DECEPTION_CAPABILITY_REGISTRY: Dict[str, DeceptionCapability] = {
     "PASSIVE_TELEMETRY": DeceptionCapability(
         capability_id="PASSIVE_TELEMETRY",
@@ -152,7 +160,7 @@ DECEPTION_CAPABILITY_REGISTRY: Dict[str, DeceptionCapability] = {
     "SESSION_SANDBOXING": DeceptionCapability(
         capability_id="SESSION_SANDBOXING",
         display_name="Session Isolation Sandbox",
-        implementation_status=CapabilityStatus.ACTIVE_ISOLATION.value,
+        implementation_status=CapabilityStatus.IMPLEMENTED_SIMULATION.value,
         execution_mode="ACTIVE_ISOLATION",
         safety_class="SAFE_PASSIVE",
         required_preconditions=["session_contained_in_honeypot"],
@@ -188,7 +196,7 @@ DECEPTION_CAPABILITY_REGISTRY: Dict[str, DeceptionCapability] = {
     "SYNTHETIC_CREDENTIAL_DECOY": DeceptionCapability(
         capability_id="SYNTHETIC_CREDENTIAL_DECOY",
         display_name="Synthetic Credential Decoy",
-        implementation_status=CapabilityStatus.AVAILABLE_ON_DEMAND.value,
+        implementation_status=CapabilityStatus.IMPLEMENTED_SIMULATION.value,
         execution_mode="AVAILABLE_ON_DEMAND",
         safety_class="SAFE_CONTAINED_DECOY",
         required_preconditions=[
@@ -204,7 +212,7 @@ DECEPTION_CAPABILITY_REGISTRY: Dict[str, DeceptionCapability] = {
     "DECOY_CLOUD_RESOURCE": DeceptionCapability(
         capability_id="DECOY_CLOUD_RESOURCE",
         display_name="Decoy Cloud Resource Profile",
-        implementation_status=CapabilityStatus.AVAILABLE_ON_DEMAND.value,
+        implementation_status=CapabilityStatus.IMPLEMENTED_SIMULATION.value,
         execution_mode="AVAILABLE_ON_DEMAND",
         safety_class="SAFE_CONTAINED_DECOY",
         required_preconditions=[
@@ -230,6 +238,12 @@ class ValidatedDecisionState:
     Contractual state input consumed by the Deterministic Deception Engine (DDE).
     Strictly filters out raw prose, unvalidated model output, quarantined claims,
     and provider secrets.
+
+    Semantic Clarity:
+    - bcs_score: Normalized Behavioral Complexity Score (0.0 to 10.0, BCS v1.1).
+    - bcs_complexity_level: Broad descriptive complexity band ("LOW", "MODERATE", "HIGH", "VERY HIGH").
+    - verified_severity: Verified threat severity assessment ("LOW", "MEDIUM", "HIGH", "CRITICAL").
+    Note: The legacy term 'bcs_severity' is deprecated and removed; complexity and threat severity are orthogonal.
     """
     session_id: str
     forensic_evidence_hash: str
@@ -239,7 +253,8 @@ class ValidatedDecisionState:
     verified_severity: str
     threat_score: int
     skill_level: int
-    bcs: float
+    bcs_score: float
+    bcs_complexity_level: str
     bcs_factors: Dict[str, Any]
     validated_intent: str
     validated_mitre_techniques: List[str]
@@ -250,9 +265,21 @@ class ValidatedDecisionState:
     supported_inferences: int
     safe_supported_inferences: List[str]
     validated_commands: List[str] = field(default_factory=list)
+    bcs: float = 0.0  # Backward-compatible alias for bcs_score
     is_stale: bool = False
     staleness_reason: Optional[str] = None
     feedback_cycle: int = 0
+
+    def __post_init__(self):
+        if not self.bcs and self.bcs_score:
+            self.bcs = self.bcs_score
+        elif not self.bcs_score and self.bcs:
+            self.bcs_score = self.bcs
+        if not self.bcs_complexity_level:
+            try:
+                self.bcs_complexity_level = classify_complexity_level(self.bcs_score)
+            except Exception:
+                self.bcs_complexity_level = "LOW"
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -264,7 +291,9 @@ class ValidatedDecisionState:
             "verified_severity": self.verified_severity,
             "threat_score": self.threat_score,
             "skill_level": self.skill_level,
-            "bcs": self.bcs,
+            "bcs_score": self.bcs_score,
+            "bcs_complexity_level": self.bcs_complexity_level,
+            "bcs": self.bcs_score,
             "bcs_factors": self.bcs_factors,
             "validated_intent": self.validated_intent,
             "validated_mitre_techniques": self.validated_mitre_techniques,
@@ -279,6 +308,14 @@ class ValidatedDecisionState:
             "staleness_reason": self.staleness_reason,
             "feedback_cycle": self.feedback_cycle,
         }
+
+    @property
+    def bcs_severity(self) -> str:
+        """Deprecated property; raises AttributeError. BCS measures behavioral complexity, not threat severity."""
+        raise AttributeError(
+            "bcs_severity is deprecated and removed. Use bcs_complexity_level for analytical complexity "
+            "or verified_severity for threat severity."
+        )
 
 
 def extract_validated_decision_state(
@@ -328,6 +365,7 @@ def extract_validated_decision_state(
     # BCS
     bcs_val = float(metrics.get("bcs") or 0.0)
     bcs_factors = metrics.get("bcs_factors") or {}
+    bcs_comp_level = classify_complexity_level(bcs_val)
 
     # Claims metrics
     claims_list = decision_state_raw.get("claims") or []
@@ -366,6 +404,8 @@ def extract_validated_decision_state(
         verified_severity=verified_sev,
         threat_score=threat_score,
         skill_level=skill_level,
+        bcs_score=bcs_val,
+        bcs_complexity_level=bcs_comp_level,
         bcs=bcs_val,
         bcs_factors=bcs_factors,
         validated_intent=str(decision_state_raw.get("likely_intent") or "system_reconnaissance"),
@@ -390,8 +430,13 @@ def extract_validated_decision_state(
 @dataclass
 class DeceptionDecision:
     """
-    Immutable, reproducible deception decision record generated by DDE v1.
+    Deterministic, reproducible deception decision record generated by DDE v1.
     No secret material or real credentials may be included in this object.
+
+    NOTE on decision_strength (Part J):
+    DDE operates via deterministic rule evaluation against validated decision state.
+    'decision_strength' indicates deterministic policy rule confidence (1.0 = unconditional match),
+    and is strictly NOT an uncalibrated or generative statistical probability.
     """
     deception_policy_version: str
     session_id: str
@@ -404,6 +449,7 @@ class DeceptionDecision:
     execution_mode: str
     action_parameters: Dict[str, Any]
     safety_constraints: List[str]
+    decision_strength: float = 1.0
     decision_timestamp: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
@@ -444,6 +490,7 @@ class DeceptionDecision:
             "execution_mode": self.execution_mode,
             "action_parameters": self.action_parameters,
             "safety_constraints": self.safety_constraints,
+            "decision_strength": self.decision_strength,
             "decision_timestamp": self.decision_timestamp,
             "feedback_cycle": self.feedback_cycle,
             "action_fingerprint": self.action_fingerprint,
@@ -608,8 +655,16 @@ def decide_deception_action(
             feedback_cycle=feedback_cycle,
         )
 
-    # Rule 3: Systematic Host / Account Discovery (commands > 4 or BCS >= 3.5) -> HOST_EMULATION
-    is_systematic_host = (len(state.validated_commands) > 4 or state.bcs >= 3.50)
+    # Rule 3: Systematic Host / Account Discovery (commands > 4, or BCS complexity >= MODERATE, or verified_severity in HIGH/CRITICAL) -> HOST_EMULATION
+    # Operates as baseline containment: High analytical complexity or high threat severity
+    # WITHOUT validated cloud or credential discovery explicitly maintains HOST_EMULATION baseline.
+    # It NEVER selects specialized DECOY_CLOUD_RESOURCE or SYNTHETIC_CREDENTIAL_DECOY.
+    is_systematic_host = (
+        len(state.validated_commands) > 4
+        or state.bcs_complexity_level in ("MODERATE", "HIGH", "VERY HIGH")
+        or state.bcs_score >= 3.50
+        or state.verified_severity in ("HIGH", "CRITICAL")
+    )
     if is_systematic_host:
         cap = DECEPTION_CAPABILITY_REGISTRY["HOST_EMULATION"]
         safe_params = {
@@ -618,6 +673,12 @@ def decide_deception_action(
             "filesystem_density": "standard",
             "simulated_users": ["root", "daemon", "bin", "sys"],
         }
+        reason_codes = ["SYSTEMATIC_HOST_DISCOVERY", "MAINTAIN_HOST_EMULATION_BASELINE"]
+        if state.bcs_complexity_level in ("HIGH", "VERY HIGH"):
+            reason_codes.append("HIGH_COMPLEXITY_CONTAINED_IN_HOST_BASELINE")
+        if state.verified_severity in ("HIGH", "CRITICAL"):
+            reason_codes.append("ELEVATED_SEVERITY_CONTAINED_IN_HOST_BASELINE")
+
         return DeceptionDecision(
             deception_policy_version=DECEPTION_POLICY_VERSION,
             session_id=session_id,
@@ -625,7 +686,7 @@ def decide_deception_action(
             analysis_context_hash=c_hash,
             decision_status=DecisionStatus.MAINTAIN_BASELINE.value,
             selected_capability=cap.capability_id,
-            reason_codes=["SYSTEMATIC_HOST_DISCOVERY", "MAINTAIN_HOST_EMULATION_BASELINE"],
+            reason_codes=reason_codes,
             preconditions_met=True,
             execution_mode=cap.execution_mode,
             action_parameters=safe_params,

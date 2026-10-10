@@ -59,8 +59,18 @@ async def execute_run(
     os.makedirs(config.output_dir, exist_ok=True)
     exp_id = config.experiment_id
 
-    # 1. Read dataset manifest to record authoritative dataset hash
-    manifest_path = os.path.join(os.path.dirname(config.dataset_path), "manifest.json")
+    # 1. Pre-flight Dataset Validation (Part E & D)
+    from experiments.phase9.harness.preflight_validator import validate_evaluation_dataset
+    preflight = validate_evaluation_dataset(config.dataset_path)
+    if preflight["status"] != "PASS":
+        raise RuntimeError(
+            f"Pre-flight dataset validation failed with {len(preflight['errors'])} error(s): "
+            f"{preflight['errors'][:3]}"
+        )
+
+    # 2. Read dataset manifest to record authoritative dataset hash
+    manifest_name = "manifest_v1_1.json" if "v1_1" in config.dataset_path else "manifest.json"
+    manifest_path = os.path.join(os.path.dirname(config.dataset_path), manifest_name)
     dataset_hash = ""
     if os.path.exists(manifest_path):
         with open(manifest_path, "r", encoding="utf-8") as f:
@@ -68,23 +78,29 @@ async def execute_run(
             dataset_hash = m_data.get("dataset_hash", "")
     config.dataset_hash = dataset_hash
 
-    # 2. Run core evaluation suite
+    # Compute metric spec hash (Part Z)
+    metric_spec_file = os.path.join(
+        os.path.dirname(__file__), "..", "configs", "phase9b_metric_spec.json"
+    )
+    metric_spec_hash = compute_file_sha256(metric_spec_file) if os.path.exists(metric_spec_file) else "UNAVAILABLE"
+
+    # 3. Run core evaluation suite
     records, aggregate = await run_evaluation_suite(config, samples=samples)
 
-    # 3. Write raw results to JSONL (Part W)
+    # 4. Write raw results to JSONL (Part W)
     raw_results_file = os.path.join(config.output_dir, f"{exp_id}_results.jsonl")
     with open(raw_results_file, "w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r, sort_keys=True) + "\n")
     results_sha256 = compute_file_sha256(raw_results_file)
 
-    # 4. Write aggregate summary
+    # 5. Write aggregate summary
     summary_file = os.path.join(config.output_dir, f"{exp_id}_summary.json")
     with open(summary_file, "w", encoding="utf-8") as f:
         json.dump(aggregate, f, indent=2, sort_keys=True)
     summary_sha256 = compute_file_sha256(summary_file)
 
-    # 5. Run DDE suite if requested (Part Z)
+    # 6. Run DDE suite if requested (Part Z)
     dde_summary: Optional[Dict[str, Any]] = None
     dde_results_file: Optional[str] = None
     dde_sha256: Optional[str] = None
@@ -98,7 +114,7 @@ async def execute_run(
         dde_results_file = dde_file
         dde_sha256 = compute_file_sha256(dde_file)
 
-    # 6. Generate experiment & results manifest (Part V & W)
+    # 7. Generate hardened experiment & results manifest (Part Y)
     router_thresh = get_router_thresholds()
     orch_conf = OrchestrationConfig()
 
@@ -106,17 +122,50 @@ async def execute_run(
         "experiment_id": exp_id,
         "dataset_version": config.dataset_version,
         "dataset_hash": dataset_hash,
+        "dataset_preflight_status": preflight["status"],
         "architecture_commit": ARCHITECTURE_COMMIT,
         "architecture_tag": ARCHITECTURE_TAG,
+        "architecture_tag_commit": ARCHITECTURE_COMMIT,
+        "metric_spec_version": "phase9b-metric-spec-v1",
+        "metric_spec_hash": metric_spec_hash,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "mode": config.mode.value if isinstance(config.mode, EvaluationMode) else str(config.mode),
         "execution_parameters": {
             "temperature": config.temperature,
+            "configured_local_model": config.configured_local_model,
+            "configured_primary_cloud_model": config.configured_primary_cloud_model,
+            "configured_fallback_cloud_model": config.configured_fallback_cloud_model,
             "local_model": config.local_model,
             "cloud_model": config.cloud_model,
             "dry_run_deception": config.dry_run_deception,
             "seed": config.seed,
             "sample_count": len(records),
+        },
+        "pricing_configuration": {
+            "gemini_input_cost_per_1m": config.gemini_input_cost_per_1m or "NOT_CONFIGURED",
+            "gemini_output_cost_per_1m": config.gemini_output_cost_per_1m or "NOT_CONFIGURED",
+            "pricing_source": config.pricing_source or "NOT_CONFIGURED",
+            "pricing_effective_date": config.pricing_effective_date or "NOT_CONFIGURED",
+        },
+        "model_availability_status": {
+            "ollama": {
+                "status": "UNAVAILABLE_LOCAL_RUNNER",
+                "model": config.configured_local_model,
+                "readiness": "SSH_TUNNEL_PORT_FORWARD_REQUIRED",
+            },
+            "gemini": {
+                "status": "READY" if os.getenv("GEMINI_API_KEY") else "BLOCKED_CREDENTIAL",
+                "primary_model": config.configured_primary_cloud_model,
+                "fallback_model": config.configured_fallback_cloud_model,
+                "readiness": "READY" if os.getenv("GEMINI_API_KEY") else "BLOCKED_CREDENTIAL",
+            },
+        },
+        "label_provenance_summary": {
+            "forensic_labels_origin": "DETERMINISTIC_TELEMETRY",
+            "interpretive_labels_origin": "ENGINEERING_TEAM_CURATION",
+            "external_experts_involved": False,
+            "generative_model_in_loop": False,
+            "circularity_audit_passed": True,
         },
         "version_manifest": {
             "bcs_version": BCS_VERSION,

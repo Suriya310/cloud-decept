@@ -1,0 +1,161 @@
+{
+  "aggregate_summary": {
+    "completed_at": "2026-10-10T10:33:36.757580+00:00",
+    "experiment_id": "pilot-v1_1-rule_only",
+    "failed_samples": 0,
+    "intent_accuracy_summary": {
+      "accuracy": 0.0,
+      "ambiguous_excluded": 0,
+      "correct_matches": 0,
+      "evaluable_samples": 8,
+      "human_review_required": 8
+    },
+    "latency_summary_ms": {
+      "max": 3.48,
+      "mean": 0.61,
+      "median": 0.2,
+      "min": 0.16,
+      "p90": 3.48,
+      "p95": 3.48,
+      "sample_count": 8,
+      "std_dev": 1.16
+    },
+    "mitre_mean_metrics": {
+      "mean_f1": 0.0,
+      "mean_precision": 1.0,
+      "mean_recall": 0.0
+    },
+    "mode": "RULE_ONLY",
+    "provider_execution_breakdown": {
+      "fallback_latency_summary_ms": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "p90": 0.0,
+        "p95": 0.0,
+        "sample_count": 0,
+        "std_dev": 0.0
+      },
+      "primary_execution_success_rate": 100.0,
+      "primary_latency_summary_ms": {
+        "max": 3.48,
+        "mean": 0.61,
+        "median": 0.2,
+        "min": 0.16,
+        "p90": 3.48,
+        "p95": 3.48,
+        "sample_count": 8,
+        "std_dev": 1.16
+      },
+      "primary_provider_success_count": 8,
+      "safety_fallback_usage_count": 0
+    },
+    "resource_calls": {
+      "total_cloud_llm_calls": 0,
+      "total_local_llm_calls": 0,
+      "total_rule_engine_calls": 8
+    },
+    "successful_samples": 8,
+    "total_samples": 8
+  },
+  "architecture_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+  "architecture_tag": "clouddecept-architecture-v1",
+  "architecture_tag_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+  "dataset_hash": "f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36",
+  "dataset_preflight_status": "PASS",
+  "dataset_version": "cd-eval-v1.1",
+  "dde_summary": {
+    "all_passed": true,
+    "failed_scenarios": 0,
+    "passed_scenarios": 16,
+    "policy_accuracy_percent": 100.0,
+    "total_scenarios": 16
+  },
+  "execution_parameters": {
+    "cloud_model": "gemini-flash-latest",
+    "configured_fallback_cloud_model": "gemini-flash-lite-latest",
+    "configured_local_model": "qwen2.5:1.5b",
+    "configured_primary_cloud_model": "gemini-flash-latest",
+    "dry_run_deception": true,
+    "local_model": "qwen2.5:1.5b",
+    "sample_count": 8,
+    "seed": null,
+    "temperature": 0.2
+  },
+  "experiment_id": "pilot-v1_1-rule_only",
+  "label_provenance_summary": {
+    "circularity_audit_passed": true,
+    "external_experts_involved": false,
+    "forensic_labels_origin": "DETERMINISTIC_TELEMETRY",
+    "generative_model_in_loop": false,
+    "interpretive_labels_origin": "ENGINEERING_TEAM_CURATION"
+  },
+  "metric_spec_hash": "3fddc992f70608468c02f5f8ede5635883889074b950d88ce56017ff00b97076",
+  "metric_spec_version": "phase9b-metric-spec-v1",
+  "mode": "RULE_ONLY",
+  "model_availability_status": {
+    "gemini": {
+      "fallback_model": "gemini-flash-lite-latest",
+      "primary_model": "gemini-flash-latest",
+      "readiness": "BLOCKED_CREDENTIAL",
+      "status": "BLOCKED_CREDENTIAL"
+    },
+    "ollama": {
+      "model": "qwen2.5:1.5b",
+      "readiness": "SSH_TUNNEL_PORT_FORWARD_REQUIRED",
+      "status": "UNAVAILABLE_LOCAL_RUNNER"
+    }
+  },
+  "orchestration_configuration": {
+    "allow_cloud": true,
+    "allow_local": true,
+    "cloud_to_local": true,
+    "local_to_cloud": true,
+    "max_generative_tiers": 2,
+    "unsupported_policy": "ACCEPT_IF_USABLE"
+  },
+  "platform_environment": {
+    "machine": "AMD64",
+    "python_version": "3.12.14",
+    "release": "11",
+    "system": "Windows"
+  },
+  "pricing_configuration": {
+    "gemini_input_cost_per_1m": "NOT_CONFIGURED",
+    "gemini_output_cost_per_1m": "NOT_CONFIGURED",
+    "pricing_effective_date": "NOT_CONFIGURED",
+    "pricing_source": "NOT_CONFIGURED"
+  },
+  "result_files": {
+    "dde_results_jsonl": {
+      "filename": "pilot-v1_1-rule_only_dde_results.jsonl",
+      "record_count": 16,
+      "sha256": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806"
+    },
+    "raw_results_jsonl": {
+      "filename": "pilot-v1_1-rule_only_results.jsonl",
+      "record_count": 8,
+      "sha256": "ee58e927339e36cb4a29ddf22c28bb04e07cbe878cc349fd0aa9de27225ee023"
+    },
+    "summary_json": {
+      "filename": "pilot-v1_1-rule_only_summary.json",
+      "sha256": "09916fa4fae4ee36d2a0432713d05dba79a4b8e5445f68e21b6d893a3428a82d"
+    }
+  },
+  "threshold_configuration": {
+    "cloud_llm_min_bcs": 7.5,
+    "local_llm_min_bcs": 3.5
+  },
+  "timestamp_utc": "2026-10-10T10:33:36.759942+00:00",
+  "version_manifest": {
+    "acx_version": "acx-v1.1",
+    "aev_version": "aev-v1.1",
+    "bcs_version": "bcs-v1.1",
+    "cfe_version": "cfe-v1.1",
+    "cto_version": "cto-v1",
+    "dde_version": "dde-v1",
+    "fov_version": "fov-v1",
+    "har_version": "har-v1"
+  }
+}

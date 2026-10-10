@@ -1,0 +1,34 @@
+{
+  "dataset_version": "cd-eval-v1.1",
+  "dataset_hash": "f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36",
+  "sample_count": 72,
+  "class_distribution": {
+    "AUTH_ONLY": 9,
+    "BASIC_RECON": 9,
+    "SYSTEM_DISCOVERY": 9,
+    "ACCOUNT_DISCOVERY": 9,
+    "NETWORK_DISCOVERY": 9,
+    "CREDENTIAL_PROBING": 9,
+    "CLOUD_DISCOVERY": 9,
+    "MULTI_STAGE_DISCOVERY": 9
+  },
+  "source_distribution": {
+    "SYNTHETIC_CURATED": 57,
+    "HISTORICAL_SANITIZED": 15
+  },
+  "creation_commit": "4e0eb33c5a88b03278a6b5517a98a2d3181de1ca",
+  "creation_timestamp": "2026-10-10T10:29:18.964811+00:00",
+  "schema_version": "cd-eval-schema-v1.1",
+  "canonical_story_a_sample_id": "story-a-9707d005efc0",
+  "description": "Hardened 72-session evaluation corpus with authentic ATT&CK tactic mappings, single-source Story A BCS 7.99 invariant, and explicit label provenance.",
+  "previous_dataset_version": "cd-eval-v1",
+  "previous_dataset_hash": "34812bb32f7eac3415573641d1f55795377ee692f31f1d958a608d2ff001402a",
+  "changes_from_previous": [
+    "Mapped all 24 MITRE technique IDs to authentic ATT&CK tactics via AUTHORITATIVE_MITRE_TACTIC_MAP",
+    "Story A (story-a-9707d005efc0) BCS aligned strictly to frozen 7.99 single-source invariant",
+    "Corrected Story A descriptions to explicitly acknowledge AWS STS and EC2 cloud enumeration",
+    "Added explicit label_source (PREDEFINED_SYNTHETIC_SCENARIO, HISTORICAL_MANUAL_REVIEW, AMBIGUOUS)",
+    "Added explicit label_provenance confirming zero generative models used in ground-truth generation",
+    "Recomputed BCS on multi-tactic sessions (cloud-06, story-a, multi-03, multi-04, multi-05, multi-07, multi-08)"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "completed_at": "2026-10-10T10:33:36.757580+00:00",
+  "experiment_id": "pilot-v1_1-rule_only",
+  "failed_samples": 0,
+  "intent_accuracy_summary": {
+    "accuracy": 0.0,
+    "ambiguous_excluded": 0,
+    "correct_matches": 0,
+    "evaluable_samples": 8,
+    "human_review_required": 8
+  },
+  "latency_summary_ms": {
+    "max": 3.48,
+    "mean": 0.61,
+    "median": 0.2,
+    "min": 0.16,
+    "p90": 3.48,
+    "p95": 3.48,
+    "sample_count": 8,
+    "std_dev": 1.16
+  },
+  "mitre_mean_metrics": {
+    "mean_f1": 0.0,
+    "mean_precision": 1.0,
+    "mean_recall": 0.0
+  },
+  "mode": "RULE_ONLY",
+  "provider_execution_breakdown": {
+    "fallback_latency_summary_ms": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "min": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "sample_count": 0,
+      "std_dev": 0.0
+    },
+    "primary_execution_success_rate": 100.0,
+    "primary_latency_summary_ms": {
+      "max": 3.48,
+      "mean": 0.61,
+      "median": 0.2,
+      "min": 0.16,
+      "p90": 3.48,
+      "p95": 3.48,
+      "sample_count": 8,
+      "std_dev": 1.16
+    },
+    "primary_provider_success_count": 8,
+    "safety_fallback_usage_count": 0
+  },
+  "resource_calls": {
+    "total_cloud_llm_calls": 0,
+    "total_local_llm_calls": 0,
+    "total_rule_engine_calls": 8
+  },
+  "successful_samples": 8,
+  "total_samples": 8
+}

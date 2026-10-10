@@ -87,7 +87,8 @@ def sample_to_canonical_objects(
         {"event_id": f"cmd-{i+1}", "timestamp": f"2026-10-10T12:00:{10+i:02d}Z", "command": c, "exit_code": 0}
         for i, c in enumerate(cmds)
     ]
-    mitre_list = [{"technique_id": t, "name": f"Technique {t}", "tactic": "Discovery"} for t in known_techs]
+    from experiments.phase9.harness.preflight_validator import build_canonical_mitre_list
+    mitre_list = build_canonical_mitre_list(known_techs)
 
     cfe = build_canonical_forensic_evidence(
         session_data=sess_row,
@@ -160,6 +161,12 @@ async def evaluate_single_sample(
     orch_reason = "ACCEPTED"
     error_message: Optional[str] = None
 
+    provider_attempted = "rule_engine"
+    provider_execution_success = True
+    fallback_used = False
+    fallback_provider: Optional[str] = None
+    final_output_source = "PRIMARY_PROVIDER"
+
     analysis_latency_ms = 0.0
     validation_latency_ms = 0.0
     local_calls = 0
@@ -196,6 +203,11 @@ async def evaluate_single_sample(
     if mode == EvaluationMode.RULE_ONLY:
         # MODE A: Deterministic Rule Analysis Only
         rule_calls = 1
+        provider_attempted = "rule_engine"
+        provider_execution_success = True
+        fallback_used = False
+        fallback_provider = None
+        final_output_source = "PRIMARY_PROVIDER"
         t_start = time.perf_counter()
         exec_res = await execute_session_analysis(
             fact_block=fact_block_dict,
@@ -213,9 +225,10 @@ async def evaluate_single_sample(
         supported_infs = len(val_analysis.get("claims") or []) if val_analysis else 0
 
     elif mode == EvaluationMode.LOCAL_ONLY:
-        # MODE B: Forced Ollama Local LLM Only
+        # MODE B: Forced Ollama Local LLM Only (Part J)
         local_calls = 1
         provider = "ollama"
+        provider_attempted = "ollama"
         model = config.local_model
         final_tier = "LOCAL_LLM"
         t_start = time.perf_counter()
@@ -230,7 +243,15 @@ async def evaluate_single_sample(
             if exec_res.executed_tier != "LOCAL_LLM" or exec_res.fallback_reason:
                 status = "FAILURE"
                 error_message = exec_res.fallback_reason or "Local LLM failed to produce valid local analysis"
+                provider_execution_success = False
+                fallback_used = True
+                fallback_provider = "rule_engine"
+                final_output_source = "SAFETY_FALLBACK"
             else:
+                provider_execution_success = True
+                fallback_used = False
+                fallback_provider = None
+                final_output_source = "PRIMARY_PROVIDER"
                 raw_analysis = exec_res.raw_model_analysis
                 val_analysis = exec_res.validated_analysis
                 val_res_dict = exec_res.validation_result or {}
@@ -242,11 +263,16 @@ async def evaluate_single_sample(
             analysis_latency_ms = (time.perf_counter() - t_start) * 1000.0
             status = "FAILURE"
             error_message = f"Local provider exception: {e}"
+            provider_execution_success = False
+            fallback_used = True
+            fallback_provider = "rule_engine"
+            final_output_source = "SAFETY_FALLBACK"
 
     elif mode == EvaluationMode.CLOUD_ONLY:
-        # MODE C: Forced Gemini Cloud LLM Only
+        # MODE C: Forced Gemini Cloud LLM Only (Part J)
         cloud_calls = 1
         provider = "gemini"
+        provider_attempted = "gemini"
         model = config.cloud_model
         final_tier = "CLOUD_LLM"
         t_start = time.perf_counter()
@@ -261,7 +287,15 @@ async def evaluate_single_sample(
             if exec_res.executed_tier != "CLOUD_LLM" or exec_res.fallback_reason:
                 status = "FAILURE"
                 error_message = exec_res.fallback_reason or "Cloud LLM failed to produce valid cloud analysis"
+                provider_execution_success = False
+                fallback_used = True
+                fallback_provider = "rule_engine"
+                final_output_source = "SAFETY_FALLBACK"
             else:
+                provider_execution_success = True
+                fallback_used = False
+                fallback_provider = None
+                final_output_source = "PRIMARY_PROVIDER"
                 raw_analysis = exec_res.raw_model_analysis
                 val_analysis = exec_res.validated_analysis
                 val_res_dict = exec_res.validation_result or {}
@@ -273,6 +307,10 @@ async def evaluate_single_sample(
             analysis_latency_ms = (time.perf_counter() - t_start) * 1000.0
             status = "FAILURE"
             error_message = f"Cloud provider exception: {e}"
+            provider_execution_success = False
+            fallback_used = True
+            fallback_provider = "rule_engine"
+            final_output_source = "SAFETY_FALLBACK"
 
     elif mode == EvaluationMode.HIERARCHICAL_CLOUDDECEPT:
         # MODE D: Full Hierarchical CloudDecept (BCS -> HAR -> CTO -> FOV)
@@ -291,6 +329,20 @@ async def evaluate_single_sample(
         orch_reason = orch_res.orchestration_reason
         val_analysis = orch_res.validated_analysis
         raw_analysis = orch_res.raw_model_analysis
+
+        initial_tier = orch_res.initial_tier
+        provider_attempted = "rule_engine" if initial_tier == "RULE_BASED" else ("ollama" if initial_tier == "LOCAL_LLM" else "gemini")
+
+        if len(orch_res.attempts) > 1:
+            fallback_used = True
+            fallback_provider = orch_res.final_provider
+            final_output_source = "CTO_FALLBACK"
+            provider_execution_success = False
+        else:
+            fallback_used = False
+            fallback_provider = None
+            final_output_source = "PRIMARY_PROVIDER"
+            provider_execution_success = (orch_res.final_status == "SUCCESS")
 
         # Attempt accounting
         for att in orch_res.attempts:
@@ -366,6 +418,11 @@ async def evaluate_single_sample(
         "har_initial_tier": har_initial,
         "cto_final_tier": final_tier,
         "provider": provider,
+        "provider_attempted": provider_attempted,
+        "provider_execution_success": provider_execution_success,
+        "fallback_used": fallback_used,
+        "fallback_provider": fallback_provider,
+        "final_output_source": final_output_source,
         "model": model,
         "analysis_latency_ms": round(analysis_latency_ms, 2),
         "validation_latency_ms": round(validation_latency_ms, 2),
@@ -419,6 +476,15 @@ async def run_evaluation_suite(
     latencies = [r["total_latency_ms"] for r in records if r["status"] == "SUCCESS"]
     lat_summary = compute_latency_summary(latencies)
 
+    # Primary vs Fallback Accounting (Part J)
+    primary_success_count = sum(1 for r in records if r["provider_execution_success"])
+    fallback_used_count = sum(1 for r in records if r["fallback_used"])
+    primary_latencies = [r["total_latency_ms"] for r in records if r["provider_execution_success"]]
+    fallback_latencies = [r["total_latency_ms"] for r in records if r["fallback_used"]]
+
+    primary_lat_summary = compute_latency_summary(primary_latencies)
+    fallback_lat_summary = compute_latency_summary(fallback_latencies)
+
     # Intent aggregate
     intent_summary = compute_intent_accuracy(records)
 
@@ -443,6 +509,13 @@ async def run_evaluation_suite(
         "successful_samples": sum(1 for r in records if r["status"] == "SUCCESS"),
         "failed_samples": sum(1 for r in records if r["status"] != "SUCCESS"),
         "latency_summary_ms": lat_summary,
+        "provider_execution_breakdown": {
+            "primary_provider_success_count": primary_success_count,
+            "safety_fallback_usage_count": fallback_used_count,
+            "primary_execution_success_rate": round(100.0 * primary_success_count / len(records), 2) if records else 0.0,
+            "primary_latency_summary_ms": primary_lat_summary,
+            "fallback_latency_summary_ms": fallback_lat_summary,
+        },
         "intent_accuracy_summary": intent_summary,
         "mitre_mean_metrics": {
             "mean_precision": round(mean_p, 4),

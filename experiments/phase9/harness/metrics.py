@@ -137,25 +137,26 @@ def compute_intent_accuracy(records: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def compute_cloud_reduction(
-    hierarchical_cloud_calls: int,
-    cloud_only_cloud_calls: int,
+    hierarchical_cloud_calls: Optional[int],
+    cloud_only_cloud_calls: Optional[int],
     local_substitutions: int = 0,
     rule_only_handlings: int = 0,
     cross_tier_escalations: int = 0,
 ) -> Dict[str, Any]:
     """
-    Computes Cloud-Call Reduction metric (Part P).
+    Computes Cloud-Call Reduction metric (Part P & K & L).
     Formula: 100 * (1 - hierarchical_cloud_calls / cloud_only_cloud_calls)
+    Returns 'NOT_COMPUTED' if comparative baseline denominator is missing or non-positive.
     """
-    if cloud_only_cloud_calls > 0:
-        reduction_pct = 100.0 * (1.0 - (float(hierarchical_cloud_calls) / float(cloud_only_cloud_calls)))
+    if cloud_only_cloud_calls is None or cloud_only_cloud_calls <= 0 or hierarchical_cloud_calls is None:
+        reduction_val: Any = "NOT_COMPUTED"
     else:
-        reduction_pct = 0.0
+        reduction_val = round(100.0 * (1.0 - (float(hierarchical_cloud_calls) / float(cloud_only_cloud_calls))), 2)
 
     return {
-        "cloud_only_calls": cloud_only_cloud_calls,
-        "hierarchical_cloud_calls": hierarchical_cloud_calls,
-        "cloud_call_reduction_percent": round(reduction_pct, 2),
+        "cloud_only_calls": cloud_only_cloud_calls if cloud_only_cloud_calls is not None else "NOT_COMPUTED",
+        "hierarchical_cloud_calls": hierarchical_cloud_calls if hierarchical_cloud_calls is not None else 0,
+        "cloud_call_reduction_percent": reduction_val,
         "local_substitution_count": local_substitutions,
         "rule_only_handling_count": rule_only_handlings,
         "cross_tier_escalation_count": cross_tier_escalations,

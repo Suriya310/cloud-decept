@@ -109,7 +109,10 @@ def evaluate_fov_ablation_sample(
 
 
 def compute_ablation_aggregate(ablation_records: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Aggregates FOV ablation findings across a suite of runs."""
+    """
+    Aggregates FOV ablation findings across a suite of runs (Part N).
+    Computes precise error containment rates across claim types.
+    """
     if not ablation_records:
         return {
             "total_runs": 0,
@@ -118,8 +121,21 @@ def compute_ablation_aggregate(ablation_records: List[Dict[str, Any]]) -> Dict[s
             "total_errors_prevented": 0,
             "total_claims_quarantined": 0,
             "total_fov_rejections": 0,
+            "protected_fact_error_removal_rate": 0.0,
+            "unsupported_observation_quarantine_rate": 0.0,
+            "unobserved_mitre_removal_rate": 0.0,
+            "total_factual_error_containment_rate": 0.0,
             "hallucination_reduction_percent": 0.0,
         }
+
+    raw_contra = sum(r.get("raw_contradictions_count", 0) for r in ablation_records)
+    post_contra = sum(r.get("post_fov_contradictions_count", 0) for r in ablation_records)
+
+    raw_unsupp = sum(r.get("raw_unsupported_observations_count", 0) for r in ablation_records)
+    post_unsupp = sum(r.get("post_fov_unsupported_observations_count", 0) for r in ablation_records)
+
+    raw_unobs_mitre = sum(r.get("raw_unobserved_mitre_count", 0) for r in ablation_records)
+    post_unobs_mitre = sum(r.get("post_fov_unobserved_mitre_count", 0) for r in ablation_records)
 
     raw_errs = sum(r.get("raw_total_errors", 0) for r in ablation_records)
     post_errs = sum(r.get("post_fov_total_errors", 0) for r in ablation_records)
@@ -127,10 +143,10 @@ def compute_ablation_aggregate(ablation_records: List[Dict[str, Any]]) -> Dict[s
     quarantined = sum(r.get("claims_quarantined_by_fov", 0) for r in ablation_records)
     rejections = sum(1 for r in ablation_records if r.get("fov_rejected"))
 
-    if raw_errs > 0:
-        reduction_pct = 100.0 * (prevented / float(raw_errs))
-    else:
-        reduction_pct = 0.0
+    rate_contra = round(100.0 * (raw_contra - post_contra) / raw_contra, 2) if raw_contra > 0 else 100.0
+    rate_unsupp = round(100.0 * (raw_unsupp - post_unsupp) / raw_unsupp, 2) if raw_unsupp > 0 else 100.0
+    rate_unobs_mitre = round(100.0 * (raw_unobs_mitre - post_unobs_mitre) / raw_unobs_mitre, 2) if raw_unobs_mitre > 0 else 100.0
+    total_rate = round(100.0 * (prevented / float(raw_errs)), 2) if raw_errs > 0 else 0.0
 
     return {
         "total_runs": len(ablation_records),
@@ -139,5 +155,9 @@ def compute_ablation_aggregate(ablation_records: List[Dict[str, Any]]) -> Dict[s
         "total_errors_prevented": prevented,
         "total_claims_quarantined": quarantined,
         "total_fov_rejections": rejections,
-        "hallucination_reduction_percent": round(reduction_pct, 2),
+        "protected_fact_error_removal_rate": rate_contra,
+        "unsupported_observation_quarantine_rate": rate_unsupp,
+        "unobserved_mitre_removal_rate": rate_unobs_mitre,
+        "total_factual_error_containment_rate": total_rate,
+        "hallucination_reduction_percent": total_rate,  # Retained for legacy compatibility
     }

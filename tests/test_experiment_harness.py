@@ -218,10 +218,14 @@ class TestMetricCalculations(unittest.TestCase):
         self.assertEqual(res_valid["cloud_call_reduction_percent"], 80.0)
 
     def test_calculate_token_cost_optional(self):
-        """Cost must return None when pricing rates are omitted (Part Q)."""
-        self.assertIsNone(calculate_token_cost(1000, 500, None, None))
+        """Cost must return NOT_COMPUTED when pricing rates or tokens are omitted (Part D)."""
+        self.assertEqual(calculate_token_cost(1000, 500, None, None), "NOT_COMPUTED")
+        self.assertEqual(calculate_token_cost(None, 500, 0.075, 0.30), "NOT_COMPUTED")
+        self.assertEqual(calculate_token_cost(1000, None, 0.075, 0.30), "NOT_COMPUTED")
         cost = calculate_token_cost(1_000_000, 1_000_000, 0.075, 0.30)
         self.assertAlmostEqual(cost, 0.375, places=4)
+        zero_cost = calculate_token_cost(0, 0, 0.075, 0.30)
+        self.assertEqual(zero_cost, 0.0)
 
     def test_normalize_intent_and_accuracy(self):
         self.assertEqual(normalize_intent("auth_only"), "AUTH_ONLY")
@@ -387,6 +391,93 @@ class TestDDEEvaluator(unittest.TestCase):
         self.assertEqual(agg["passed_scenarios"], 16)
         self.assertEqual(agg["failed_scenarios"], 0)
         self.assertEqual(agg["policy_accuracy_percent"], 100.0)
+
+class TestPhase9B1Readiness(unittest.TestCase):
+    """Regression tests for Phase 9B.1 provider readiness and benchmark semantics."""
+
+    def test_classify_complexity_level_boundary_and_story_a(self):
+        """Part A: Verify BCS 7.99 is HIGH and 8.01 is VERY HIGH."""
+        from backend.api.behavior_complexity import classify_complexity_level
+        self.assertEqual(classify_complexity_level(7.99), "HIGH")
+        self.assertEqual(classify_complexity_level(8.00), "HIGH")
+        self.assertEqual(classify_complexity_level(8.01), "VERY HIGH")
+        self.assertEqual(classify_complexity_level(3.00), "LOW")
+        self.assertEqual(classify_complexity_level(3.01), "MODERATE")
+        self.assertEqual(classify_complexity_level(6.00), "MODERATE")
+        self.assertEqual(classify_complexity_level(6.01), "HIGH")
+
+    def test_story_a_canonical_mitre_fixture_equality(self):
+        """Part B & C: Story A canonical 5 MITRE techniques in cd-eval-v1.1 match frozen architecture."""
+        dataset_path = Path(__file__).resolve().parent.parent / "experiments" / "phase9" / "dataset" / "cd_eval_v1_1.json"
+        with open(dataset_path, "r", encoding="utf-8") as f:
+            samples = json.load(f)
+        story_a = next((s for s in samples if s["sample_id"] == "story-a-9707d005efc0"), None)
+        self.assertIsNotNone(story_a)
+        expected_canonical_techs = ["T1550.001", "T1059.009", "T1087.001", "T1083", "T1526"]
+        self.assertEqual(story_a["known_mitre_techniques"], expected_canonical_techs)
+        self.assertEqual(len(story_a["commands"]), 17)
+        self.assertEqual(story_a["bcs"], 7.99)
+        self.assertEqual(story_a["bcs_complexity_level"], "HIGH")
+        self.assertEqual(story_a["deterministic_severity"], "MEDIUM")
+        self.assertEqual(story_a["har_initial_tier"], "CLOUD_LLM")
+
+    def test_exact_architecture_versions(self):
+        """Part N: Exact frozen architecture version constants."""
+        from backend.api.behavior_complexity import SCORING_VERSION
+        from backend.api.analysis_router import ROUTING_VERSION
+        from backend.api.evidence_integrity import (
+            EVIDENCE_SCHEMA_VERSION,
+            ANALYSIS_CONTEXT_VERSION,
+            ANALYSIS_EVIDENCE_VERSION,
+        )
+        from backend.api.forensic_output_validator import VALIDATION_VERSION
+        from backend.api.cross_tier_orchestrator import ORCHESTRATION_VERSION
+        from backend.api.deception_controller import DECEPTION_POLICY_VERSION
+
+        self.assertEqual(SCORING_VERSION, "bcs-v1.1")
+        self.assertEqual(ROUTING_VERSION, "har-v1")
+        self.assertEqual(EVIDENCE_SCHEMA_VERSION, "cfe-v1.1")
+        self.assertEqual(ANALYSIS_CONTEXT_VERSION, "acx-v1.1")
+        self.assertEqual(ANALYSIS_EVIDENCE_VERSION, "aev-v1.1")
+        self.assertEqual(VALIDATION_VERSION, "fov-v1")
+        self.assertEqual(ORCHESTRATION_VERSION, "cto-v1")
+        self.assertEqual(DECEPTION_POLICY_VERSION, "dde-v1")
+
+    def test_provider_timeout_and_retry_policy_parity(self):
+        """Part F & M: Verify default provider timeouts and retry policies."""
+        from backend.api.llm_providers.ollama_provider import (
+            DEFAULT_OLLAMA_TIMEOUT,
+            DEFAULT_OLLAMA_MODEL,
+        )
+        from backend.api.llm_providers.gemini_provider import (
+            DEFAULT_GEMINI_TIMEOUT,
+            DEFAULT_GEMINI_MAX_RETRIES,
+            DEFAULT_GEMINI_PRIMARY_MODEL,
+            DEFAULT_GEMINI_FALLBACK_MODEL,
+        )
+        from backend.api.cross_tier_orchestrator import OrchestrationConfig
+
+        self.assertEqual(DEFAULT_OLLAMA_TIMEOUT, 30.0)
+        self.assertEqual(DEFAULT_OLLAMA_MODEL, "qwen2.5:1.5b")
+        self.assertEqual(DEFAULT_GEMINI_TIMEOUT, 25.0)
+        self.assertEqual(DEFAULT_GEMINI_MAX_RETRIES, 2)
+        self.assertEqual(DEFAULT_GEMINI_PRIMARY_MODEL, "gemini-flash-latest")
+        self.assertEqual(DEFAULT_GEMINI_FALLBACK_MODEL, "gemini-flash-lite-latest")
+
+        cto_cfg = OrchestrationConfig()
+        self.assertEqual(cto_cfg.max_generative_tiers, 2)
+        self.assertTrue(cto_cfg.local_to_cloud)
+        self.assertTrue(cto_cfg.cloud_to_local)
+
+    def test_rule_only_pilot_provenance_recording(self):
+        """Part E: Pilot result is labeled with 8 samples and pilot ID."""
+        pilot_summary = Path(__file__).resolve().parent.parent / "experiments" / "phase9" / "results" / "pilot-v1_1-rule_only_summary.json"
+        if pilot_summary.exists():
+            with open(pilot_summary, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertEqual(data["experiment_id"], "pilot-v1_1-rule_only")
+            self.assertEqual(data["total_samples"], 8)
+            self.assertNotEqual(data["total_samples"], 72)
 
 
 if __name__ == "__main__":

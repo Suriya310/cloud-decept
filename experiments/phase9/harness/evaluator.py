@@ -182,8 +182,8 @@ async def evaluate_single_sample(
     supported_infs = 0
     unsupported_claims = 0
     contradicted_claims = 0
-    prompt_tokens = 0
-    completion_tokens = 0
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
 
     fact_block_dict = {
         "session_id": sid,

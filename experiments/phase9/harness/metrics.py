@@ -194,20 +194,25 @@ def compute_latency_summary(latencies_ms: List[float]) -> Dict[str, float]:
 
 
 def calculate_token_cost(
-    prompt_tokens: int,
-    completion_tokens: int,
+    prompt_tokens: Optional[int],
+    completion_tokens: Optional[int],
     input_cost_per_1m: Optional[float] = None,
     output_cost_per_1m: Optional[float] = None,
-) -> Optional[float]:
+) -> Any:
     """
-    Calculates estimated cost if explicit pricing per million tokens is configured (Part R).
-    Returns None if rates are omitted, leaving token counts authoritative.
+    Calculates estimated cost if explicit pricing per million tokens is configured (Part R & Phase 9B.1 Part D).
+    Returns 'NOT_COMPUTED' if rates are omitted or token counts are None.
+    Numeric 0.0 is only returned if cost was actually computed and mathematically equals zero.
     """
     if input_cost_per_1m is None and output_cost_per_1m is None:
-        return None
+        return "NOT_COMPUTED"
+
+    if prompt_tokens is None or completion_tokens is None:
+        return "NOT_COMPUTED"
 
     in_rate = input_cost_per_1m or 0.0
     out_rate = output_cost_per_1m or 0.0
 
     cost = (prompt_tokens / 1_000_000.0) * in_rate + (completion_tokens / 1_000_000.0) * out_rate
     return round(cost, 6)
+

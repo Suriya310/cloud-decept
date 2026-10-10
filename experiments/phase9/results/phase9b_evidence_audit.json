@@ -1,0 +1,363 @@
+{
+  "architecture_versions": {
+    "acx_version": "acx-v1.1",
+    "aev_version": "aev-v1.1",
+    "bcs_version": "bcs-v1.1",
+    "cfe_version": "cfe-v1.1",
+    "cto_version": "cto-v1",
+    "dde_version": "dde-v1",
+    "fov_version": "fov-v1",
+    "har_version": "har-v1"
+  },
+  "artifact_hash_verification": {
+    "phase9b_cloud_only_results.jsonl": {
+      "actual": "991e50b0baa18b4631d671133227513eeaef717c900d6269bf398c8d6bbeb00a",
+      "bytes": 360574,
+      "expected": "991e50b0baa18b4631d671133227513eeaef717c900d6269bf398c8d6bbeb00a",
+      "match": true
+    },
+    "phase9b_dde_results.jsonl": {
+      "actual": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806",
+      "bytes": 10475,
+      "expected": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806",
+      "match": true
+    },
+    "phase9b_hierarchical_results.jsonl": {
+      "actual": "08dddd09a6ce657bee157eb83aa2010b3d50b155466943cea79d7954b2a5643e",
+      "bytes": 374941,
+      "expected": "08dddd09a6ce657bee157eb83aa2010b3d50b155466943cea79d7954b2a5643e",
+      "match": true
+    },
+    "phase9b_local_only_results.jsonl": {
+      "actual": "4a592e65e5e4e6c32dfbd65c756c03c0ee4004a78ce6b38cd4a1585bf59a0a1f",
+      "bytes": 198895,
+      "expected": "4a592e65e5e4e6c32dfbd65c756c03c0ee4004a78ce6b38cd4a1585bf59a0a1f",
+      "match": true
+    },
+    "phase9b_rule_only_results.jsonl": {
+      "actual": "0b740bb29c77596cfd11beee3d2284b9f5d9744bfce0e81b699e62aafbfa78f7",
+      "bytes": 313834,
+      "expected": "0b740bb29c77596cfd11beee3d2284b9f5d9744bfce0e81b699e62aafbfa78f7",
+      "match": true
+    },
+    "phase9b_stability_results.jsonl": {
+      "actual": "6351d131405513c0d79b7426d3572c80690c545cceec6d20f2f2b77ba6922b15",
+      "bytes": 4940,
+      "expected": "6351d131405513c0d79b7426d3572c80690c545cceec6d20f2f2b77ba6922b15",
+      "match": true
+    }
+  },
+  "audit_version": "phase9b.2-evidence-audit-v1",
+  "cloud_reduction_finding": {
+    "cloud_only_cloud_tier_invocations": 72,
+    "cloud_tier_call_reduction_percent": 77.78,
+    "hierarchical_cloud_tier_invocations": 16,
+    "scope_of_finding": "Empirically established on the 72-session cd-eval-v1.1 controlled evaluation corpus under frozen HAR v1 thresholds (3.50 local / 7.50 cloud) and frozen architecture. Does not generalize unconditionally to arbitrary attacker traffic distributions."
+  },
+  "cost_claim_audit": {
+    "authoritative_status": "NOT_COMPUTED",
+    "cloud_only_reported_cost_usd": "NOT_COMPUTED (Audited: post-hoc assumption of $0.10/$0.40 was applied in summary script without config authority)",
+    "hierarchical_reported_cost_usd": "NOT_COMPUTED (Tokens were NOT_REPORTED)",
+    "input_price_per_1m": "NOT_CONFIGURED",
+    "output_price_per_1m": "NOT_CONFIGURED",
+    "pricing_effective_date": "NOT_CONFIGURED",
+    "pricing_source": "NOT_CONFIGURED (ExperimentConfig contained null pricing metadata)"
+  },
+  "dataset_hash": "f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36",
+  "dde_conformance_audit": {
+    "audited_interpretation": "DDE policy conformance is 100.0% (16/16) on the pre-registered controlled test suite. This proves deterministic policy adherence and allowlist containment, NOT real-world adaptive deception engagement efficacy.",
+    "conformance_rate_percent": 100.0,
+    "policy_conformance_count": 16,
+    "scenario_count": 16
+  },
+  "error_reconciliation": {
+    "CLOUD_ONLY": {
+      "fov_ablation_engine": {
+        "post_fov_contradictions_count": 0,
+        "post_fov_unobserved_mitre_count": 0,
+        "post_fov_unsupported_observations_count": 0,
+        "raw_contradictions_count": 0,
+        "raw_unobserved_mitre_count": 0,
+        "raw_unsupported_observations_count": 50
+      },
+      "independent_scorer": {
+        "protected_fact_contradiction_count_raw": 0,
+        "protected_fact_contradiction_count_validated": 0,
+        "unobserved_mitre_count_raw": 0,
+        "unobserved_mitre_count_validated": 0,
+        "unsupported_observation_count_raw": 50,
+        "unsupported_observation_count_validated": 50
+      }
+    },
+    "HIERARCHICAL": {
+      "fov_ablation_engine": {
+        "post_fov_contradictions_count": 0,
+        "post_fov_unobserved_mitre_count": 0,
+        "post_fov_unsupported_observations_count": 0,
+        "raw_contradictions_count": 0,
+        "raw_unobserved_mitre_count": 0,
+        "raw_unsupported_observations_count": 30
+      },
+      "independent_scorer": {
+        "protected_fact_contradiction_count_raw": 0,
+        "protected_fact_contradiction_count_validated": 34,
+        "unobserved_mitre_count_raw": 0,
+        "unobserved_mitre_count_validated": 0,
+        "unsupported_observation_count_raw": 30,
+        "unsupported_observation_count_validated": 17
+      }
+    },
+    "LOCAL_ONLY": {
+      "fov_ablation_engine": {
+        "post_fov_contradictions_count": 0,
+        "post_fov_unobserved_mitre_count": 0,
+        "post_fov_unsupported_observations_count": 0,
+        "raw_contradictions_count": 0,
+        "raw_unobserved_mitre_count": 0,
+        "raw_unsupported_observations_count": 0
+      },
+      "independent_scorer": {
+        "protected_fact_contradiction_count_raw": 0,
+        "protected_fact_contradiction_count_validated": 0,
+        "unobserved_mitre_count_raw": 0,
+        "unobserved_mitre_count_validated": 0,
+        "unsupported_observation_count_raw": 0,
+        "unsupported_observation_count_validated": 0
+      }
+    },
+    "RULE_ONLY": {
+      "fov_ablation_engine": {
+        "post_fov_contradictions_count": 0,
+        "post_fov_unobserved_mitre_count": 0,
+        "post_fov_unsupported_observations_count": 0,
+        "raw_contradictions_count": 0,
+        "raw_unobserved_mitre_count": 0,
+        "raw_unsupported_observations_count": 0
+      },
+      "independent_scorer": {
+        "protected_fact_contradiction_count_raw": 0,
+        "protected_fact_contradiction_count_validated": 42,
+        "unobserved_mitre_count_raw": 0,
+        "unobserved_mitre_count_validated": 0,
+        "unsupported_observation_count_raw": 0,
+        "unsupported_observation_count_validated": 0
+      }
+    }
+  },
+  "fov_effectiveness_audit": {
+    "CLOUD_ONLY": {
+      "fov_accepted_generative_outputs": 30,
+      "fov_rejections_due_to_contradiction": 41,
+      "generative_outputs_evaluated_by_fov": 71,
+      "post_fov_protected_fact_contradictions": 0,
+      "protected_fact_preservation_rate_percent": 100.0,
+      "rejection_rate_percent": 57.75,
+      "total_attempts": 72,
+      "unsupported_observation_quarantine_rate_percent": 0.0
+    },
+    "HIERARCHICAL_CLOUDDECEPT": {
+      "fov_accepted_cloud_generations": 9,
+      "fov_rejected_cloud_generations": 7,
+      "generative_attempts": 16,
+      "initial_rule_sessions": 56,
+      "post_fov_protected_fact_contradictions": 0,
+      "protected_fact_preservation_rate_percent": 100.0
+    },
+    "LOCAL_ONLY": "NOT_APPLICABLE (Zero successful generative outputs; 100% caught by executor/CTO timeout handler)",
+    "RULE_ONLY": "NOT_APPLICABLE (Zero generative execution)"
+  },
+  "frozen_architecture_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+  "frozen_architecture_tag": "clouddecept-architecture-v1",
+  "gemini_and_cloud_call_audit": {
+    "cloud_only_gemini_breakdown": {
+      "fov_acceptance_count": 30,
+      "fov_rejection_count": 41,
+      "gemini_fallback_model_attempted": 72,
+      "gemini_fallback_model_http_failure": 1,
+      "gemini_fallback_model_http_success": 71,
+      "gemini_primary_model_success": 0,
+      "gemini_primary_transient_failure_503": 72,
+      "terminal_rule_fallback_count": 42,
+      "total_gemini_tier_provider_execution_success": 30
+    },
+    "cloud_tier_invocations": {
+      "CLOUD_ONLY": 72,
+      "HIERARCHICAL": 16,
+      "reduction_percent": 77.78
+    },
+    "outbound_gemini_http_attempts": {
+      "CLOUD_ONLY_estimated_http_requests": 144,
+      "HIERARCHICAL_estimated_http_requests": 32,
+      "reduction_label": "77.78% reduction in cloud-tier invocations (and proportional outbound HTTP attempts)",
+      "reduction_percent": 77.78
+    }
+  },
+  "hierarchical_semantics_audit": {
+    "cloud_provider_success_rate_among_cloud_attempts": 56.25,
+    "cross_tier_escalations_local_to_cloud": 8,
+    "final_execution_breakdown": {
+      "CLOUD_LLM": 9,
+      "LOCAL_LLM": 0,
+      "RULE_BASED": 63
+    },
+    "initial_har_cloud_sessions": 1,
+    "initial_har_local_sessions": 15,
+    "initial_har_rule_sessions": 56,
+    "initial_rule_handling_success_rate": 100.0,
+    "local_provider_success_rate_among_local_attempts": 0.0,
+    "pipeline_completion_rate_percent": 100.0,
+    "terminal_rule_fallback_count": 16
+  },
+  "hierarchical_token_audit": {
+    "cloud_tier_attempts": 16,
+    "completion_token_total_reported": "NOT_REPORTED",
+    "explanation": "In HIERARCHICAL_CLOUDDECEPT mode, evaluator.py called orchestrate_session_analysis(), which returned an OrchestrationResult. The OrchestrationResult and TierAttempt dataclasses in cross_tier_orchestrator.py did not capture prompt_tokens and completion_tokens from the underlying AnalysisExecutionResult. Consequently, prompt_tokens and completion_tokens remained None in the raw JSONL records, and were erroneously summed as 0.0 in the initial summary.",
+    "fallback_model_successes": 9,
+    "primary_model_successes": 0,
+    "prompt_token_total_reported": "NOT_REPORTED",
+    "records_missing_token_metadata": 16,
+    "records_with_token_metadata": 0,
+    "successful_gemini_outputs": 9,
+    "token_reporting_coverage_percent": 0.0
+  },
+  "intent_accuracy_audit": {
+    "CLOUD_ONLY": {
+      "ambiguous_excluded": 1,
+      "correct": 12,
+      "evaluable_samples": 71,
+      "human_review_required": 47,
+      "incorrect": 12,
+      "strict_accuracy_percent": 16.9
+    },
+    "HIERARCHICAL": {
+      "ambiguous_excluded": 1,
+      "correct": 3,
+      "evaluable_samples": 71,
+      "human_review_required": 63,
+      "incorrect": 5,
+      "strict_accuracy_percent": 4.23
+    },
+    "LOCAL_ONLY": {
+      "ambiguous_excluded": 1,
+      "correct": 0,
+      "evaluable_samples": 71,
+      "human_review_required": 71,
+      "incorrect": 0,
+      "strict_accuracy_percent": 0.0
+    },
+    "RULE_ONLY": {
+      "ambiguous_excluded": 1,
+      "correct": 0,
+      "evaluable_samples": 71,
+      "human_review_required": 71,
+      "incorrect": 0,
+      "strict_accuracy_percent": 0.0
+    }
+  },
+  "local_timeout_latency_audit": {
+    "latency_buckets_approx_30s_multiples": {
+      "30": 18,
+      "60": 18,
+      "90": 18,
+      "120": 18
+    },
+    "mathematical_root_cause": "Ollama was executed with a 30.0s socket timeout. In evaluator.py, evaluate_single_sample invoked execute_session_analysis. When the Ollama daemon hung or was under thread pool serialization during concurrent/asynchronous execution, requests queued in the asyncio thread pool worker threads. Sessions that queued behind earlier timed-out requests accumulated waiting time in the executor (e.g., 30s timeout * queue depth), leading to wall-clock latencies of ~60s, ~90s, and ~120s. Importantly, only 1 actual HTTP attempt was made per session (local_llm_call_count = 1); the latency excess was thread pool queue latency, not multiple retries.",
+    "max_latency_ms": 120090.94,
+    "mean_latency_ms": 75069.28,
+    "median_latency_ms": 75055.87,
+    "min_latency_ms": 30047.11,
+    "p90_latency_ms": 120079.36,
+    "p95_latency_ms": 120089.16,
+    "sample_count": 72
+  },
+  "metric_spec_audit": {
+    "actual_sha256": "b015b082560ebabeefe4bb3b60c060813148a0f444f87644a7589bf43dfc6c96",
+    "actual_spec_filename": "phase9b_metric_spec_v1_1.json",
+    "actual_version_field": "phase9b-metric-spec-v1.1"
+  },
+  "mitre_zero_prediction_convention": {
+    "precision_where_predictions_exist": {
+      "CLOUD_ONLY": 1.0,
+      "HIERARCHICAL": 1.0,
+      "LOCAL_ONLY": "NOT_APPLICABLE (0 predictions made)",
+      "RULE_ONLY": "NOT_APPLICABLE (0 predictions made)"
+    },
+    "prediction_coverage": {
+      "CLOUD_ONLY": "30/72 (41.67%)",
+      "HIERARCHICAL": "9/72 (12.5%)",
+      "LOCAL_ONLY": "0/72 (0.0%)",
+      "RULE_ONLY": "0/72 (0.0%)"
+    },
+    "preregistered_zero_denominator_policy": "In metrics.py line 36: 'if not pred_set: return {precision: 1.0, recall: 0.0, f1: 0.0, ...}'. When the model predicts 0 techniques, precision defaults to 1.0 by convention to avoid ZeroDivisionError."
+  },
+  "phase9b_results_commit": "d3f362ed62c894dfb32afd7f95569f42813253e1",
+  "stability_experiment_audit": {
+    "audited_interpretation": "The stability experiment measured pipeline-output stability under deterministic rule conditions (mean latency 0.40 ms). It proves 100% deterministic reproducibility of the rule/fallback pipeline, NOT generative LLM stability.",
+    "intent_consistency_rate_percent": 100.0,
+    "mean_latency_ms": 0.41,
+    "mitre_consistency_rate_percent": 100.0,
+    "mode_executed": "RULE_ONLY / Deterministic Pipeline Fallback",
+    "repetitions_per_sample": 3,
+    "sample_count": 16,
+    "total_executions": 48,
+    "validation_status_consistency_rate_percent": 100.0
+  },
+  "story_a_audit": {
+    "bcs": 7.99,
+    "canonical_mitre": [
+      "T1550.001",
+      "T1059.009",
+      "T1087.001",
+      "T1083",
+      "T1526"
+    ],
+    "cloud_only": {
+      "fov_corrections": 2,
+      "fov_quarantined_claims": 0,
+      "fov_status": "VALID",
+      "independent_scorer_raw_errors": 2,
+      "independent_scorer_validated_errors": 2,
+      "known_mitre_techniques_record_field": [
+        "T1550.001",
+        "T1059.009",
+        "T1087.001",
+        "T1083",
+        "T1526"
+      ],
+      "mitre_metrics_in_record": {
+        "f1": 1.0,
+        "ground_truth_count": 5,
+        "precision": 1.0,
+        "predicted_count": 5,
+        "recall": 1.0,
+        "true_positives": 5
+      },
+      "predicted_mitre_techniques_record_field": [
+        "T1059.009",
+        "T1083",
+        "T1087.001",
+        "T1526",
+        "T1550.001"
+      ],
+      "raw_model_mitre": [
+        "T1059.009",
+        "T1083",
+        "T1087.001",
+        "T1526",
+        "T1550.001"
+      ],
+      "validated_model_mitre": [
+        "T1059.009",
+        "T1083",
+        "T1087.001",
+        "T1526",
+        "T1550.001"
+      ]
+    },
+    "complexity": "HIGH",
+    "discrepancy_root_cause": "The raw record predicted_mitre_techniques contains ['T1059.009', 'T1083', 'T1087.001', 'T1526', 'T1550.001'], which exactly matches known_mitre_techniques, resulting in MITRE precision=1.0, recall=1.0, F1=1.0. The previous markdown report text mistakenly copied the old Phase 9A pilot prose ('Predicted: T1078, T1580, T1526') into the table narrative instead of the actual JSONL record values.",
+    "session": "9707d005efc0",
+    "severity": "MEDIUM"
+  },
+  "temperature_wording": "Temperature fixed at 0.2 across benchmark runs (sampling temperature fixed; no provider deterministic guarantee)."
+}

@@ -1,0 +1,94 @@
+{
+  "spec_version": "phase9b-metric-spec-v1.1",
+  "created_at": "2026-10-10T12:15:00Z",
+  "author": "CloudDecept Patent Research Engineering",
+  "description": "Hardened pre-registered evaluation metrics specification (v1.1) with null missing-token semantics and independent dataset ground-truth scoring for Phase 9B comparative benchmarking.",
+  "metrics": {
+    "cloud_call_reduction": {
+      "metric_name": "cloud_call_reduction_percent",
+      "formula": "100.0 * (1.0 - (hierarchical_cloud_attempts / cloud_only_attempted_cloud_calls))",
+      "authoritative_denominator": "cloud_only_attempted_cloud_calls across identical eligible sample set",
+      "edge_case_policy": "If CLOUD_ONLY arm is not run or attempted calls == 0, value must be recorded as 'NOT_COMPUTED'",
+      "interpretation": "Quantifies reduction in cloud LLM invocations achieved by hierarchical tiering"
+    },
+    "tier_distribution": {
+      "local_substitution_count": "Number of sessions successfully analyzed by local Ollama instead of cloud",
+      "rule_only_handling_count": "Number of sessions handled entirely by deterministic rule engine (BCS < 3.50)",
+      "escalation_count": "Number of sessions where cross-tier orchestrator escalated from initial tier to higher tier",
+      "escalation_rate": "100.0 * (escalation_count / total_sessions)",
+      "fallback_rate": "100.0 * (fallback_used_count / total_sessions)"
+    },
+    "latency": {
+      "unit": "milliseconds",
+      "measurement_method": "Monotonic wall-clock timing via time.perf_counter()",
+      "components": [
+        "analysis_latency_ms: execution time inside tier analyzer",
+        "validation_latency_ms: execution time inside FOV validator",
+        "total_latency_ms: end-to-end orchestration latency"
+      ],
+      "distribution_metrics": [
+        "mean: sum(latencies) / N",
+        "median: middle value of sorted latencies",
+        "p90: sorted[ceil(0.90 * N) - 1]",
+        "p95: sorted[ceil(0.95 * N) - 1]",
+        "min: sorted[0]",
+        "max: sorted[-1]"
+      ]
+    },
+    "accuracy_and_forensics": {
+      "mitre_precision": "TP / (TP + FP) where techniques are normalized uppercase IDs",
+      "mitre_recall": "TP / (TP + FN) against ground-truth techniques",
+      "mitre_f1": "2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0.0",
+      "intent_normalized_accuracy": "correct_matches / evaluable_samples (excluding AMBIGUOUS ground-truth)",
+      "intent_normalization_method": "Deterministic rule-based keyword matcher; maps to 8 canonical classes or HUMAN_REVIEW"
+    },
+    "independent_scoring_and_fov_effectiveness": {
+      "scoring_source": "INDEPENDENT_DATASET_GROUND_TRUTH",
+      "treatment_definition": "FOV is the treatment being evaluated. Both raw model output and FOV-validated output are evaluated against cd-eval-v1.1 independent ground truth by independent_scorer.py.",
+      "protected_fact_error_removal_rate": "100.0 * (raw_contradictions - post_fov_contradictions) / raw_contradictions",
+      "unsupported_observation_quarantine_rate": "100.0 * (raw_unsupported_obs - post_fov_unsupported_obs) / raw_unsupported_obs",
+      "unobserved_mitre_removal_rate": "100.0 * (raw_unobserved_mitre - post_fov_unobserved_mitre) / raw_unobserved_mitre",
+      "total_factual_error_containment_rate": "100.0 * (raw_total_errors - post_fov_total_errors) / raw_total_errors",
+      "rejection_rate": "100.0 * fov_rejections / total_runs"
+    },
+    "resource_and_cost": {
+      "prompt_tokens": "Total input tokens reported by provider API, or null if not reported",
+      "completion_tokens": "Total output tokens reported by provider API, or null if not reported",
+      "total_tokens": "prompt_tokens + completion_tokens if both reported, else null",
+      "token_reporting_coverage": "100.0 * (sessions_with_reported_tokens / total_sessions)",
+      "prompt_tokens_mean": "Mean of reported prompt tokens (excluding nulls)",
+      "completion_tokens_mean": "Mean of reported completion tokens (excluding nulls)",
+      "token_cost_formula": "(prompt_tokens / 1e6) * in_rate + (completion_tokens / 1e6) * out_rate (if tokens reported)",
+      "pricing_policy": "If pricing rates are omitted in config or tokens are null, cost is recorded as 'NOT_COMPUTED'"
+    },
+    "stability": {
+      "run_count": 3,
+      "temperature": 0.2,
+      "subset_size": 16,
+      "mitre_jaccard_consistency": "Mean pairwise Jaccard index between predicted technique sets across iterations",
+      "intent_agreement_rate": "Percentage of samples with identical predicted intent across all 3 iterations",
+      "latency_coefficient_of_variation": "std_dev(latency) / mean(latency)"
+    }
+  },
+  "pre_registered_exclusion_rules": {
+    "sample_exclusion": {
+      "policy": "Zero samples may be excluded post-hoc based on unexpected or adverse results",
+      "ambiguous_intent_handling": "Samples labeled AMBIGUOUS (e.g. multi-06) are evaluated for all forensic metrics, but excluded solely from strict intent classification accuracy"
+    },
+    "provider_outage_handling": {
+      "policy": "Network, timeout, or rate-limit failures (HTTP 429/500/503/Timeout) are recorded as provider failures",
+      "status_recording": "provider_execution_success = False, fallback_used = True, fallback_provider = 'rule_engine'",
+      "prohibition": "Provider outages must NOT be discarded from the sample count or hidden behind overall pipeline success"
+    },
+    "malformed_output_handling": {
+      "policy": "Model outputs with malformed JSON, unparseable schemas, or missing fields are recorded as FOV validation rejections or provider failures",
+      "escalation": "Escalated to next tier or fallback per CTO deterministic policy"
+    },
+    "missing_token_data_handling": {
+      "policy": "When provider does not report token counts, tokens are recorded as null (NOT numeric zero). Missing values are excluded from numeric token averages, and cost is recorded as 'NOT_COMPUTED'."
+    },
+    "retry_accounting": {
+      "policy": "Internal provider retries are tracked in provider_retry_count; total elapsed latency includes all retry attempts"
+    }
+  }
+}

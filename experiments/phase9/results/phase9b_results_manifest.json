@@ -1,0 +1,77 @@
+{
+  "artifact_hashes": {
+    "phase9b_cloud_only_results.jsonl": {
+      "bytes": 360574,
+      "sha256": "991e50b0baa18b4631d671133227513eeaef717c900d6269bf398c8d6bbeb00a"
+    },
+    "phase9b_dde_results.jsonl": {
+      "bytes": 10475,
+      "sha256": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806"
+    },
+    "phase9b_hierarchical_results.jsonl": {
+      "bytes": 374941,
+      "sha256": "08dddd09a6ce657bee157eb83aa2010b3d50b155466943cea79d7954b2a5643e"
+    },
+    "phase9b_local_only_results.jsonl": {
+      "bytes": 198895,
+      "sha256": "4a592e65e5e4e6c32dfbd65c756c03c0ee4004a78ce6b38cd4a1585bf59a0a1f"
+    },
+    "phase9b_results_manifest.json": {
+      "bytes": 2436,
+      "sha256": "b51b0ead67d0d6c245f81b3ed5cdf61969e87d9ba047b4d2bed16c3cba45fca7"
+    },
+    "phase9b_rule_only_results.jsonl": {
+      "bytes": 313834,
+      "sha256": "0b740bb29c77596cfd11beee3d2284b9f5d9744bfce0e81b699e62aafbfa78f7"
+    },
+    "phase9b_stability_results.jsonl": {
+      "bytes": 4940,
+      "sha256": "6351d131405513c0d79b7426d3572c80690c545cceec6d20f2f2b77ba6922b15"
+    },
+    "phase9b_summary.json": {
+      "bytes": 10689,
+      "sha256": "6a2e9c96ce035775ce2fafcd5ac5a40d9856558b657d5449367557cd838ee207"
+    }
+  },
+  "dataset": {
+    "dataset_hash": "f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36",
+    "dataset_version": "cd-eval-v1.1",
+    "sample_count": 72
+  },
+  "execution_platform": {
+    "machine": "AMD64",
+    "python_version": "3.12.14",
+    "release": "11",
+    "system": "Windows"
+  },
+  "frozen_baseline": {
+    "acx_version": "acx-v1.1",
+    "aev_version": "aev-v1.1",
+    "architecture_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+    "architecture_tag": "clouddecept-architecture-v1",
+    "bcs_version": "bcs-v1.1",
+    "cfe_version": "cfe-v1.1",
+    "cto_version": "cto-v1",
+    "dde_version": "dde-v1",
+    "fov_version": "fov-v1",
+    "har_version": "har-v1"
+  },
+  "manifest_version": "phase9b-results-manifest-v1",
+  "metric_spec": {
+    "sha256": "b015b082560ebabeefe4bb3b60c060813148a0f444f87644a7589bf43dfc6c96",
+    "version": "phase9b-metric-spec-v1"
+  },
+  "orchestration_config": {
+    "allow_cloud": true,
+    "allow_local": true,
+    "cloud_to_local": true,
+    "local_to_cloud": true,
+    "max_generative_tiers": 2,
+    "unsupported_policy": "ACCEPT_IF_USABLE"
+  },
+  "routing_thresholds": {
+    "ANALYSIS_CLOUD_LLM_MIN_BCS": 7.5,
+    "ANALYSIS_LOCAL_LLM_MIN_BCS": 3.5
+  },
+  "timestamp_utc": "2026-10-10T15:22:57.497734+00:00"
+}

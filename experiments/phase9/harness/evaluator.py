@@ -57,6 +57,7 @@ from experiments.phase9.harness.metrics import (
     calculate_token_cost,
 )
 from experiments.phase9.harness.fov_ablation import evaluate_fov_ablation_sample
+from experiments.phase9.harness.independent_scorer import score_dual_analysis
 
 logger = logging.getLogger("experiments.phase9.evaluator")
 
@@ -259,6 +260,8 @@ async def evaluate_single_sample(
                 supported_obs = len(val_res_dict.get("supported_claims", []))
                 unsupported_claims = len(val_res_dict.get("unsupported_claims", []))
                 contradicted_claims = len(val_res_dict.get("contradictions", []))
+                prompt_tokens = exec_res.metrics.get("prompt_tokens")
+                completion_tokens = exec_res.metrics.get("completion_tokens")
         except Exception as e:
             analysis_latency_ms = (time.perf_counter() - t_start) * 1000.0
             status = "FAILURE"
@@ -303,6 +306,8 @@ async def evaluate_single_sample(
                 supported_obs = len(val_res_dict.get("supported_claims", []))
                 unsupported_claims = len(val_res_dict.get("unsupported_claims", []))
                 contradicted_claims = len(val_res_dict.get("contradictions", []))
+                prompt_tokens = exec_res.metrics.get("prompt_tokens")
+                completion_tokens = exec_res.metrics.get("completion_tokens")
         except Exception as e:
             analysis_latency_ms = (time.perf_counter() - t_start) * 1000.0
             status = "FAILURE"
@@ -318,7 +323,7 @@ async def evaluate_single_sample(
         orch_res = await orchestrate_session_analysis(
             canonical_evidence=cfe,
             analysis_context=acx,
-            fact_block=fact_block,
+            fact_block=fact_block_dict,
             routing_decision=acx.routing.to_dict(),
         )
         total_orch_ms = (time.perf_counter() - t_start) * 1000.0
@@ -407,6 +412,13 @@ async def evaluate_single_sample(
         output_cost_per_1m=config.gemini_output_cost_per_1m,
     )
 
+    # Independent Scorer Evaluation (Part B2 & Part G)
+    independent_scoring = score_dual_analysis(
+        sample=sample,
+        raw_analysis=raw_analysis,
+        validated_analysis=val_analysis,
+    )
+
     return {
         "sample_id": sid,
         "scenario_class": scenario_class,
@@ -445,6 +457,9 @@ async def evaluate_single_sample(
         "normalized_intent": normalized_intent_val,
         "intent_match": intent_is_correct,
         "fov_ablation": ablation_res,
+        "independent_scoring": independent_scoring,
+        "raw_model_analysis": raw_analysis,
+        "validated_analysis": val_analysis,
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
         "token_cost_usd": token_cost,

@@ -1,0 +1,1455 @@
+{
+  "claim_classifications": [
+    {
+      "claim": "Cloud-tier invocation reduction (77.78% reduction from 72 down to 16 invocations)",
+      "classification": "EMPIRICALLY MEASURED",
+      "justification": "Measured directly by counting tier invocations across identical 72-session corpus between CLOUD_ONLY (72) and HIERARCHICAL (16)."
+    },
+    {
+      "claim": "Physical outbound Gemini HTTP request reduction (approx. 144 requests down to approx. 32)",
+      "classification": "INFERRED \u2014 NOT DIRECTLY MEASURED",
+      "justification": "Inferred from GeminiProvider fallback implementation logic (each cloud invocation executes primary model attempt followed by failover model attempt on 503). Not captured via per-request network socket instrumentation."
+    },
+    {
+      "claim": "Low-latency deterministic handling under the measured environment (56/72 sessions resolved in <= 3.83 ms)",
+      "classification": "EMPIRICALLY MEASURED",
+      "justification": "Direct wall-clock measurement via time.perf_counter() for sessions where BCS < 3.50 routed directly to rule engine (mean 1.81 ms, p95 3.18 ms, max 3.83 ms)."
+    },
+    {
+      "claim": "Safe pipeline completion without unhandled failures (72/72 sessions completed)",
+      "classification": "EMPIRICALLY MEASURED",
+      "justification": "100.0% of sessions produced a structured analysis output (either primary provider or deterministic fallback) with zero uncaught exceptions or crashes."
+    },
+    {
+      "claim": "FOV protected-fact containment (0 post-FOV contradictions across all evaluated sessions)",
+      "classification": "EMPIRICALLY MEASURED",
+      "justification": "Forensic validation engine verified that zero protected forensic facts (auth outcome, attacker IP, executed commands) were contradicted in validated outputs."
+    },
+    {
+      "claim": "Deterministic Deception Engine policy conformance (16/16 scenarios passing allowlist policy)",
+      "classification": "EMPIRICALLY MEASURED",
+      "justification": "Direct evaluation on the preregistered 16-scenario DDE test suite demonstrated 100.0% policy match and allowlist containment."
+    },
+    {
+      "claim": "Local-model generation success and quality parity",
+      "classification": "NOT SUPPORTED BY CURRENT EXPERIMENTS (NEGATIVE FINDING)",
+      "justification": "Ollama qwen2.5:1.5b produced 0/72 successful generations under the frozen 30-second timeout on the test host."
+    },
+    {
+      "claim": "Generative intent interpretation quality preservation",
+      "classification": "NOT SUPPORTED BY CURRENT EXPERIMENTS (NEGATIVE FINDING)",
+      "justification": "Strict intent accuracy was <= 16.90% due to structural keyword taxonomy mismatch with generative model output prose."
+    },
+    {
+      "claim": "Monetary cost reduction ($0.1705 / 1K down to lower amount)",
+      "classification": "NOT SUPPORTED BY CURRENT EXPERIMENTS (NOT COMPUTED)",
+      "justification": "Pricing metadata was not configured in ExperimentConfig; hierarchical token counts were NOT_REPORTED in OrchestrationResult."
+    },
+    {
+      "claim": "Real-world live attacker engagement optimization",
+      "classification": "ARCHITECTURALLY SUPPORTED BUT NOT EMPIRICALLY ESTABLISHED",
+      "justification": "DDE architecture is implemented and verified on offline curated/synthetic traces, but has not been deployed to live production honeypots."
+    }
+  ],
+  "contradiction_resolution": {
+    "contradiction_statement": "Phase 9B.2 Section 11 stated: '15 local Ollama timeouts (30s). CTO escalated: 8 sessions escalated to CLOUD_LLM and succeeded. 7 sessions executed safe terminal rule fallback.' This conflicted with: total cloud invocations = 16, accepted cloud outputs = 9, final tiers = 63 RULE / 9 CLOUD.",
+    "mathematical_reconciliation_exact": true,
+    "root_cause": "The Phase 9B.2 text mislabeled the transition path of the 7 terminal rule fallback sessions. It erroneously stated that 7 sessions went directly from local timeout to rule fallback. In reality, under CTO orchestration policy (local_to_cloud=True, max_generative_tiers=2), ALL 15 initial local-timeout sessions escalated to CLOUD_LLM. Of these 15 escalated sessions: 9 succeeded in CLOUD_LLM (accepted by FOV), and 6 failed in CLOUD_LLM (rejected by FOV) and then executed terminal rule fallback (ALL_GENERATIVE_TIERS_EXHAUSTED). The 7th terminal rule fallback was session story-a-9707d005efc0 (initial CLOUD_LLM -> rejected -> de-escalated to LOCAL_LLM -> timed out -> terminal rule fallback). Therefore: 15 local-origin escalations + 1 initial cloud = 16 cloud invocations; 9 accepted + 7 rejected = 16 cloud outcomes; 56 initial rule + 6 local-cloud-rule + 1 cloud-local-rule = 63 final RULE_BASED sessions."
+  },
+  "counts_summary": {
+    "10_final_execution_tier_distribution": {
+      "CLOUD_LLM": 9,
+      "RULE_BASED": 63
+    },
+    "11_total_sessions_completed_safely": 72,
+    "1_initial_routing_distribution": {
+      "CLOUD_LLM": 1,
+      "LOCAL_LLM": 15,
+      "RULE_BASED": 56
+    },
+    "2_local_provider_attempts_and_timeouts": {
+      "local_attempts": 16,
+      "local_successes": 0,
+      "local_timeouts": 16
+    },
+    "3_local_origin_sessions_escalated_to_cloud": 15,
+    "4_initial_cloud_sessions": 1,
+    "5_total_cloud_tier_invocations": 16,
+    "6_cloud_outputs_accepted_by_fov": 9,
+    "7_cloud_outputs_rejected_by_fov": 7,
+    "8_cloud_attempts_ending_in_parse_schema_failure": 0,
+    "9_terminal_rule_fallbacks": 7
+  },
+  "frozen_baseline": {
+    "architecture_commit": "b53f75e4ead064d98a018516178eb2fbe0af6bee",
+    "architecture_tag": "clouddecept-architecture-v1",
+    "branch": "patent-development",
+    "dataset_hash": "f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36",
+    "dataset_version": "cd-eval-v1.1",
+    "metric_spec_hash": "b015b082560ebabeefe4bb3b60c060813148a0f444f87644a7589bf43dfc6c96",
+    "metric_spec_version": "phase9b-metric-spec-v1.1",
+    "phase9b_2_audit_commit": "fe092cece34bd1facf00c0cee6b9cadbdfb08fbd",
+    "phase9b_results_commit": "d3f362ed62c894dfb32afd7f95569f42813253e1"
+  },
+  "per_session_audit": [
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-hist-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "auth-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-hist-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "recon-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-hist-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "sys-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "acc-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "acc-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "acc-03",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "acc-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "acc-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "acc-06",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "acc-07",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "acc-hist-08",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "acc-hist-09",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "net-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "net-hist-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "net-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "cred-hist-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cred-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-01",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-03",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "cloud-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "CLOUD_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "gemini",
+      "rule_call_count": 1,
+      "session_id": "story-a-9707d005efc0",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "CLOUD_LLM",
+        "LOCAL_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-02",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 1,
+      "session_id": "multi-03",
+      "status": "FALLBACK_RULE_BASED",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM",
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-04",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-05",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 0,
+      "cto_final_tier": "RULE_BASED",
+      "error_message": null,
+      "fallback_used": false,
+      "final_provider": "rule_engine",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "RULE_BASED",
+      "local_call_count": 0,
+      "orchestration_reason": "INITIAL_RULE_BASED_ACCEPTED",
+      "primary_provider_attempted": "rule_engine",
+      "rule_call_count": 1,
+      "session_id": "multi-06",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "RULE_BASED"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-07",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-08",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    },
+    {
+      "cloud_call_count": 1,
+      "cto_final_tier": "CLOUD_LLM",
+      "error_message": null,
+      "fallback_used": true,
+      "final_provider": "gemini",
+      "fov_validation_status": "VALID",
+      "har_initial_tier": "LOCAL_LLM",
+      "local_call_count": 1,
+      "orchestration_reason": "LOCAL_ESCALATED_CLOUD_ACCEPTED",
+      "primary_provider_attempted": "ollama",
+      "rule_call_count": 0,
+      "session_id": "multi-hist-09",
+      "status": "SUCCESS",
+      "tiers_attempted": [
+        "LOCAL_LLM",
+        "CLOUD_LLM"
+      ]
+    }
+  ],
+  "raw_artifact_hash_verification": {
+    "phase9b_cloud_only_results.jsonl": {
+      "actual": "991e50b0baa18b4631d671133227513eeaef717c900d6269bf398c8d6bbeb00a",
+      "bytes": 360574,
+      "expected": "991e50b0baa18b4631d671133227513eeaef717c900d6269bf398c8d6bbeb00a",
+      "match": true
+    },
+    "phase9b_dde_results.jsonl": {
+      "actual": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806",
+      "bytes": 10475,
+      "expected": "413959acf551dc571bb648bb3bd7166a61ea80111986914919c8e098deb5c806",
+      "match": true
+    },
+    "phase9b_hierarchical_results.jsonl": {
+      "actual": "08dddd09a6ce657bee157eb83aa2010b3d50b155466943cea79d7954b2a5643e",
+      "bytes": 374941,
+      "expected": "08dddd09a6ce657bee157eb83aa2010b3d50b155466943cea79d7954b2a5643e",
+      "match": true
+    },
+    "phase9b_local_only_results.jsonl": {
+      "actual": "4a592e65e5e4e6c32dfbd65c756c03c0ee4004a78ce6b38cd4a1585bf59a0a1f",
+      "bytes": 198895,
+      "expected": "4a592e65e5e4e6c32dfbd65c756c03c0ee4004a78ce6b38cd4a1585bf59a0a1f",
+      "match": true
+    },
+    "phase9b_rule_only_results.jsonl": {
+      "actual": "0b740bb29c77596cfd11beee3d2284b9f5d9744bfce0e81b699e62aafbfa78f7",
+      "bytes": 313834,
+      "expected": "0b740bb29c77596cfd11beee3d2284b9f5d9744bfce0e81b699e62aafbfa78f7",
+      "match": true
+    },
+    "phase9b_stability_results.jsonl": {
+      "actual": "6351d131405513c0d79b7426d3572c80690c545cceec6d20f2f2b77ba6922b15",
+      "bytes": 4940,
+      "expected": "6351d131405513c0d79b7426d3572c80690c545cceec6d20f2f2b77ba6922b15",
+      "match": true
+    }
+  },
+  "report_title": "CloudDecept Phase 9B.3 Cross-Tier Count Reconciliation and Claim-Classification Audit",
+  "timestamp_utc": "2026-10-16T15:10:00Z"
+}

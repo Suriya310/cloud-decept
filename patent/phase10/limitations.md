@@ -53,7 +53,7 @@
 ### Contained Simulation vs. Live Production Deployment
 - The Deterministic Deception Engine (DDE v1) was evaluated across 16 preregistered policy test scenarios, achieving 100% policy conformance.
 - However, all evaluated capabilities operated within contained honeypot boundaries, mock adapters, or synthetic responses (e.g., dry-run credential planting, simulated cloud metadata responses).
-- Current experiments **do not establish increased attacker dwell time, deception longevity, or behavioral manipulation of live human adversaries** in production environments.
+- Current experiments **do not establish increased attacker dwell time, deception longevity, or behavioral manipulation of live human adversaries** in production environments. Claims of live attacker engagement improvement or dwell-time extension are classified as **NOT EMPIRICALLY ESTABLISHED**.
 
 ---
 

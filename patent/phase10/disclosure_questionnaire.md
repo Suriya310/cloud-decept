@@ -11,10 +11,10 @@
 ---
 
 ## ITEM 2: INVENTION SUMMARY, PROBLEM, SOLUTION & TECHNICAL PURPOSE
-- **Summary**: A hierarchical cybersecurity architecture that ingests honeypot telemetry, reconstructs canonical forensic evidence, scores behavioral complexity deterministically, selects among heterogeneous analysis tiers (rules, local SLM, cloud LLM), validates generative interpretations against protected facts, and feeds solely validated decision states to an allowlisted deception controller.
+- **Summary**: A hierarchical cybersecurity architecture that ingests honeypot telemetry, reconstructs canonical forensic evidence, scores behavioral complexity deterministically, selects among heterogeneous analysis tiers (rules, local SLM, cloud LLM), validates generative interpretations against protected facts, and feeds solely validated decision states across a validated decision-state boundary to an allowlisted deception controller.
 - **Technical Problem**: Uniform application of generative AI to security telemetry creates prohibitive cloud latency, excessive provider costs, service availability vulnerabilities, and the risk of hallucinated forensic contradictions directly compromising decoy environments.
-- **Technical Solution**: A closed-loop information-flow and trust-boundary architecture that enforces deterministic triage before generative analysis, validates model assertions against immutable evidence, handles multi-tier failover via a directed acyclic graph, and restricts deception execution to an allowlisted capability registry.
-- **Technical Purpose**: Optimize computing and network resources while guaranteeing deterministic forensic integrity and fail-safe decoy operation.
+- **Technical Solution**: A closed-loop information-flow and trust-boundary architecture that enforces deterministic triage before generative analysis, validates model assertions against authoritative canonical evidence, handles multi-tier failover via a directed acyclic graph, and restricts deception execution to an allowlisted capability registry.
+- **Technical Purpose**: Optimize computing and network resources while providing deterministic forensic integrity and fail-safe decoy operation.
 
 ---
 
@@ -32,20 +32,20 @@
 
 ## ITEM 5: KNOWN PRIOR PATENTS, PUBLICATIONS & COMMERCIAL PRODUCTS
 - **Status**: [REQUIRES PRIOR-ART SEARCH — DEFERRED TO PHASE 11].
-- Evaluated open-source tooling: Cowrie SSH Honeypot, ClickHouse columnar database, Ollama local runtime, Google Gemini API.
+- Evaluated open-source tooling: Cowrie SSH Honeypot, ClickHouse columnar database, Redis Streams, Ollama local runtime, Google Gemini API.
 
 ---
 
 ## ITEM 6: TECHNICAL GAPS IN EXISTING TECHNOLOGY
 - Absence of deterministic multi-factor behavioral complexity scoring specifically designed to route forensic telemetry.
-- Lack of deterministic verification layers that prevent generative models from contradicting ground-truth security facts.
+- Lack of deterministic verification layers that prevent generative models from contradicting authoritative canonical evidence facts.
 - Absence of bounded acyclic cross-tier fallback architectures spanning local and cloud generative tiers down to rule engines.
-- Absence of an air-gapped validated-decision-state interface isolating generative text from honeypot control daemons.
+- Absence of a validated decision-state boundary isolating generative text from honeypot control daemons.
 
 ---
 
 ## ITEM 7: DETAILED SYSTEM COMPONENTS
-- Telemetry Collection & Session Reconstruction (`session-recon-v1`)
+- Telemetry Collection & Session Reconstruction (`session-recon-v1`, `norm-v1`)
 - Canonical Forensic Evidence Module (`cfe-v1.1`)
 - Analysis Context Envelope & Integrity Binding (`acx-v1.1`)
 - Behavioral Complexity Scoring Engine (`bcs-v1.1`)
@@ -54,7 +54,7 @@
 - Heterogeneous Analysis Engines (Rule Engine, Local Ollama SLM, Cloud Gemini LLM)
 - Deterministic Forensic Output Validator (`fov-v1`)
 - Directed Acyclic Cross-Tier Orchestrator (`cto-v1`)
-- Validated Decision State Airlock (`get_validated_decision_state()`)
+- Validated Decision State Boundary (`get_validated_decision_state()`)
 - Deterministic Deception Engine & Allowlisted Registry (`dde-v1`)
 
 ---
@@ -63,7 +63,7 @@
 - **Input**: Attacker SSH/Telnet packets and API probe streams.
 - **Process**: Chronological reconstruction $\to$ CFE creation $\to$ BCS calculation ($0.0-10.0$) $\to$ HAR tier selection $\to$ AEV secret redaction $\to$ Tier execution $\to$ FOV deterministic audit $\to$ CTO multi-tier fallback $\to$ Validated decision state extraction $\to$ DDE policy matching.
 - **Output**: Validated analytical threat profile + Allowlisted deception parameter payload applied to decoy.
-- **Technical Effect**: 77.78% reduction in cloud-tier invocations, $\le 3.83$ ms deterministic resolution for 77.78% of sessions, 100% safe pipeline completion, and zero permitted protected-fact contradictions.
+- **Technical Effect**: 77.78% reduction in cloud-tier invocations, $\le 3.83$ ms deterministic resolution for 77.78% of sessions, 100% safe pipeline completion under evaluated conditions, and zero permitted protected-fact contradictions.
 
 ---
 
@@ -73,17 +73,17 @@
 3. Secret-shielded evidence representation (AEV) preserving syntax while redacting tokens.
 4. Deterministic verification of generative cybersecurity output against protected forensic fields.
 5. Directed acyclic cross-tier failover (max 2 generative attempts, terminal rule fallback).
-6. Validated-state airlock isolating generative model output from honeypot controllers.
+6. Validated decision-state boundary isolating generative model output from honeypot controllers.
 7. Closed-loop adaptive deception modifying decoy state without mutating historical telemetry.
 
 ---
 
 ## ITEM 10: TECHNICAL ADVANTAGES & OBJECTIVE BENEFITS
-- **Compute & Cost Efficiency**: 77.78% reduction in cloud invocations under evaluated corpus.
+- **Compute & Resource Efficiency**: 77.78% reduction in cloud invocations under evaluated corpus.
 - **Ultra-Low Latency Triage**: Low-complexity sessions resolved deterministically in $\le 3.83$ ms.
-- **Forensic Truth Preservation**: 100% containment of protected forensic facts against model hallucination.
-- **Operational Resilience**: 100% safe pipeline completion rate across provider timeouts and 503 errors.
-- **Decoy Execution Safety**: 100% policy conformance via an allowlisted capability registry.
+- **Forensic Evidence Preservation**: 100% containment of protected forensic facts against model hallucination on evaluated outputs.
+- **Operational Resilience**: 100% safe pipeline completion rate across provider timeouts and 503 errors under evaluated conditions.
+- **Decoy Execution Safety**: 100% controlled policy conformance via an allowlisted capability registry.
 
 ---
 
@@ -104,7 +104,7 @@
 - FIG. 6: CFE / ACX / AEV Trust & Integrity Boundaries
 - FIG. 7: Generative Execution & Forensic Output Validator (FOV)
 - FIG. 8: CTO Bounded Acyclic Cross-Tier Orchestration
-- FIG. 9: Validated Decision State Airlock
+- FIG. 9: Validated Decision State Boundary
 - FIG. 10: DDE Capability Registry & Action Selection
 - FIG. 11: Closed-Loop Adaptive Deception Feedback Cycle
 - FIG. 12: Experimental Benchmark Harness Topology

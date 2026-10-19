@@ -17,14 +17,14 @@
   - `120`: External / Cloud Generative Analysis Engine (Tier 3).
   - `122`: Forensic Output Validator (FOV).
   - `124`: Cross-Tier Orchestrator (CTO).
-  - `126`: Validated Decision State Airlock.
+  - `126`: Validated Decision State Boundary (Airlock Isolation).
   - `128`: Deterministic Deception Engine (DDE).
   - `130`: Allowlisted Deception Capability Registry.
   - `132`: Controlled Decoy Environment.
   - `150`: Deterministic Trust Boundary (Authoritative Forensic Core).
   - `160`: Generative Analysis Space (Untrusted / Subordinate Zone).
-  - `170`: Adaptive Deception Execution Boundary (Air-Gapped Decoy Control).
-- **Flow**: `100` interacts with `102` $\to$ events logged to `104` $\to$ reconstructed by `106` into CFE `108`. `108` feeds BCS `110`, which drives HAR `112`. HAR routes to `114` or through AEV `116` to `118`/`120`. Generative outputs from `118`/`120` are audited by FOV `122`. CTO `124` handles fallback and outputs to Airlock `126`. DDE `128` selects action from Registry `130` to modify Decoy `132`, provoking further interaction from `100`.
+  - `170`: Adaptive Deception Execution Boundary (Decoy Control).
+- **Flow**: `100` interacts with `102` $\to$ events logged to `104` $\to$ reconstructed by `106` into CFE `108`. `108` feeds BCS `110`, which drives HAR `112`. HAR routes to `114` or through AEV `116` to `118`/`120`. Generative outputs from `118`/`120` are audited by FOV `122`. CTO `124` handles fallback and outputs to Validated Decision State Boundary `126`. DDE `128` selects action from Registry `130` to modify Decoy `132`, provoking further interaction from `100`.
 
 ---
 
@@ -44,7 +44,7 @@
 ---
 
 ## FIG. 3: CANONICAL FORENSIC EVIDENCE (CFE) GENERATION
-- **Purpose**: Show how immutable forensic facts are extracted, canonicalized, and hashed into distinct identities.
+- **Purpose**: Show how canonical forensic evidence facts are extracted, canonicalized, and hashed into distinct identities.
 - **Reference Numerals**:
   - `302`: Reconstructed Session Record.
   - `304`: Canonical Session Metadata Extractor (`CanonicalSession`).
@@ -137,11 +137,11 @@
 
 ---
 
-## FIG. 9: VALIDATED DECISION STATE AIRLOCK
+## FIG. 9: VALIDATED DECISION STATE BOUNDARY
 - **Purpose**: Show the structural separation between analysis results and deception control inputs.
 - **Reference Numerals**:
   - `902`: Raw Analysis Record (contains raw generative prose, quarantined claims, provider debug logs).
-  - `904`: Airlock Extraction Function (`get_validated_decision_state()`).
+  - `904`: Boundary Extraction Function (`get_validated_decision_state()`).
   - `906`: Sanitized Validated Decision State (validated intent, confirmed MITRE techniques, verified severity, hashes).
   - `908`: Downstream Adaptive Deception Controller.
 
@@ -183,9 +183,9 @@
 - **Purpose**: Depict the controlled 4-arm comparative evaluation harness across `cd-eval-v1.1`.
 - **Reference Numerals**:
   - `1202`: Evaluation Dataset (`cd-eval-v1.1`, 72 sessions).
-  - `1204`: Arm 1: `RULE_ONLY` Pipeline Runner.
-  - `1206`: Arm 2: `LOCAL_ONLY` Pipeline Runner (Ollama `qwen2.5:1.5b`).
-  - `1208`: Arm 3: `CLOUD_ONLY` Pipeline Runner (Gemini Flash).
+  - `1204`: Arm 1: `RULE_ONLY` Pipeline Runner (Forced baseline).
+  - `1206`: Arm 2: `LOCAL_ONLY` Pipeline Runner (Forced baseline, Ollama `qwen2.5:1.5b`).
+  - `1208`: Arm 3: `CLOUD_ONLY` Pipeline Runner (Forced baseline, Gemini Flash).
   - `1210`: Arm 4: `HIERARCHICAL` Pipeline Runner (CloudDecept HAR + CTO).
   - `1212`: Independent Metric Scorer & Audit Engine (`phase9b-metric-spec-v1.1`).
   - `1214`: Raw JSONL Result Repositories & Cryptographic Manifest.

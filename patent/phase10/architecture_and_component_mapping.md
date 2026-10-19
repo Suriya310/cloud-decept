@@ -88,7 +88,7 @@ Attacker Interaction
 - **Limitations**: Sensor coverage depends on network placement; evasion possible if attacker recognizes honeypot signatures.
 
 ### Stage 2: Telemetry Collection & Session Reconstruction
-- **Input**: Asynchronous event streams from message queues (e.g., Redis / Kafka / ClickHouse).
+- **Input**: Asynchronous event streams from message queues (e.g., Redis Streams / ClickHouse ingestion buffers).
 - **Processing**: Chronological sorting, deduplication of rapid-fire auth attempts, session boundary detection.
 - **Output**: Unified session record containing ordered commands, duration, and authentication metadata.
 - **Technical Purpose**: Assemble fragmented network packets into coherent forensic session timelines.
@@ -101,11 +101,11 @@ Attacker Interaction
 
 ### Stage 3: Canonical Forensic Evidence (CFE)
 - **Input**: Reconstructed session record.
-- **Processing**: Extracts stable, tamper-evident facts into immutable dataclasses (`CanonicalSession`, `CanonicalAuthentication`, `CanonicalCommand`, `CanonicalMitreObservation`). Computes `forensic_evidence_hash` via SHA-256 over canonical JSON serialization (excluding volatile runtime timestamps and routing decisions).
+- **Processing**: Extracts stable, tamper-evident facts into structured dataclasses (`CanonicalSession`, `CanonicalAuthentication`, `CanonicalCommand`, `CanonicalMitreObservation`). Computes `forensic_evidence_hash` via SHA-256 over canonical JSON serialization (excluding volatile runtime timestamps and routing decisions).
 - **Output**: `CanonicalForensicEvidence` object + `forensic_evidence_hash`.
-- **Technical Purpose**: Establish an immutable ground-truth evidence anchor for legal non-repudiation and validation.
+- **Technical Purpose**: Establish an authoritative canonical forensic evidence anchor for legal non-repudiation and validation. The cryptographic hash provides tamper-evident identity verification, detecting modification rather than proving the real-world truthfulness of the original sensor observation.
 - **Execution**: Deterministic cryptographic hashing and data normalization.
-- **Trust Boundary**: Raw session data $\to$ Authoritative forensic ground truth.
+- **Trust Boundary**: Raw session data $\to$ Authoritative canonical forensic evidence.
 - **Version Identifier**: `cfe-v1.1`.
 - **Implementation Module**: `backend/api/evidence_integrity.py` (`reconstruct_canonical_evidence()`).
 - **Supported Tests**: `tests/test_evidence_integrity.py`.
@@ -137,7 +137,7 @@ Attacker Interaction
 - **Output**: `BehavioralComplexityResult` (scalar score, factor breakdown, complexity band).
 - **Technical Purpose**: Quantify the analytical reasoning required to interpret the session without invoking external AI.
 - **Execution**: Deterministic heuristic algorithm.
-- **Trust Boundary**: Ground-truth facts $\to$ Numerical complexity metric.
+- **Trust Boundary**: Authoritative canonical evidence $\to$ Numerical complexity metric.
 - **Version Identifier**: `bcs-v1.1`.
 - **Implementation Module**: `backend/api/behavior_complexity.py` (`compute_behavioral_complexity()`).
 - **Supported Tests**: `tests/test_behavioral_complexity.py`.
@@ -183,7 +183,7 @@ Attacker Interaction
 
 ### Stage 9: Forensic Output Validator (FOV)
 - **Input**: Raw model analysis JSON + authoritative `CanonicalForensicEvidence`.
-- **Processing**: Deterministically audits generated claims against protected forensic fields (`PROTECTED_FORENSIC_FIELDS`):
+- **Processing**: Deterministically audits generated claims against protected forensic fields (`PROTECTED_FORENSIC_FIELDS` - 18 fields):
   - Checks authentication outcome, shell status, command count, observed command strings, and event references.
   - Rejects outputs containing protected fact contradictions (`REJECTED`).
   - Overrides minor factual drift with authoritative values (`CORRECTED`).
@@ -202,11 +202,11 @@ Attacker Interaction
 - **Input**: `RoutingDecision`, `CanonicalAnalysisContext`, provider configurations.
 - **Processing**: Orchestrates the multi-tier execution lifecycle:
   - If initial tier is `RULE_BASED`, executes deterministic rules and terminates immediately.
-  - If generative tier times out, crashes, or is rejected by FOV:
+  - If generative tier times out, crashes, experiences secret shielding failure, or is rejected by FOV:
     - Directed acyclic escalation: `LOCAL_LLM` $\to$ `CLOUD_LLM` $\to$ `RULE_BASED`.
     - Directed acyclic de-escalation: `CLOUD_LLM` $\to$ `LOCAL_LLM` $\to$ `RULE_BASED`.
   - Caps generative attempts to at most 2 distinct tiers.
-  - Terminal fallback to deterministic heuristic rules guarantees 100% completion.
+  - CTO provides bounded deterministic fallback behavior, and the evaluated hierarchical benchmark completed 72/72 sessions without an unhandled pipeline failure under tested conditions.
 - **Output**: `OrchestrationResult` (`final_tier`, `status`, `validated_analysis`, `orchestration_reason`).
 - **Technical Purpose**: Ensure bounded, fault-tolerant execution resilience without infinite retry loops or service halts.
 - **Execution**: Deterministic state machine.
@@ -220,7 +220,7 @@ Attacker Interaction
 - **Input**: Completed `OrchestrationResult`.
 - **Processing**: Extracts validated analytical state via `get_validated_decision_state()`. Completely strips `raw_model_analysis`, unvalidated prose, quarantined claims, and rejected assertions. Verifies evidence staleness flags.
 - **Output**: `ValidatedDecisionState` object (validated intent, validated MITRE techniques, verified severity, BCS score, forensic hashes).
-- **Technical Purpose**: Form a strict, tamper-evident security airlock between generative interpretations and deception control.
+- **Technical Purpose**: Form a strict, tamper-evident validated decision-state boundary (airlock isolation) between generative interpretations and deception control.
 - **Execution**: Deterministic data extraction and copy sanitization.
 - **Trust Boundary**: Analysis layer $\to$ Control/Deception layer.
 - **Implementation Module**: `backend/api/cross_tier_orchestrator.py`, `backend/api/deception_controller.py`.
@@ -231,7 +231,7 @@ Attacker Interaction
 - **Input**: `ValidatedDecisionState` + `CanonicalForensicEvidence`.
 - **Processing**: Evaluates validated state against deterministic policy rules:
   - Verifies evidence and context freshness (`check_staleness()`).
-  - Matches validated behavior against allowlisted capability registry (`DECEPTION_CAPABILITY_REGISTRY`):
+  - Matches validated behavior against allowlisted capability registry (`DECEPTION_CAPABILITY_REGISTRY` - 6 capabilities):
     - `PASSIVE_TELEMETRY` (Safe passive monitoring)
     - `SESSION_SANDBOXING` (Containerized honeypot boundary)
     - `HOST_EMULATION` (Synthetic Linux host characteristics)
@@ -257,4 +257,4 @@ Attacker Interaction
 - **Trust Boundary**: Decoy modification $\to$ Attacker perception.
 - **Implementation Module**: Honeypot service adapters / simulated in-memory controller.
 - **Supported Tests**: `tests/test_deception_controller.py` (`test_closed_loop_*`).
-- **Limitations**: Live closed-loop multi-turn interaction was verified via automated closed-loop integration tests; live real-world attacker adaptation is architecturally supported but not empirically established.
+- **Limitations**: Live closed-loop multi-turn interaction was verified via automated closed-loop integration tests; live real-world attacker adaptation and dwell-time extension are not empirically established.

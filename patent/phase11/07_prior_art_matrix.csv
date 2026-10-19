@@ -1,0 +1,24 @@
+element_id,element_description,PAT_001_cisco,PAT_002_qualcomm,PAT_003_cloudflare,PAT_005_acalvio,NPL_001_frugalgpt,NPL_002_routellm,NPL_003_nemoguardrails,NPL_004_honeypotllm,COM_001_shadowplex
+E1,Canonical forensic evidence reconstruction (CFE),PARTIAL,NO,NO,PARTIAL,NO,NO,NO,PARTIAL,PARTIAL
+E2,Tamper-evident evidence digest (CFE SHA-256),NO,NO,NO,NO,NO,NO,NO,NO,NO
+E3,Independent analysis context digest (ACX SHA-256),NO,NO,NO,NO,NO,NO,NO,NO,NO
+E4,Evidence-stale vs context-stale differentiation,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E5,Deterministic multi-factor behavioral complexity score (BCS),NO,PARTIAL,NO,NO,NO,NO,NO,NO,PARTIAL
+E6,BCS orthogonal to threat severity and attacker skill,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E7,Pre-generative hierarchical analysis routing (HAR),NO,NO,PARTIAL,NO,NO,PARTIAL,NO,NO,NO
+E8,Deterministic rule tier execution (zero generative inference),NO,PARTIAL,NO,YES,NO,NO,NO,NO,YES
+E9,Local neural generative analysis tier,YES,NO,PARTIAL,NO,YES,YES,NO,YES,NO
+E10,Cloud-hosted neural generative analysis tier,YES,NO,YES,NO,YES,YES,NO,PARTIAL,NO
+E11,Model-safe secret shielding / credential redaction (AEV),NO,NO,NO,NO,NO,NO,PARTIAL,NO,NO
+E12,Command syntax preservation in model-safe view,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E13,Deterministic forensic output validation (FOV 18 fields),NO,NO,NO,NO,NO,NO,PARTIAL,NO,NO
+E14,Authoritative deterministic fact override,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E15,Deterministic unverified claim quarantine,NO,NO,NO,NO,NO,NO,PARTIAL,NO,NO
+E16,Zero permitted protected contradictions ceiling,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E17,Directed acyclic local-to-cloud tier escalation (CTO),NO,NO,PARTIAL,NO,YES,PARTIAL,NO,NO,NO
+E18,Directed acyclic cloud-to-rule fallback (CTO),NO,NO,NO,NO,NO,NO,NO,NO,NO
+E19,Strict ceiling of max 2 generative attempts per cycle,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E20,Terminal rule fallback guaranteeing 100% completion,NO,NO,NO,NO,NO,NO,NO,NO,NO
+E21,Validated decision-state airlock boundary,NO,NO,NO,NO,NO,NO,PARTIAL,NO,NO
+E22,Allowlisted capability registry with preconditions (DDE),NO,PARTIAL,NO,PARTIAL,NO,NO,NO,NO,PARTIAL
+E23,Non-mutating closed-loop telemetry feedback,PARTIAL,PARTIAL,NO,PARTIAL,NO,NO,NO,PARTIAL,PARTIAL

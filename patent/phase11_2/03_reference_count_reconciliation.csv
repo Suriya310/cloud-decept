@@ -1,0 +1,9 @@
+category,count,reference_ids,citations_summary,accounting_status,matrix_inclusion
+original_patents_verified,3,"PAT-001, PAT-002, PAT-003","Cisco (US20240333765A1), Qualcomm (US20170134405A1), Cloudflare (US20250106306A1)",VERIFIED_PRIMARY_SOURCE,3 included in E1-E23 matrix
+replacement_patents_added,2,"PAT-005-CORR, PAT-006-CORR","Acalvio (US9756075B1), Illusive Networks (US10333977B1)",VERIFIED_PRIMARY_SOURCE,2 included in E1-E23 matrix
+original_npl_verified,6,"NPL-001, NPL-002, NPL-003, NPL-005, NPL-006, NPL-007","FrugalGPT (2023), RouteLLM (2024), NeMo Guardrails (2023), CALDERA (2018), CoVe (2023), Cowrie (2014-2024)",VERIFIED_PRIMARY_SOURCE,3 included directly in E1-E23 matrix (NPL-001, NPL-002, NPL-003); 3 contextual (NPL-005, NPL-006, NPL-007)
+replacement_npl_added,2,"NPL-004-CORR1, NPL-004-CORR2","Sladic et al. (EuroS&PW 2024), Otal & Canbaz (IEEE CNS 2024)",VERIFIED_PRIMARY_SOURCE,Included under consolidated NPL-004-CORR column in E1-E23 matrix
+additional_npl_added,2,"NPL-004-CORR3, NPL-008","SPADE / Sajid et al. (arXiv 2025), Neil C. Rowe (IEEE SMC 2004)",VERIFIED_PRIMARY_SOURCE,Sajid included under NPL-004-CORR; Rowe included as dedicated NPL-008 column in E1-E23 matrix
+delta_2026_npl_added,1,"NPL-2026-001","Beltran Lopez et al. (Computer Networks Vol 281, March 2026)",VERIFIED_PRIMARY_SOURCE,1 included as dedicated NPL-2026-001 column in E1-E23 matrix
+commercial_profiles_reviewed,4,"COM-001, COM-002, COM-003, COM-004","Acalvio ShadowPlex, Illusive Networks, Thinkst Canary, SentinelOne / Attivo",VERIFIED_COMMERCIAL_DOCUMENTATION,Profiled in narrative analysis; mapped via patent counterparts in matrix
+total_verified_technical_references,20,"ALL_RETAINED_REFERENCES","Consolidated authoritative technical prior-art corpus as of Phase 11.2 cutoff",RECONCILED_EXACT,11 verified reference columns mapped in comprehensive E1-E23 matrix

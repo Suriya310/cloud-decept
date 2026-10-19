@@ -1,0 +1,11 @@
+query_id,query_string,database_engine,date_executed,results_count,top_results_reviewed,relevant_hits_identified,screening_disposition
+Q-2026-01,"2026 LLM cyber deception",ScienceDirect / Google Scholar,2026-10-19,34,8,"Beltran Lopez et al. (Computer Networks, 2026)",RETAINED FOR DETAILED EVALUATION (NPL-2026-001)
+Q-2026-02,"2026 adaptive honeypot generative AI",IEEE Xplore / ScienceDirect,2026-10-19,27,6,"Beltran Lopez et al. (Computer Networks, 2026); survey papers on GenAI in deception",NPL-2026-001 CONFIRMED PRIMARY HIT; surveys cite earlier 2024-2025 work
+Q-2026-03,"2026 LLM honeypot",arXiv (cs.CR) / ACM DL,2026-10-19,41,10,"Honeypot LLM interactive prompt studies; Beltran Lopez et al.",NO ADDITIONAL TECHNICAL DISCLOSURE BEYOND NPL-004-CORR AND NPL-2026-001
+Q-2026-04,"2026 generative cyber deception",Google Patents / Espacenet,2026-10-19,19,5,"Continuation filings of existing families; defensive publications",NO NEW INDEPENDENT 2026 PATENT FAMILIES WITH NOVEL CLAIMS LOCATED
+Q-2026-05,"2026 validated LLM cybersecurity response",arXiv (cs.CR) / IEEE Xplore,2026-10-19,16,5,"LLM guardrails for SOC analysts; automated hallucination detection",SURVEY & BENCHMARKS ONLY; LACKS FORENSIC SCHEMAS OR CLOSED-LOOP CONTAINMENT
+Q-2026-06,"2026 model routing cybersecurity",arXiv (cs.LG, cs.CR),2026-10-19,22,6,"Adaptive multi-agent routing; dynamic cost-latency dispatchers",REFINEMENTS OF ROUTELLM/FRUGALGPT CONCEPTS; NONE SPECIFIC TO DECEPTION
+Q-2026-07,"2026 adaptive deception LLM",ScienceDirect / ACM DL,2026-10-19,15,4,"Reinforcement learning for dynamic honeynet reconfiguration",THEORETICAL FRAMEWORKS; LACKS DETERMINISTIC PROTECTED-FACT VALIDATION
+Q-2026-08,"2026 cybersecurity LLM output validation",IEEE Xplore / arXiv,2026-10-19,18,5,"Formal verification attempts on LLM code generation",DOMAIN MISMATCH (SOFTWARE SEC / CODE SYNTHESIS VS DECEPTION DECISION STATE)
+Q-2026-09,"2026 security telemetry LLM verification",ACM Digital Library,2026-10-19,12,4,"Log summarization using small local models",NO FORENSIC EVIDENCE HASHING OR DUAL-STALENESS DIFFERENTIATION
+Q-2026-10,"2026 local cloud LLM routing security",Google Patents / arXiv,2026-10-19,14,4,"Cloud-edge partitioning for enterprise LLM inferences",NO CLOSED-LOOP DECEPTION INTEGRATION OR DETERMINISTIC RULE ENGINE TIERING

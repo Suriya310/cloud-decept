@@ -1,0 +1,24 @@
+element_id,element_description,PAT_009_amazon_US11050787B1,PAT_010_mitre_US20230262073A1
+E1,Canonical forensic evidence reconstruction (CFE),NOT LOCATED,"PARTIAL: [Claim 1, 25] Ingests surveillance events and candidate objects from network; lacks canonical multi-sensor reconstruction format."
+E2,Tamper-evident evidence digest (CFE SHA-256),NOT LOCATED,NOT LOCATED
+E3,Independent analysis context digest (ACX SHA-256),NOT LOCATED,NOT LOCATED
+E4,Evidence-stale vs context-stale differentiation,NOT LOCATED,NOT LOCATED
+E5,Deterministic multi-factor behavioral complexity score (BCS),NOT LOCATED,NOT LOCATED
+E6,BCS orthogonal to threat severity and attacker skill,NOT LOCATED,NOT LOCATED
+E7,Pre-generative hierarchical analysis routing (HAR),NOT LOCATED,NOT LOCATED
+E8,Deterministic rule tier execution (zero generative inference),"PARTIAL: [Claim 1] Executes deterministic rule matching between VM properties and template catalog.","PARTIAL: [Claim 6, 26] Applies deterministic filters to reduce candidate objects and select action templates."
+E9,Local neural generative analysis tier,NOT LOCATED,NOT LOCATED
+E10,Cloud-hosted neural generative analysis tier,NOT LOCATED,NOT LOCATED
+E11,Model-safe secret shielding / credential redaction (AEV),NOT LOCATED,NOT LOCATED
+E12,Command syntax preservation in model-safe view,NOT LOCATED,NOT LOCATED
+E13,Deterministic forensic output validation (FOV 18 fields),NOT LOCATED,NOT LOCATED
+E14,Authoritative deterministic fact override,NOT LOCATED,NOT LOCATED
+E15,Deterministic unverified claim quarantine,NOT LOCATED,NOT LOCATED
+E16,Under evaluated corpus: detected protected-fact contradictions prevented from entering validated analytical output,NOT LOCATED,NOT LOCATED
+E17,Directed acyclic local-to-cloud tier escalation (CTO),NOT LOCATED,NOT LOCATED
+E18,Directed acyclic cloud-to-rule fallback (CTO),NOT LOCATED,NOT LOCATED
+E19,Strict ceiling of max 2 generative attempts per cycle,NOT LOCATED,NOT LOCATED
+E20,Under tested conditions: fallback guarantees completion without unhandled error,NOT LOCATED,NOT LOCATED
+E21,Validated decision-state boundary (isolates prose and unverified claims),NOT LOCATED,"PARTIAL: [Claim 1, 13] Filters and optimizes candidate actions before execution; lacks separation of generative prose from execution state."
+E22,Allowlisted capability registry with preconditions (DDE),"PARTIAL: [Claim 1, 5] Deploys honeypots from preconfigured template data store via cloud APIs; lacks capability safety preconditions or reversibility ratings.","PARTIAL: [Claim 6, 30] Generates actions using pre-defined action templates with object placeholders; lacks allowlisted capability registry with strict safety/reversibility constraints derived from validated state."
+E23,Non-mutating closed-loop telemetry feedback,"PARTIAL: [Claim 10] Monitors network changes and launches new honeypots when configuration evolves; lacks immutable dual-hash telemetry retention.","PARTIAL: [Claim 12, 24, 36] Receives subsequent network state to determine patterns and adapt optimization process; lacks non-mutating dual-hash evidence retention."

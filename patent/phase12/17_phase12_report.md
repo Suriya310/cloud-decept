@@ -16,7 +16,7 @@ In accordance with strict research protocol:
 - **Zero historical phase documentation** was overwritten.
 - **No legal opinions** were rendered on patentability, statutory prior-art qualification, novelty, or non-obviousness.
 - Schema-enforced tri-state reversibility metadata was audited against the codebase, found **NOT_VERIFIED**, and formally removed from claim differentiation.
-- Evaluated DDE execution adapters are clarified as simulation/sandboxed adapters (zero real cloud resources provisioned).
+- Evaluated DDE execution adapters are clarified as simulation/sandboxed adapters: No real AWS infrastructure resources were provisioned by the evaluated DDE simulation/sandbox adapters.
 - Evaluated forensic evidence handling is characterized as authoritative canonical evidence preservation, and evaluated DDE adapters do not mutate authoritative telemetry records.
 - Personal identity data requests (residential addresses, citizenship, passport numbers, phone numbers) were removed and replaced with secure disclosure placeholders.
 
@@ -136,7 +136,7 @@ Audited negative findings preserved with technical candor:
   - CTO transitioned to local SLM attempt, which timed out under the 30.0s safety execution bound (`TimeoutError` in benchmark; `WinError 10061` in disconnected harness tests).
   - CTO executed terminal fallback to `RULE_BASED` (`ALL_GENERATIVE_TIERS_EXHAUSTED`).
   - Validated MITRE cloud discovery techniques (`T1550.001`, `T1059.009`, `T1087.001`, `T1083`, `T1526`).
-  - DDE executed `DECOY_CLOUD_RESOURCE` deploying synthetic AWS EC2 instance profiles via the evaluated simulation/sandboxed adapter (dry-run mode; zero real AWS resources provisioned) with zero telemetry mutation.
+  - DDE executed `DECOY_CLOUD_RESOURCE` deploying synthetic AWS EC2 instance profiles via the evaluated simulation/sandboxed adapter (dry-run mode; no real AWS infrastructure resources were provisioned by the evaluated DDE simulation/sandbox adapters) with zero telemetry mutation.
 
 ### 20. Inventor Chronology Completion Status
 - Assembled in `03_inventor_chronology_worksheet.md`: 32 discrete milestone fields covering technical conception, source-code implementation, prototype deployment, hackathon participation, and third-party disclosures.
@@ -226,7 +226,7 @@ Seventeen authoritative files verified in `patent/phase12/`:
 - Only documentation and CSV files in `patent/phase12/` modified; zero lines modified in `backend/` or `tests/`.
 
 ### 33. Commit SHA
-- Suggested commit: `docs(research): reconcile phase12 handoff evidence` (to be recorded upon commit creation).
+- Final Phase 12.1 documentation commit SHA: `2c167cf63b89a38a1f15a317f2dd3bd1b655f98d` (recorded in handoff report).
 
 ### 34. Git Status
 - Branch: `patent-development`.
@@ -237,7 +237,7 @@ Seventeen authoritative files verified in `patent/phase12/`:
 - Zero modifications to backend source code or test definitions.
 
 ### 36. Professional-Handoff Readiness
-- Technical disclosure, figure specifications, element matrices, and prior-art handoff tables are reconciled against audited benchmark evidence and verified against source implementation.
+- Technical disclosure, figure specifications, element matrices, and prior-art handoff tables are reconciled against the audited experimental evidence reviewed in Phases 9B.2, 9B.3, 10.1, and 12.1 and verified against source implementation.
 - The inventor chronology worksheet requires final inputs from team members regarding conception and hackathon presentation dates prior to patent office filing.
 
 ---
@@ -245,5 +245,5 @@ Seventeen authoritative files verified in `patent/phase12/`:
 ## 3. Phase Conclusion & Handoff Determination
 
 ```
-PHASE 12.1 — PROFESSIONAL-HANDOFF EVIDENCE RECONCILED — INVENTOR CHRONOLOGY INPUT REQUIRED
+PHASE 12 — TECHNICAL EVIDENCE PACKAGE FROZEN — INVENTOR CHRONOLOGY & PROFESSIONAL REVIEW REQUIRED
 ```

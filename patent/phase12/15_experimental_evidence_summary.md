@@ -117,4 +117,4 @@ The canonical end-to-end execution path was verified on historical session `stor
   - *CTO Classification*: `orchestration_reason: ALL_GENERATIVE_TIERS_EXHAUSTED`.
 - **Terminal Fallback**: CTO transitioned execution to `RULE_BASED` (`status: FALLBACK_RULE_BASED`, `final_tier: RULE_BASED`).
 - **Final Validated Output**: Verified MITRE cloud discovery techniques (`T1550.001`, `T1059.009`, `T1087.001`, `T1083`, `T1526`).
-- **Deception Outcome**: `DECOY_CLOUD_RESOURCE` was selected through allowlisted policy rules and executed through the implemented simulation or sandboxed adapter in the controlled evaluation (dry-run mode, zero live mutation to ClickHouse telemetry logs).
+- **Deception Outcome**: `DECOY_CLOUD_RESOURCE` was selected through allowlisted policy rules and executed through the implemented simulation or sandboxed adapter in the controlled evaluation (dry-run mode; no real AWS infrastructure resources were provisioned by the evaluated DDE simulation/sandbox adapters; zero live mutation to ClickHouse telemetry logs).

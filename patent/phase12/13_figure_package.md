@@ -360,7 +360,7 @@ sequenceDiagram
     CTO->>LocalLLM: Acyclic Fallback: Dispatches to LOCAL_LLM (Ollama)
     LocalLLM-->>CTO: 30.0s Execution Bound Exceeded (TimeoutError)
     CTO->>RuleEngine: Exhausted Generative Tiers: Terminal Fallback to RULE_BASED
-    RuleEngine-->>FOV: Deterministic Output (Validated T1526, T1059.009)
+    RuleEngine-->>FOV: Deterministic Output (Validated T1550.001, T1059.009, T1087.001, T1083, T1526)
     FOV->>DDE: Emits ValidatedDecisionState (Cloud Recon Validated)
     DDE->>Honeypot: Executes DECOY_CLOUD_RESOURCE (Simulated Adapter; Non-Mutating)
 ```

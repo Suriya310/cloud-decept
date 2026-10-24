@@ -85,7 +85,7 @@ A non-transitory computer-readable storage medium storing instructions that, whe
     - is initially routed by the hierarchical router to an external generative analysis engine (`CLOUD_LLM`);
     - upon the external generative engine producing assertions that fail protected-fact validation (`fov_validation_status: REJECTED`), is transitioned by the acyclic orchestrator to a local generative engine attempt;
     - upon the local generative attempt reaching the 30.0-second execution bound (`TimeoutError`), exhausts generative attempts and is transitioned to the deterministic rule engine as a terminal fallback;
-    - emits a validated decision state recording validated cloud reconnaissance behavior (`T1526`, `T1059.009`); and
+    - emits a validated decision state recording validated cloud reconnaissance behavior (`T1550.001`, `T1059.009`, `T1087.001`, `T1083`, `T1526`); and
     - deterministically selects `DECOY_CLOUD_RESOURCE` from the allowlisted registry, executed through the implemented simulation or sandboxed adapter in the controlled evaluation without mutating authoritative telemetry.
 - **Embodiment 4.2 (Zero-Mutation Telemetry Datastore)**: The system of Layer 1, wherein the raw interaction telemetry is stored in an append-only analytical datastore (ClickHouse), and wherein execution of deception capabilities performs zero write, update, or delete operations against the datastore.
 - **Embodiment 4.3 (Pre-Execution Staleness Abort)**: The method of Layer 2, wherein if an adversary executes an additional command between the generation of the validated decision state and the application of the deception adaptation, the revalidation step detects an evidence hash mismatch and aborts execution with an `EVIDENCE_STALE` indicator.

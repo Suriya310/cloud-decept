@@ -2,7 +2,7 @@
 **Title**: Dual-Identity Forensically Constrained Generative Analysis
 **Document Reference**: `patent/phase12/06_core_b_claim_concept.md`
 **Phase Baseline**: Phase 12 — Professional-Review Handoff
-**Date**: October 19, 2026
+**Date**: October 19, 2026 (Remediated Phase 12.1)
 **Technical Risk Baseline**: **MEDIUM-LOW TECHNICAL COMBINATION RISK**
 **Review Status**: TECHNICAL SPECIFICATION FOR PATENT COUNSEL REVIEW (NOT FINAL LEGAL CLAIMS)
 
@@ -12,13 +12,13 @@
 
 ### Risk Classification: MEDIUM-LOW TECHNICAL COMBINATION RISK
 - **Why This Rating Exists**: Guardrails and post-generation filtering for LLMs are well-explored in academic and commercial literature (e.g., *NeMo Guardrails*, Rebedea et al., 2023; *Chain-of-Verification*, Dhuliawala et al., 2023; Cloudflare `US 2025/0106306 A1`). Cisco (`US 12,423,441 B2`) deploys an LLM to generate honeypot configuration commands and profiles.
-- **Core Differentiation Focus**: Prior art lacks the architectural principle that **generative output is not forensic truth**. CORE-B establishes a **cryptographic dual-identity architecture** that explicitly partitions immutable objective observation facts from ephemeral analysis context:
+- **Core Differentiation Focus**: Prior art lacks the architectural principle that **generative output is not forensic truth**. CORE-B establishes a **cryptographic dual-identity architecture** that explicitly partitions authoritative canonical forensic evidence from ephemeral analysis context:
   1. `CanonicalForensicEvidence` produces a deterministic `forensic_evidence_hash`;
   2. `CanonicalAnalysisContext` produces a separate `analysis_context_hash`.
   This allows independent, decoupled staleness detection (`EVIDENCE_STALE` vs `CONTEXT_STALE`). Furthermore, downstream consumers never ingest raw generative prose. Instead, a deterministic **Forensic Output Validator (FOV)** compares generated assertions against an allowlist of **protected forensic facts** (e.g., actual authentication status, shell access, exact commands executed). If the generative model inverts or contradicts protected facts, the system deterministically corrects, quarantines, or rejects the claims.
 
 > [!IMPORTANT]
-> **Defensive Scope Boundaries**: CORE-B does NOT claim "guaranteed truth", "zero hallucinations", or "tamper-proof evidence". It claims a technical mechanism for cryptographically bound state partitioning, model-safe projection, and deterministic protected-fact containment.
+> **Defensive Scope Boundaries**: CORE-B does NOT claim "guaranteed truth", "zero hallucinations", or "tamper-proof evidence". SHA-256 provides digest identity and integrity comparison; it does not prove that an original observation is true or render underlying evidence immutable. CORE-B claims a technical mechanism for cryptographically bound state partitioning, model-safe projection, and deterministic protected-fact containment.
 
 ---
 
@@ -58,7 +58,7 @@
 ## 3. Claim Concept Layer 1: System Concept
 
 A forensically constrained cybersecurity analysis system comprising:
-1. **A Canonical Forensic Evidence Engine** configured to ingest raw telemetry from an interactive security sensor and generate a canonical forensic evidence record comprising immutable observation facts, and to compute a cryptographic forensic evidence identity uniquely derived from the observation facts;
+1. **A Canonical Forensic Evidence Engine** configured to ingest raw telemetry from an interactive security sensor and generate a canonical forensic evidence record comprising authoritative canonical forensic evidence facts, and to compute a cryptographic forensic evidence identity uniquely derived from the canonical evidence facts;
 2. **An Analysis Context Partitioning Engine** configured to maintain a canonical analysis context record comprising prompt parameters, analytical instructions, and model identifiers, and to compute a cryptographic analysis context identity derived from the context record, wherein the analysis context identity is structurally independent of the forensic evidence identity;
 3. **A Dual-Identity Staleness Monitor** operatively coupled to the evidence engine and context engine, configured to independently verify:
    - an evidence-staleness condition indicating whether underlying observation facts have changed since evidence construction; and

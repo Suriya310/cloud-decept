@@ -2,7 +2,7 @@
 **Title**: Validated-State Adaptive Deception Control
 **Document Reference**: `patent/phase12/07_core_c_claim_concept.md`
 **Phase Baseline**: Phase 12 — Professional-Review Handoff
-**Date**: October 19, 2026
+**Date**: October 19, 2026 (Remediated Phase 12.1)
 **Technical Risk Baseline**: **MEDIUM-HIGH TECHNICAL COMBINATION RISK**
 **Review Status**: TECHNICAL SPECIFICATION FOR PATENT COUNSEL REVIEW (NOT FINAL LEGAL CLAIMS)
 
@@ -20,7 +20,7 @@
   1. **Strict Validated Decision-State Isolation**: The deception controller does not accept raw prose, prompt strings, or ungrounded generative model assertions. It consumes solely a validated structured state object (`ValidatedDecisionState`) produced after protected-fact validation.
   2. **Allowlisted Capability Sandboxing**: Deception actions can only be selected from an allowlisted registry (`DECEPTION_CAPABILITY_REGISTRY`). Unregistered capabilities or arbitrary scripts are rejected immediately.
   3. **Pre-Application Cryptographic Staleness Gates**: Immediately before executing an action against the decoy environment, the controller recomputes and compares the session's forensic evidence hash and context hash against the decision hashes. If new interaction has occurred during inference, the action is aborted (`EVIDENCE_STALE` / `CONTEXT_STALE`).
-  4. **Strict Decoy Mutation vs Telemetry Invariance**: Deception actions alter only the containerized decoy environment (e.g. planting synthetic credential tokens or cloud profile mocks). Observational telemetry records (ClickHouse) remain strictly immutable and non-mutated.
+  4. **Strict Decoy Mutation with Telemetry Non-Mutation**: Deception actions alter only the containerized decoy environment (e.g. presenting synthetic credential tokens or cloud profile mocks via sandboxed adapters). The evaluated DDE adapters do not mutate authoritative telemetry records (ClickHouse).
   5. **Removal of Reversibility Metadata**: Following Phase 12 source verification (Part D), schema-enforced tri-state reversibility metadata (`REVERSIBLE`, `PARTIALLY_REVERSIBLE`, `IRREVERSIBLE`) was found **NOT_VERIFIED** in code (which contains only a simple boolean flag without automated rollback routines). Consequently, reversibility metadata is **completely removed** from CORE-C differentiation.
 
 ---
@@ -51,7 +51,7 @@
                     │
                     ▼
 [Contained Decoy Environment Modification]
-(Alters Synthetic Filesystem / Mock Responses; Telemetry Remains Immutable)
+(Alters Synthetic Filesystem / Mock Responses; Telemetry Not Mutated)
                     │
                     ▼
 [Attacker Observes Modified Decoy Environment]
@@ -71,7 +71,7 @@ An adaptive cyber-deception control system comprising:
    - a current cryptographic hash of an analysis context matches a context hash recorded in the validated decision-state object;
    wherein detected state drift triggers an execution block to prevent out-of-order adaptation; and
 5. **A Contained Decoy Execution Controller** configured to apply the selected deception capability to an interactive decoy environment to modify one or more synthetic environment characteristics, wherein:
-   - raw historical interaction telemetry records stored in an authoritative security datastore remain strictly immutable and non-mutated; and
+   - the evaluated execution adapters do not mutate raw historical interaction telemetry records stored in an authoritative security datastore; and
    - modification of the interactive decoy environment stimulates subsequent interaction by an adversary, generating new telemetry for a subsequent analysis cycle.
 
 ---

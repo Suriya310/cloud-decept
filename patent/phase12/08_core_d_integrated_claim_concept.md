@@ -2,7 +2,7 @@
 **Title**: End-to-End Forensically Constrained Resource-Aware Deception Loop
 **Document Reference**: `patent/phase12/08_core_d_integrated_claim_concept.md`
 **Phase Baseline**: Phase 12 — Professional-Review Handoff
-**Date**: October 19, 2026
+**Date**: October 19, 2026 (Remediated Phase 12.1)
 **Review Status**: TECHNICAL SPECIFICATION FOR PATENT COUNSEL REVIEW (NOT FINAL LEGAL CLAIMS)
 
 ---
@@ -29,7 +29,7 @@ The end-to-end technical loop operates through twelve sequential stages:
 8. **Claim Containment / Fallback Triggering**: Quarantines or rejects hallucinated assertions, triggering bounded cross-tier fallback upon critical failure.
 9. **Validated Decision-State Emission**: Produces a structured `ValidatedDecisionState` containing strictly verified assertions and zero raw prose.
 10. **Deterministic Deception Control**: Matches validated state against allowlisted capabilities (`DECEPTION_CAPABILITY_REGISTRY`).
-11. **Staleness-Gated Decoy Adaptation**: Revalidates evidence and context hashes before modifying containerized synthetic resources, keeping historical telemetry intact.
+11. **Staleness-Gated Decoy Adaptation**: Revalidates evidence and context hashes before modifying containerized synthetic resources, keeping historical telemetry unmutated.
 12. **Closed-Loop Causality**: The adversary encounters modified synthetic resources, generating subsequent interactions that trigger fresh telemetry and a new cycle.
 
 ---
@@ -38,12 +38,12 @@ The end-to-end technical loop operates through twelve sequential stages:
 
 An integrated cybersecurity deception and analysis system comprising:
 1. **An Interactive Decoy Environment** operating in an isolated execution container, configured to engage an adversary across a multi-stage session and generate raw interaction telemetry;
-2. **A Canonical Forensic Evidence Engine** configured to construct a canonical forensic evidence record from the interaction telemetry, compute an immutable forensic evidence digest, construct an analysis context record, and compute a distinct analysis context digest;
+2. **A Canonical Forensic Evidence Engine** configured to construct a canonical forensic evidence record from the interaction telemetry, compute an authoritative canonical forensic evidence digest, construct an analysis context record, and compute a distinct analysis context digest;
 3. **A Deterministic Behavioral Complexity Engine** configured to evaluate objective interaction metrics from the interaction telemetry to generate a behavioral complexity metric, wherein the behavioral complexity metric is maintained orthogonal to a threat severity classification;
-4. **A Hierarchical Pre-Generative Router** configured to compare the behavioral complexity metric against predetermined complexity boundaries to select an initial analysis tier from a tier set comprising a deterministic rule engine, a local generative analysis engine, and an external generative analysis engine, wherein routine sessions are dispatched to the deterministic rule engine without invoking generative compute;
+4. **A Hierarchical Pre-Generative Router** configured to compare the behavioral complexity metric against predetermined complexity boundaries to select an initial analysis tier from a tier set comprising a deterministic rule engine, a local generative analysis engine, and an external generative analysis engine, wherein routine sessions are dispatched to the deterministic rule engine via deterministic rule pre-routing without generative-model invocation;
 5. **An Acyclic Cross-Tier Orchestrator** configured to manage analysis execution, detect execution failures, communication timeouts, and validation rejections, and enforce bounded fallback across the tier set up to a maximum limit of generative attempts before forcing terminal fallback to the deterministic rule engine;
 6. **A Deterministic Forensic Output Validator** configured to compare generated assertions from any invoked generative analysis engine against protected authoritative forensic facts preserved in the canonical forensic evidence record, quarantine contradicted assertions, and emit a structured validated decision-state object; and
-7. **A Deterministic Deception Execution Controller** configured to ingest the validated decision-state object, revalidate that the session's current forensic evidence digest and analysis context digest match the digests in the validated decision-state object, select an allowlisted deception capability from a fixed registry, and apply the selected capability to alter one or more synthetic parameters of the interactive decoy environment while maintaining historical telemetry records unchanged.
+7. **A Deterministic Deception Execution Controller** configured to ingest the validated decision-state object, revalidate that the session's current forensic evidence digest and analysis context digest match the digests in the validated decision-state object, select an allowlisted deception capability from a fixed registry, and apply the selected capability to alter one or more synthetic parameters of the interactive decoy environment while the evaluated adapters do not mutate authoritative telemetry records.
 
 ---
 
@@ -71,9 +71,9 @@ A non-transitory computer-readable storage medium storing instructions that, whe
 2. Computing a pre-generative behavioral complexity score;
 3. Routing routine sessions to a deterministic rule engine and complex sessions to a generative engine;
 4. Intercepting generative assertions and verifying them against protected objective session facts;
-5. Enforcing bounded fallback to guarantee termination at the deterministic rule engine upon generative failure;
+5. Enforcing bounded fallback to terminate at the deterministic rule engine upon generative failure;
 6. Conditioning deception actions on a validated decision-state contract; and
-7. Adapting an interactive decoy environment using allowlisted capabilities while maintaining authoritative telemetry immutability.
+7. Adapting an interactive decoy environment using allowlisted capabilities while leaving authoritative telemetry records unmutated.
 
 ---
 
@@ -84,8 +84,8 @@ A non-transitory computer-readable storage medium storing instructions that, whe
     - yields an objective behavioral complexity score of `7.99` (`HIGH` complexity) and a verified severity of `MEDIUM`;
     - is initially routed by the hierarchical router to an external generative analysis engine (`CLOUD_LLM`);
     - upon the external generative engine producing assertions that fail protected-fact validation (`fov_validation_status: REJECTED`), is transitioned by the acyclic orchestrator to a local generative engine attempt;
-    - upon the local generative attempt encountering a timeout/connection failure, exhausts generative attempts and is transitioned to the deterministic rule engine as a terminal fallback;
+    - upon the local generative attempt reaching the 30.0-second execution bound (`TimeoutError`), exhausts generative attempts and is transitioned to the deterministic rule engine as a terminal fallback;
     - emits a validated decision state recording validated cloud reconnaissance behavior (`T1526`, `T1059.009`); and
-    - deterministically selects and executes `DECOY_CLOUD_RESOURCE` from the allowlisted registry, presenting synthetic non-production AWS EC2 instances to the decoy environment.
+    - deterministically selects `DECOY_CLOUD_RESOURCE` from the allowlisted registry, executed through the implemented simulation or sandboxed adapter in the controlled evaluation without mutating authoritative telemetry.
 - **Embodiment 4.2 (Zero-Mutation Telemetry Datastore)**: The system of Layer 1, wherein the raw interaction telemetry is stored in an append-only analytical datastore (ClickHouse), and wherein execution of deception capabilities performs zero write, update, or delete operations against the datastore.
 - **Embodiment 4.3 (Pre-Execution Staleness Abort)**: The method of Layer 2, wherein if an adversary executes an additional command between the generation of the validated decision state and the application of the deception adaptation, the revalidation step detects an evidence hash mismatch and aborts execution with an `EVIDENCE_STALE` indicator.

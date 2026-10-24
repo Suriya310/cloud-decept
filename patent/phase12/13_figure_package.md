@@ -20,7 +20,7 @@ graph TD
         C -->|Session Records| D["108: Canonical Evidence Synthesizer (cfe-v1.1)"]
         D -->|Fact Partition| E["110: Canonical Forensic Evidence (CFE)"]
         D -->|Context Partition| F["112: Canonical Analysis Context (ACX)"]
-        E -->|Immutable Facts| G["114: Evidence Hash SHA-256 Engine"]
+        E -->|Canonical Facts| G["114: Evidence Hash SHA-256 Engine"]
         F -->|Prompt/Model Specs| H["116: Context Hash SHA-256 Engine"]
     end
 
@@ -64,7 +64,7 @@ graph TD
   - `116`: Context Hash SHA-256 Engine
   - `118`: Behavioral Complexity Scoring Engine (`bcs-v1.1`)
   - `120`: Hierarchical Analysis Router (`har-v1`)
-  - `122`: Deterministic Rule Analysis Engine (0ms generative overhead)
+  - `122`: Deterministic Rule Analysis Engine (Deterministic Rule Pre-Routing Without Generative-Model Invocation)
   - `124`: Local Small Language Model Tier (`Ollama` running `qwen2.5:1.5b`)
   - `126`: External High-Capability Large Language Model Tier (`Gemini 2.5 Flash`)
   - `128`: Deterministic Forensic Output Validator (`fov-v1`)
@@ -81,7 +81,7 @@ graph TD
 - **Deterministic vs. Generative Components**:
   - Deterministic: `108`, `114`, `116`, `118`, `120`, `122`, `128`, `130`, `134`, `136`, `138`, `140`.
   - Generative (Probabilistic): `124`, `126`.
-- **Authoritative Evidence**: Records originating in `106` and synthesized into `110`. ClickHouse logs are never mutated.
+- **Authoritative Evidence**: Records originating in `106` and synthesized into `110`. The evaluated DDE adapters do not mutate authoritative ClickHouse logs.
 
 ---
 
@@ -110,7 +110,7 @@ flowchart TD
 - `210`: Terminal shell detection module
 - `212`: Network socket metadata extractor
 - `214`: Canonical evidence assembler
-- `216`: Immutable `CanonicalForensicEvidence` dataclass
+- `216`: Authoritative `CanonicalForensicEvidence` dataclass
 - `218`: Deterministic JSON serializer (enforces deterministic key ordering)
 - `220`: Cryptographic SHA-256 hashing engine
 - `222`: Resulting 64-character hexadecimal `forensic_evidence_hash`
@@ -121,7 +121,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    subgraph FACT_DOMAIN ["Authoritative Fact Domain (Immutable)"]
+    subgraph FACT_DOMAIN ["Authoritative Fact Domain (CFE)"]
         A["302: Session Observation Events"] --> B["304: Canonical Forensic Evidence (CFE)"]
         B --> C["306: SHA-256 Evidence Digest (forensic_evidence_hash)"]
     end
@@ -142,7 +142,7 @@ flowchart LR
 ```
 
 ### Description
-FIG. 3 illustrates the architectural decoupling between immutable observation facts (`304`) and mutable analysis context parameters (`314`). Independent tracking enables distinct error classifications: `EVIDENCE_STALE` (`320`) triggers when live attacker interaction occurs mid-inference; `CONTEXT_STALE` (`322`) triggers when prompts or policies are modified during runtime.
+FIG. 3 illustrates the architectural decoupling between authoritative observation facts (`304`) and mutable analysis context parameters (`314`). Independent tracking enables distinct error classifications: `EVIDENCE_STALE` (`320`) triggers when live attacker interaction occurs mid-inference; `CONTEXT_STALE` (`322`) triggers when prompts or policies are modified during runtime.
 
 ---
 
@@ -358,11 +358,11 @@ sequenceDiagram
     CloudLLM-->>FOV: Returns Generative Analysis (Contradicts Protected Facts)
     FOV-->>CTO: Rejects Analysis (fov_validation_status: REJECTED)
     CTO->>LocalLLM: Acyclic Fallback: Dispatches to LOCAL_LLM (Ollama)
-    LocalLLM-->>CTO: Timeout / Connection Refused (WinError 10061)
+    LocalLLM-->>CTO: 30.0s Execution Bound Exceeded (TimeoutError)
     CTO->>RuleEngine: Exhausted Generative Tiers: Terminal Fallback to RULE_BASED
     RuleEngine-->>FOV: Deterministic Output (Validated T1526, T1059.009)
     FOV->>DDE: Emits ValidatedDecisionState (Cloud Recon Validated)
-    DDE->>Honeypot: Executes DECOY_CLOUD_RESOURCE (Plants Mock EC2 Instances)
+    DDE->>Honeypot: Executes DECOY_CLOUD_RESOURCE (Simulated Adapter; Non-Mutating)
 ```
 
 ---
@@ -378,6 +378,6 @@ xychart-beta
 ```
 
 ### Empirical Summary
-- **Baseline Invocations**: 72 Cloud LLM calls (100% of sessions invoked remote API).
+- **Baseline Invocations**: 72 Cloud LLM calls (72/72 sessions invoked remote API in CLOUD_ONLY mode).
 - **Hierarchical Invocations**: 16 Cloud LLM calls (1 initial routing + 15 escalations from local timeouts).
-- **Net Reduction**: **77.78% reduction in cloud generative model calls** across the frozen evaluated corpus, with 56 sessions processed in $\le 3.83\text{ ms}$ via deterministic rule bypass.
+- **Net Reduction**: **77.78% reduction in cloud generative model calls** across the frozen evaluated corpus, with 56 sessions processed with low-latency deterministic handling in $\le 3.83\text{ ms}$ (mean $1.81\text{ ms}$, median $1.85\text{ ms}$) via deterministic rule pre-routing without generative-model invocation.

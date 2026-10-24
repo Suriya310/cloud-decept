@@ -68,7 +68,7 @@
 
 | Legal Consideration | Current Status | Action Required |
 | :--- | :---: | :--- |
-| **Legal Inventor Names** | `REQUIRES INVENTOR INPUT` | Inventors must provide full legal names, citizenship, and residential addresses. |
+| **Legal Inventor Information** | `REQUIRES INVENTOR INPUT -- PROVIDE SECURELY TO PATENT PROFESSIONAL IF REQUIRED` | Inventor identity and jurisdictional bibliographic information must be communicated securely to patent counsel outside the repository. Do not store residential addresses, citizenship, passport numbers, or personal contact details in this repository. |
 | **Inventorship Contribution Allocation** | `REQUIRES PATENT PROFESSIONAL REVIEW` | Patent counsel must interview all contributors to determine who contributed to conception of CORE-A, CORE-B, CORE-C, and CORE-D claims. |
 | **Corporate / University Entity Ownership** | `REQUIRES INVENTOR INPUT` | Disclose whether any development was conducted using employer/university equipment, facilities, funding, or during working hours. |
 | **Employment / Invention Assignment Agreements** | `REQUIRES INVENTOR INPUT` | Provide copies of all employment agreements, IP assignment contracts, or consulting agreements signed by any team member. |

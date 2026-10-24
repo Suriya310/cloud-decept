@@ -2,7 +2,7 @@
 **Title**: Resource-Aware Pre-Generative Analysis Orchestration
 **Document Reference**: `patent/phase12/05_core_a_claim_concept.md`
 **Phase Baseline**: Phase 12 — Professional-Review Handoff
-**Date**: October 19, 2026
+**Date**: October 19, 2026 (Remediated Phase 12.1)
 **Technical Risk Baseline**: **MEDIUM TECHNICAL COMBINATION RISK**
 **Review Status**: TECHNICAL SPECIFICATION FOR PATENT COUNSEL REVIEW (NOT FINAL LEGAL CLAIMS)
 
@@ -12,7 +12,7 @@
 
 ### Risk Classification: MEDIUM TECHNICAL COMBINATION RISK
 - **Why This Rating Exists**: Model cascades, cost-based routing, and tiering between "cheap/weak" and "expensive/strong" models are well-known in general AI literature (e.g., *FrugalGPT*, Chen et al., 2023; *RouteLLM*, Ong et al., 2024). Furthermore, automated honeypot scaling exists in patent literature (e.g., Qualcomm `US 2017/0134405 A1`; Amazon `US 11,050,787 B1`).
-- **Core Differentiation Focus**: Unlike general model routers that route based on prompt embedding similarity, text length, or query classifiers, CORE-A computes an objective, multi-factor **behavioral complexity score** directly from raw security interaction telemetry *prior to invoking any generative model*. Crucially, analytical complexity is maintained as strictly **orthogonal to threat severity** (a highly dangerous attack may be mechanically simple, e.g. a single destructive command, requiring fast deterministic handling rather than slow LLM interpretation). Moreover, the orchestration is **bounded and acyclic**, guaranteeing that routine traffic completely bypasses generative compute, and any downstream failure, timeout, or validation rejection falls back deterministically to a non-generative rule engine.
+- **Core Differentiation Focus**: Unlike general model routers that route based on prompt embedding similarity, text length, or query classifiers, CORE-A computes an objective, multi-factor **behavioral complexity score** directly from raw security interaction telemetry *prior to invoking any generative model*. Crucially, analytical complexity is maintained as strictly **orthogonal to threat severity** (a highly dangerous attack may be mechanically simple, e.g. a single destructive command, requiring fast deterministic handling rather than slow LLM interpretation). Moreover, the orchestration is **bounded and acyclic**, routing routine traffic via deterministic rule pre-routing without generative-model invocation, and any downstream failure, timeout, or validation rejection falls back deterministically to a non-generative rule engine.
 
 ---
 
@@ -33,7 +33,7 @@
  │                                  │
  ▼                                  ▼
 [Deterministic Analysis Engine]  [Generative Analysis Engine]
-(0ms LLM Overhead; Bypass)       (Local or External/High-Capability)
+(Rule Pre-Routing; No LLM Call)   (Local or External/High-Capability)
                                     │
                                     ▼ (On Timeout, Error, or Validation Failure)
                                  [Acyclic Orchestrator (cto-v1)]
@@ -57,7 +57,7 @@ A cybersecurity analysis system comprising:
    - executes an analysis attempt using the selected analysis tier;
    - monitors the execution for one or more triggering conditions comprising execution failure, communication timeout, provider rate exhaustion, and forensic validation rejection;
    - upon detecting a triggering condition, transitions execution to an alternate tier while enforcing a strict upper bound on total distinct generative analysis attempts; and
-   - upon exhausting the permitted generative analysis attempts, forces a terminal transition to the deterministic analysis engine to guarantee finite, deterministic completion.
+   - upon exhausting the permitted generative analysis attempts, forces a terminal transition to the deterministic analysis engine to enforce finite, deterministic completion.
 
 ---
 
@@ -83,7 +83,7 @@ A non-transitory computer-readable storage medium storing instructions that, whe
    - an intermediate complexity band assigned to a local generative model; and
    - an elevated complexity band assigned to an external generative model;
 4. Executing analysis according to the classification; and
-5. Enforcing bounded fallback across the tiers such that total generative model invocations for the session cannot exceed a hard limit of two attempts, terminating unconditionally in a deterministic rule analysis.
+5. Enforcing bounded fallback across the tiers such that total generative model invocations for the session cannot exceed a hard limit of two attempts, terminating in a deterministic rule analysis.
 
 ---
 
@@ -102,4 +102,4 @@ A non-transitory computer-readable storage medium storing instructions that, whe
   - a first, locally deployed small language model operating on a local compute resource; and
   - a second, remote external large language model accessible via an application programming interface (API).
 - **Embodiment 4.5 (Validation-Triggered Re-Routing)**: The system of Layer 1, wherein the triggering condition that transitions execution across tiers comprises a rejection signal from a downstream deterministic forensic validator indicating that an output from a generative engine contradicted one or more protected forensic facts.
-- **Embodiment 4.6 (Deterministic Latency Bound)**: The method of Layer 2, wherein sessions dispatched to the deterministic analysis engine complete execution within an execution latency bound of less than 10 milliseconds.
+- **Embodiment 4.6 (Deterministic Latency Bound)**: The method of Layer 2, wherein sessions dispatched to the deterministic analysis engine complete execution with low-latency deterministic handling within an execution latency bound of less than 10 milliseconds under measured conditions.

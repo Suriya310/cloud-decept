@@ -1,21 +1,24 @@
-# Phase 12 Comprehensive Engineering & Professional-Handoff Report
+# Phase 12.1 Evidence Consistency & Professional-Handoff Remediation Report
 **Document Reference**: `patent/phase12/17_phase12_report.md`
-**Phase Baseline**: Phase 12 — Professional-Review Handoff
-**Completion Timestamp**: October 19, 2026
-**Status**: COMPLETE — 17 AUTHORITATIVE DELIVERABLES PREPARED
+**Phase Baseline**: Phase 12.1 — Final Evidence Consistency & Professional-Handoff Remediation
+**Completion Timestamp**: October 25, 2026
+**Status**: COMPLETE — 17 RECONCILED DELIVERABLES PREPARED
 
 ---
 
 ## 1. Executive Summary & Purpose
 
-Phase 12 completes the rigorous patent-preparation journey by freezing the audited CloudDecept architecture, assembling complete source-to-evidence traceability matrices, engineering candidate claim concepts (CORE-A, CORE-B, CORE-C, CORE-D) across four structural layers, compiling an inventor chronology and disclosure preservation worksheet, and structuring a formal technical handoff package for review by a licensed patent attorney or agent.
+Phase 12.1 performs a rigorous documentation-only evidence reconciliation across all Phase 12 deliverables in `patent/phase12/`. This audit reconciles the handoff package with the frozen Phase 9B.3 benchmark results and remediates unsupported implementation statements, metric conflations, and overclaiming prior to formal patent counsel review.
 
 In accordance with strict research protocol:
 - **Zero code modifications** were introduced to `backend/`, `tests/`, `experiments/`, or `datasets/`.
-- **Zero models** were re-run.
+- **Zero models** were re-run (Gemini API, Ollama).
 - **Zero historical phase documentation** was overwritten.
 - **No legal opinions** were rendered on patentability, statutory prior-art qualification, novelty, or non-obviousness.
 - Schema-enforced tri-state reversibility metadata was audited against the codebase, found **NOT_VERIFIED**, and formally removed from claim differentiation.
+- Evaluated DDE execution adapters are clarified as simulation/sandboxed adapters (zero real cloud resources provisioned).
+- Evaluated forensic evidence handling is characterized as authoritative canonical evidence preservation, and evaluated DDE adapters do not mutate authoritative telemetry records.
+- Personal identity data requests (residential addresses, citizenship, passport numbers, phone numbers) were removed and replaced with secure disclosure placeholders.
 
 ---
 
@@ -25,13 +28,13 @@ In accordance with strict research protocol:
 - **Architecture Commit**: `b53f75e4ead064d98a018516178eb2fbe0af6bee` (Tag: `clouddecept-architecture-v1` points to this commit).
 - **Branch**: `patent-development` (clean working tree).
 - **Subsystem Versions**: `bcs-v1.1`, `har-v1`, `cfe-v1.1`, `acx-v1.1`, `aev-v1.1`, `fov-v1`, `cto-v1`, `dde-v1`.
-- **Dataset Hash (SHA-256)**: `cd_eval_v1_1.json` = `f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36` (100% MATCH).
-- **Metric Spec Hash (SHA-256)**: `phase9b_metric_spec_v1_1.json` = `b015b082560ebabeefe4bb3b60c060813148a0f444f87644a7589bf43dfc6c96` (100% MATCH).
-- **All 8 Raw Benchmark Checksums**: 100% verified matches against authoritative Phase 9 manifest.
+- **Dataset Hash (SHA-256)**: `cd_eval_v1_1.json` = `f97dfa0a66ee65bde5ff9d48786a9374fc9ec811dc3bd3164f91f4b9651e0b36` (VERIFIED MATCH).
+- **Metric Spec Hash (SHA-256)**: `phase9b_metric_spec_v1_1.json` = `b015b082560ebabeefe4bb3b60c060813148a0f444f87644a7589bf43dfc6c96` (VERIFIED MATCH).
+- **All 8 Raw Benchmark Checksums**: 8 of 8 verified matches against authoritative Phase 9 manifest.
 
 ### 2. Residual Legal-Language Corrections
 - Historical artifacts in `patent/phase10/`, `phase11/`, `phase11_1/`, `phase11_2/`, `phase11_3/` are preserved intact.
-- Phase 12 supersedes all legal-conclusion phrasing: terms such as "invalidating prior art", "anticipates", "obvious", "unviable", and "qualifies under §102" have been eliminated from Phase 12 claim concepts.
+- Phase 12/12.1 supersedes all legal-conclusion phrasing: terms such as "invalidating prior art", "anticipates", "obvious", "unviable", and "qualifies under §102" have been eliminated from Phase 12 claim concepts.
 - Replaced with technical terminology: `HIGH TECHNICAL OVERLAP`, `MEDIUM TECHNICAL COMBINATION RISK`, `NOT LOCATED IN REVIEWED REFERENCES`, and `REQUIRES PATENT PROFESSIONAL REVIEW`.
 - The March 14, 2026 online publication date of Beltrán López et al. is preserved bibliographically, with legal significance marked as `REQUIRES PATENT PROFESSIONAL REVIEW`.
 
@@ -49,7 +52,7 @@ Source code and unit tests verified the following 7 invariants:
 4. *Rejected model analysis cannot invoke capabilities*: `decide_deception_action` lines 556–570 checks `if state.fov_validation_status == ValidationStatus.REJECTED` $\to$ forces `PASSIVE_TELEMETRY`.
 5. *Allowlisted capability registry*: `DECEPTION_CAPABILITY_REGISTRY` contains 6 capabilities; unlisted actions (e.g. `AUTONOMOUS_ROOT_SHELL_EXPLOIT`) are blocked immediately (`ApplicationStatus.BLOCKED`).
 6. *Staleness prevention*: `apply_deception_action` lines 776–819 compares `curr_f_hash` and `curr_c_hash` against decision hashes, returning `EVIDENCE_STALE` or `CONTEXT_STALE` on mismatch.
-7. *Telemetry log immutability*: Deception adapters mutate only containerized decoy parameters; ClickHouse database logs are never modified.
+7. *Audit telemetry preservation*: Evaluated deception adapters mutate only containerized decoy parameters and do not mutate ClickHouse database logs.
 
 ### 5. Frozen Prior-Art Corpus Cutoff
 - **Cutoff Identifier**: `PHASE11_PRIOR_ART_CORPUS_CUTOFF = 2026-10-19`.
@@ -58,7 +61,7 @@ Source code and unit tests verified the following 7 invariants:
 
 ### 6. CORE-A Final Technical Risk
 - **Risk Rating**: **MEDIUM TECHNICAL COMBINATION RISK**.
-- **Rationale**: General model cascades and cost routing are well-explored in NPL (*FrugalGPT*, *RouteLLM*); differentiation lies in non-ML behavioral complexity evaluation orthogonal to severity, routine rule bypass, and bounded acyclic fallback to terminal rules.
+- **Rationale**: General model cascades and cost routing are well-explored in NPL (*FrugalGPT*, *RouteLLM*); differentiation lies in non-ML behavioral complexity evaluation orthogonal to severity, deterministic rule pre-routing without generative-model invocation, and bounded acyclic fallback to terminal rules.
 
 ### 7. CORE-B Final Technical Risk
 - **Risk Rating**: **MEDIUM-LOW TECHNICAL COMBINATION RISK**.
@@ -66,7 +69,7 @@ Source code and unit tests verified the following 7 invariants:
 
 ### 8. CORE-C Final Technical Risk
 - **Risk Rating**: **MEDIUM-HIGH TECHNICAL COMBINATION RISK**.
-- **Rationale**: Dynamic honeypot deployment and automated cyber-deception planning are heavily crowded (Amazon `US 11,050,787 B1`, MITRE `US 12,425,417 B2`, Cisco `US 12,423,441 B2`). Differentiates narrowly through post-validation barrier gating, pre-execution staleness revalidation, and telemetry immutability.
+- **Rationale**: Dynamic honeypot deployment and automated cyber-deception planning are heavily crowded (Amazon `US 11,050,787 B1`, MITRE `US 12,425,417 B2`, Cisco `US 12,423,441 B2`). Differentiates narrowly through post-validation barrier gating, pre-execution staleness revalidation, and leaving authoritative telemetry records unmutated.
 
 ### 9. CORE-D Definition
 - **Title**: *End-to-End Forensically Constrained Resource-Aware Deception Loop*.
@@ -83,13 +86,13 @@ Flagged as `BROAD TECHNICAL CONCEPT — SUBSTANTIAL REVIEWED OVERLAP`:
 - LLM guardrails / output validation / hash integrity checking / allowlisted security actions.
 
 ### 11. CORE-A Claim-Concept Summary
-Pre-generative analysis orchestration calculating multi-factor behavioral complexity directly from telemetry without ML classifiers, routing routine traffic to deterministic rules, and enforcing bounded acyclic fallback to a deterministic terminal engine.
+Pre-generative analysis orchestration calculating multi-factor behavioral complexity directly from telemetry without ML classifiers, pre-routing routine traffic to deterministic rules without generative invocation, and enforcing bounded acyclic fallback to a deterministic terminal engine.
 
 ### 12. CORE-B Claim-Concept Summary
-Dual-identity factual containment architecture separating immutable observation facts (`forensic_evidence_hash`) from ephemeral analysis contexts (`analysis_context_hash`), providing decoupled staleness detection, model-safe projection, and deterministic protected-fact validation that quashes ungrounded generative assertions.
+Dual-identity factual containment architecture separating authoritative canonical forensic evidence (`forensic_evidence_hash`) from ephemeral analysis contexts (`analysis_context_hash`), providing decoupled staleness detection, model-safe projection, and deterministic protected-fact validation that quashes ungrounded generative assertions.
 
 ### 13. CORE-C Claim-Concept Summary
-Validated-state deception control gating action execution behind a validated decision-state barrier, restricting execution to an allowlisted capability registry, and enforcing pre-execution cryptographic hash revalidation while preserving authoritative telemetry immutability.
+Validated-state deception control gating action execution behind a validated decision-state barrier, restricting execution to an allowlisted capability registry, and enforcing pre-execution cryptographic hash revalidation while leaving authoritative telemetry records unmutated.
 
 ### 14. CORE-D Claim-Concept Summary
 Integrated closed-loop system encompassing telemetry capture, dual-identity synthesis, pre-generative routing, protected-fact validation, bounded fallback, validated deception execution, and closed-loop stimulation of fresh telemetry.
@@ -111,15 +114,15 @@ Audited positive findings from Phase 9:
 - 72 controlled sessions (57 synthetic, 15 historical)
 - Initial routing: 56 Rule (77.78%), 15 Local (20.83%), 1 Cloud (1.39%)
 - 72 $\to$ 16 cloud generative invocations (**77.78% reduction**)
-- Deterministic rule latency $\le 3.83\text{ ms}$ (mean $0.85\text{ ms}$)
-- 100% pipeline completion (72/72 sessions)
-- 100% interception of injected factual contradictions by FOV
-- 100% DDE policy conformance across 16 evaluated deception sessions.
+- Deterministic rule latency: mean 1.81 ms, median 1.85 ms, p90 2.54 ms, p95 3.18 ms, max 3.83 ms across 56 rule-routed sessions
+- Pipeline completion: 72 of 72 sessions completed successfully
+- On evaluated generative outputs, zero detected protected-fact contradictions were permitted into validated analytical state (41 rejections in `CLOUD_ONLY`, 7 rejections in `HIERARCHICAL`)
+- DDE policy conformance observed in 16 of 16 evaluated controlled deception scenarios.
 
 ### 18. Negative Findings Carried Forward
 Audited negative findings preserved with technical candor:
-- `LOCAL_ONLY` mode achieved **0 of 72 successful generations (0.0%)**
-- Hierarchical local SLM attempts achieved **0 of 16 successful generations (0.0%)** due to daemon unreachability, JSON corruption, and timeouts
+- `LOCAL_ONLY` mode achieved **0 of 72 successful generations (0.0%)** under the evaluated runtime configuration
+- Hierarchical local SLM attempts achieved **0 of 16 successful generations (0.0%)** under the frozen 30.0-second safety execution bound (`TimeoutError`). (Note: Daemon unreachability and socket connection errors occurred in unit test environments when the background process was offline, whereas benchmark timeouts occurred when running local LLM inference under load).
 - Semantic intent extraction remained poor
 - Dollar cost was NOT_COMPUTED; token counts were NOT_REPORTED
 - Physical HTTP packet reduction was NOT DIRECTLY MEASURED on live wire
@@ -130,10 +133,10 @@ Audited negative findings preserved with technical candor:
   - 17 commands, BCS = 7.99 (`HIGH` complexity), verified severity `MEDIUM`.
   - Initial tier: `CLOUD_LLM` (Gemini API).
   - Cloud output failed factual validation (`fov_validation_status: REJECTED`).
-  - CTO transitioned to local SLM attempt, which timed out (`WinError 10061`).
+  - CTO transitioned to local SLM attempt, which timed out under the 30.0s safety execution bound (`TimeoutError` in benchmark; `WinError 10061` in disconnected harness tests).
   - CTO executed terminal fallback to `RULE_BASED` (`ALL_GENERATIVE_TIERS_EXHAUSTED`).
   - Validated MITRE cloud discovery techniques (`T1550.001`, `T1059.009`, `T1087.001`, `T1083`, `T1526`).
-  - DDE executed `DECOY_CLOUD_RESOURCE` deploying synthetic AWS EC2 instance profiles with zero telemetry mutation.
+  - DDE executed `DECOY_CLOUD_RESOURCE` deploying synthetic AWS EC2 instance profiles via the evaluated simulation/sandboxed adapter (dry-run mode; zero real AWS resources provisioned) with zero telemetry mutation.
 
 ### 20. Inventor Chronology Completion Status
 - Assembled in `03_inventor_chronology_worksheet.md`: 32 discrete milestone fields covering technical conception, source-code implementation, prototype deployment, hackathon participation, and third-party disclosures.
@@ -151,7 +154,7 @@ Fields requiring team input:
 Documented in `04_public_disclosure_evidence_checklist.md`: 15 concrete preservation categories covering Git bundle creation, platform audit exports, email header preservation (.eml), slide deck archiving, demo recordings, and non-disclosure agreements.
 
 ### 23. Inventor / Ownership Inputs Still Required
-- Full legal inventor names, citizenship, and residential addresses
+- Legal inventor names and identity verification details (provide securely to patent professional; do not store personal contact or address details in repository)
 - Legal inventorship allocation across CORE-A/B/C/D based on counsel interview
 - Corporate/university equipment use declarations and assignment contracts
 - Review of hackathon intellectual property terms and competition rules.
@@ -189,10 +192,10 @@ Detailed in `13_figure_package.md`: Complete specifications and flowcharts for 1
 - FIG. 13: Experimental Resource Reduction (72 vs 16 Invocations).
 
 ### 28. Technical Abstract
-Formulated in `14_technical_abstract.md`: Exactly 199 words, strictly provider-independent, encompassing security telemetry, canonical evidence, behavioral complexity, heterogeneous routing, selective generative interpretation, deterministic validation, bounded fallback, validated decision state, adaptive deception control, and fresh telemetry loops.
+Formulated in `14_technical_abstract.md`: Exactly 202 words, strictly provider-independent, encompassing security telemetry, canonical evidence, behavioral complexity, heterogeneous routing, selective generative interpretation, deterministic validation, bounded fallback, validated decision state, adaptive deception control, and fresh telemetry loops.
 
-### 29. Files Created
-Seventeen authoritative files created in `patent/phase12/`:
+### 29. Files Created / Remediated
+Seventeen authoritative files verified in `patent/phase12/`:
 1. `01_phase12_freeze_verification.md`
 2. `02_professional_handoff_summary.md`
 3. `03_inventor_chronology_worksheet.md`
@@ -220,21 +223,21 @@ Seventeen authoritative files created in `patent/phase12/`:
 - Result: Clean (zero whitespace or syntax violations).
 
 ### 32. Git Diff Stat
-- Only new documentation and CSV files in `patent/phase12/` added; zero lines modified in `backend/` or `tests/`.
+- Only documentation and CSV files in `patent/phase12/` modified; zero lines modified in `backend/` or `tests/`.
 
 ### 33. Commit SHA
-- Suggested commit: `docs(research): prepare patent professional handoff package` (to be recorded upon commit creation).
+- Suggested commit: `docs(research): reconcile phase12 handoff evidence` (to be recorded upon commit creation).
 
 ### 34. Git Status
 - Branch: `patent-development`.
-- Working tree: Clean documentation additions only.
+- Working tree: Clean documentation edits only.
 
 ### 35. Zero Implementation-Drift Confirmation
 - Commit `b53f75e4ead064d98a018516178eb2fbe0af6bee` and tag `clouddecept-architecture-v1` remain completely untouched.
 - Zero modifications to backend source code or test definitions.
 
 ### 36. Professional-Handoff Readiness
-- Technical disclosure, figure specifications, element matrices, and prior-art handoff tables are 100% complete and verified against source evidence.
+- Technical disclosure, figure specifications, element matrices, and prior-art handoff tables are reconciled against audited benchmark evidence and verified against source implementation.
 - The inventor chronology worksheet requires final inputs from team members regarding conception and hackathon presentation dates prior to patent office filing.
 
 ---
@@ -242,5 +245,5 @@ Seventeen authoritative files created in `patent/phase12/`:
 ## 3. Phase Conclusion & Handoff Determination
 
 ```
-PHASE 12 — TECHNICAL PROFESSIONAL-HANDOFF PACKAGE COMPLETE — INVENTOR CHRONOLOGY INPUT REQUIRED
+PHASE 12.1 — PROFESSIONAL-HANDOFF EVIDENCE RECONCILED — INVENTOR CHRONOLOGY INPUT REQUIRED
 ```

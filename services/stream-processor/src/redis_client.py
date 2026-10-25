@@ -112,7 +112,7 @@ class RedisClient:
             return 0
 
         try:
-            count = await self.redis.xack(settings.consumer_group, stream, *message_ids)
+            count = await self.redis.xack(stream, settings.consumer_group, *message_ids)
             logger.debug(f"ACKed {count} messages from {stream}")
             return count
         except Exception as e:

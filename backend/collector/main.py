@@ -744,7 +744,7 @@ class EventCollector:
 
         failed_ids = []
         try:
-            await self.redis.xack(ConsumerGroups.EVENT_COLLECTOR, stream, *message_ids)
+            await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *message_ids)
             logger.debug(f"ACKed {len(message_ids)} messages from {stream}")
             return True
         except Exception as e:
@@ -760,7 +760,7 @@ class EventCollector:
             )
             await asyncio.sleep(delay)
             try:
-                await self.redis.xack(ConsumerGroups.EVENT_COLLECTOR, stream, *failed_ids)
+                await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *failed_ids)
                 logger.debug(f"Retry ACKed {len(failed_ids)} messages from {stream}")
                 return True
             except Exception as e:

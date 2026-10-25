@@ -149,7 +149,7 @@ class TestCollectorRecovery(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(success)
         self.collector.redis.xack.assert_called_once_with(
-            ConsumerGroups.EVENT_COLLECTOR, StreamNames.SESSION_EVENTS, "msg-1", "msg-2"
+            StreamNames.SESSION_EVENTS, ConsumerGroups.EVENT_COLLECTOR, "msg-1", "msg-2"
         )
 
     async def test_ack_messages_with_retry_exponential_backoff(self):
@@ -168,6 +168,11 @@ class TestCollectorRecovery(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.collector.redis.xack.call_count, 3)
             mock_sleep.assert_any_call(0.1)
             mock_sleep.assert_any_call(0.2)
+            for call in self.collector.redis.xack.call_args_list:
+                self.assertEqual(
+                    call.args,
+                    (StreamNames.SESSION_EVENTS, ConsumerGroups.EVENT_COLLECTOR, "msg-1", "msg-2"),
+                )
 
     async def test_ack_messages_with_retry_exhausted_retries(self):
         """ACK fails on all retries, returns False without unhandled crash."""
@@ -179,6 +184,11 @@ class TestCollectorRecovery(unittest.IsolatedAsyncioTestCase):
             )
             self.assertFalse(success)
             self.assertEqual(self.collector.redis.xack.call_count, 3)
+            for call in self.collector.redis.xack.call_args_list:
+                self.assertEqual(
+                    call.args,
+                    (StreamNames.SESSION_EVENTS, ConsumerGroups.EVENT_COLLECTOR, "msg-1"),
+                )
 
     async def test_fresh_events_consumed_first_in_consumer_loop(self):
         """Verify _consumer_loop consumes fresh events ('>') and writes them immediately."""

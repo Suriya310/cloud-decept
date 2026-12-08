@@ -2295,7 +2295,10 @@ async def orchestrate_session_analysis_endpoint(
     Deterministic Cross-Tier Analysis Orchestration (Phase 7).
     Executes cross-tier adaptation across RULE_BASED, LOCAL_LLM, and CLOUD_LLM.
     """
-    return await execute_session_analysis_endpoint(session_id=session_id)
+    # Pass force_tier explicitly: when an endpoint function is called directly
+    # (not through FastAPI), its Query(...) default is a truthy FieldInfo object,
+    # not None, which was treated as a forced tier and crashed on .upper().
+    return await execute_session_analysis_endpoint(session_id=session_id, force_tier=None)
 
 
 @app.post("/sessions/{session_id}/deception/decide")

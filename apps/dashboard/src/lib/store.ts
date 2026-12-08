@@ -360,7 +360,8 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
     statsRequestedHours = hours;
     if (statsFetch && statsFetch.hours === hours) return statsFetch.promise;
     set({ statsLoading: true, statsError: null });
-    const promise = (async () => {
+    const promise: Promise<any> = (async () => {
+      await Promise.resolve(); // let statsFetch be recorded before this request can settle
       try {
         const rawData = await api.getStats(hours);
         const data = (rawData as any)?.stats || (rawData as any)?.data || rawData;
@@ -371,7 +372,7 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
         console.error('[CloudDecept] STATS FETCH ERROR:', error);
         if (statsRequestedHours === hours) set({ statsLoading: false, statsError: error?.message || 'Failed to load statistics' });
       } finally {
-        if (statsFetch?.promise === promise) statsFetch = null;
+        if (statsFetch && statsFetch.hours === hours) statsFetch = null;
       }
     })();
     statsFetch = { hours, promise };

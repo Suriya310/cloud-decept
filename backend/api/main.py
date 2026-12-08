@@ -8,6 +8,8 @@ import asyncio
 import json
 import logging
 import os
+import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -18,7 +20,7 @@ import urllib.error
 
 import clickhouse_connect
 import redis.asyncio as redis
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ConfigDict
 
 try:
@@ -33,6 +35,7 @@ try:
     )
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from backend.api.analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    from backend.api import source_classification as srccls
     from backend.api.forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from backend.api.llm_providers.ollama_provider import OllamaProvider
     from backend.api.llm_providers.gemini_provider import GeminiProvider
@@ -67,6 +70,7 @@ except ImportError:
     )
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    import source_classification as srccls
     from forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from llm_providers.ollama_provider import OllamaProvider
     from llm_providers.gemini_provider import GeminiProvider
@@ -355,10 +359,33 @@ async def lifespan(app: FastAPI):
     await close_databases()
 
 
+_TECHNIQUE_ID_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
+
+
+async def validate_path_identifiers(request: Request) -> None:
+    """
+    Reject malformed identifiers before any handler interpolates them into SQL.
+    Applies to every route with a {session_id}, {attacker_ip} or {technique_id}
+    path parameter. Every stored session_id matches the session-ID pattern
+    (checked against ClickHouse on 2026-12-08), so no real case becomes unreachable.
+    """
+    params = request.path_params or {}
+    sid = params.get("session_id")
+    if sid is not None and not srccls.is_valid_session_id(str(sid)):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+    ip = params.get("attacker_ip")
+    if ip is not None and not srccls.is_valid_ip(str(ip).strip()):
+        raise HTTPException(status_code=400, detail="Invalid attacker_ip format")
+    tid = params.get("technique_id")
+    if tid is not None and not _TECHNIQUE_ID_RE.match(str(tid).strip().upper()):
+        raise HTTPException(status_code=400, detail="Invalid technique_id format")
+
+
 app = FastAPI(
     title="CloudDecept Backend API",
     version="1.0.0",
     lifespan=lifespan,
+    dependencies=[Depends(validate_path_identifiers)],
 )
 
 
@@ -415,7 +442,8 @@ class SessionSummary(BaseModel):
         return self.credentials_tried
 
 
-SYNTHETIC_SESSION_PREFIXES = ("e2e", "debug", "final-e2e")
+# Single definition shared with /stats (includes the story-a demo sessions).
+SYNTHETIC_SESSION_PREFIXES = srccls.SYNTHETIC_SESSION_PREFIXES
 CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 KNOWN_HOST_IPS = {
     os.getenv("SERVER_HOST_IP", "129.146.167.2").strip(),
@@ -610,6 +638,11 @@ class DataIntegrityStore(BaseModel):
     orphan_auth_attempts: int = 0
     external_auth_attempts: int = 0
     formula_balanced: bool = True
+    synthetic_auth_attempts: int = 0
+    internal_auth_attempts: int = 0
+    orphan_auth_sessions: int = 0
+    auth_formula_balanced: bool = True
+    counting_basis: str = "distinct event_id (commands, auth); distinct session_id (sessions)"
 
 
 class AuthOutcomes(BaseModel):
@@ -640,22 +673,31 @@ class StatsResponse(BaseModel):
     assessed_sessions_count: int = 0
     unassessed_sessions_count: int = 0
 
-    # Recent window (default 24h)
+    # Requested window (hours param), EXTERNAL sources only
     recent_sessions: int
     recent_commands: int
     recent_unique_attackers: int
 
-    # Active sessions (no end_time)
+    # Active sessions; see active_sessions_source for how it was obtained
     active_sessions: int
+    active_sessions_source: str = "unavailable"
 
-    # Aggregated data for charts
+    # Aggregated data for charts (external sources; threat_distribution in session units)
     top_intents: list[dict]
     top_countries: list[dict]
     threat_distribution: list[dict]
+    threat_distribution_source: str = "unavailable"
     sessions_per_hour: list[dict]
     commands_per_day: list[dict]
     sessions_per_day: list[dict] = []
+    # All sources, within the requested window
     successful_auth_sessions: int = 0
+
+    # Provenance / freshness
+    generated_at: Optional[str] = None
+    cache_ttl_seconds: int = 0
+    cache_age_seconds: int = 0
+    metric_errors: list[str] = []
 
 
 class AttackerDetailResponse(BaseModel):
@@ -730,139 +772,231 @@ async def health():
     )
 
 
+STATS_CACHE_TTL_SECONDS = max(0, int(os.getenv("STATS_CACHE_TTL_SECONDS", "60") or 0))
+_stats_cache: dict[int, tuple[float, "StatsResponse"]] = {}
+_stats_cache_lock = asyncio.Lock()
+
+_THREAT_LEVEL_NAMES = {4: "Critical", 3: "High", 2: "Medium", 1: "Low"}
+
+
 @app.get("/stats", response_model=StatsResponse)
 async def get_stats(
     hours: int = Query(24, ge=1, le=87600),  # Allow up to 10 years for "all time"
 ):
-    """Get high-level statistics for dashboard"""
-    try:
-        hours_val = int(hours)
-    except Exception:
-        hours_val = 24
+    """
+    Dashboard statistics.
+
+    Counting basis: distinct event_id for commands/auth, distinct session_id for
+    sessions (the tables hold many duplicate rows per event/session).
+    Attacker metrics use the single source classifier in source_classification.py.
+    Results are cached server-side for STATS_CACHE_TTL_SECONDS; generated_at and
+    cache_age_seconds say how fresh the figures are.
+    """
+    hours_val = int(hours)
+    if STATS_CACHE_TTL_SECONDS <= 0:
+        return await _compute_stats(hours_val)
+
+    cached = _stats_cache.get(hours_val)
+    if cached and (time.monotonic() - cached[0]) < STATS_CACHE_TTL_SECONDS:
+        return cached[1].model_copy(update={"cache_age_seconds": int(time.monotonic() - cached[0])})
+    async with _stats_cache_lock:
+        cached = _stats_cache.get(hours_val)
+        if cached and (time.monotonic() - cached[0]) < STATS_CACHE_TTL_SECONDS:
+            return cached[1].model_copy(update={"cache_age_seconds": int(time.monotonic() - cached[0])})
+        result = await _compute_stats(hours_val)
+        # Do not cache a response whose metrics partly failed; the next call retries.
+        if not result.metric_errors:
+            _stats_cache[hours_val] = (time.monotonic(), result)
+        return result
+
+
+async def _compute_stats(hours_val: int) -> "StatsResponse":
+    errors: list[str] = []
+
+    async def ch_scalar(name: str, sql: str) -> int:
+        try:
+            return int(await run_ch_command(sql) or 0)
+        except Exception as e:
+            logger.warning(f"/stats metric '{name}' failed: {e}")
+            errors.append(name)
+            return 0
+
+    async def ch_rows(name: str, sql: str) -> list[dict]:
+        try:
+            return list((await run_ch_query(sql)).named_results())
+        except Exception as e:
+            logger.warning(f"/stats metric '{name}' failed: {e}")
+            errors.append(name)
+            return []
 
     now = datetime.utcnow()
-    since = now - timedelta(hours=hours_val)
-    since_str = since.strftime('%Y-%m-%d %H:%M:%S')
+    since_str = (now - timedelta(hours=hours_val)).strftime('%Y-%m-%d %H:%M:%S')
     recent_str = (now - timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')
     day_ago_str = (now - timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S')
     week_ago_str = (now - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S')
 
-    # ============================================================
-    # ALL-TIME TOTALS (no time filter) - primary fields
-    # ============================================================
-    # Use fully qualified table names to ensure correct database
-    total_sessions_raw = await run_ch_command("SELECT uniqExact(session_id) FROM clouddecept.sessions")
-    total_sessions = int(total_sessions_raw or 0)
-    total_commands_raw = await run_ch_command("SELECT uniqExact(event_id) FROM clouddecept.commands")
-    total_commands = int(total_commands_raw or 0)
-    unique_attackers_raw = await run_ch_command(
-        """
-        SELECT uniqExact(attacker_ip) FROM clouddecept.sessions
-        WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-          AND session_id NOT LIKE 'e2e%'
-          AND session_id NOT LIKE 'debug%'
-          AND session_id NOT LIKE 'final-e2e%'
-          AND attacker_ip != ''
-          AND isNotNull(attacker_ip)
-        """
-    )
-    unique_attackers = int(unique_attackers_raw or 0)
-    unique_external_attackers = unique_attackers
+    cat_sql = srccls.session_category_sql()
+    ext_sql = srccls.external_condition_sql()
+    classified_sql = srccls.classified_sessions_subquery()
 
-    # ============================================================
-    # RECENT WINDOW STATS (respects hours parameter)
-    # ============================================================
-    recent_sessions_raw = await run_ch_command(
-        f"SELECT uniqExact(session_id) FROM clouddecept.sessions WHERE start_time >= '{since_str}'"
-    )
-    recent_sessions = int(recent_sessions_raw or 0)
-    recent_commands_raw = await run_ch_command(
-        f"SELECT uniqExact(event_id) FROM clouddecept.commands WHERE timestamp >= '{since_str}'"
-    )
-    recent_commands = int(recent_commands_raw or 0)
-    recent_unique_attackers_raw = await run_ch_command(
-        f"SELECT uniq(attacker_ip) FROM clouddecept.sessions WHERE start_time >= '{since_str}'"
-    )
-    recent_unique_attackers = int(recent_unique_attackers_raw or 0)
+    # ------------------------------------------------------------------
+    # Sessions by source category (all-time) + external sessions in window
+    # ------------------------------------------------------------------
+    sess_rows = await ch_rows("sessions_by_category", f"""
+        SELECT
+            uniqExact(session_id) AS total_sessions,
+            uniqExactIf(session_id, cat = 'external') AS external_sessions,
+            uniqExactIf(session_id, cat = 'internal') AS internal_sessions,
+            uniqExactIf(session_id, cat = 'synthetic') AS synthetic_sessions,
+            uniqExactIf(session_id, cat = 'orphan') AS orphan_sessions,
+            uniqExactIf(attacker_ip, cat = 'external') AS external_attackers,
+            uniqExactIf(session_id, cat = 'external' AND start_time >= '{since_str}') AS recent_external_sessions,
+            uniqExactIf(attacker_ip, cat = 'external' AND start_time >= '{since_str}') AS recent_external_attackers
+        FROM (SELECT session_id, attacker_ip, start_time, {cat_sql} AS cat FROM clouddecept.sessions)
+    """)
+    sr = sess_rows[0] if sess_rows else {}
+    total_sessions = int(sr.get("total_sessions") or 0)
+    external_sessions = int(sr.get("external_sessions") or 0)
+    internal_infra = int(sr.get("internal_sessions") or 0)
+    synthetic_sess = int(sr.get("synthetic_sessions") or 0)
+    orphan_sess = int(sr.get("orphan_sessions") or 0)
+    unique_external_attackers = int(sr.get("external_attackers") or 0)
+    recent_sessions = int(sr.get("recent_external_sessions") or 0)
+    recent_unique_attackers = int(sr.get("recent_external_attackers") or 0)
+    quarantined_total = internal_infra + synthetic_sess + orphan_sess
 
-    # ============================================================
-    # ACTIVE SESSIONS (Live In-Flight Honeypot Sockets)
-    # ============================================================
+    # ------------------------------------------------------------------
+    # Commands by source category (evidence-based; no reliance on the
+    # sessions.commands_executed column)
+    # ------------------------------------------------------------------
+    cmd_cat = {}
+    for r in await ch_rows("commands_by_category", f"""
+        SELECT
+            multiIf({srccls.synthetic_prefix_sql('c.session_id')}, 'synthetic',
+                    s.cat = '', 'no_session_row', s.cat) AS category,
+            uniqExact(c.event_id) AS events,
+            uniqExact(c.session_id) AS sessions,
+            uniqExactIf(c.event_id, c.timestamp >= '{since_str}') AS recent_events
+        FROM clouddecept.commands c
+        LEFT JOIN ({classified_sql}) s ON c.session_id = s.session_id
+        GROUP BY category
+    """):
+        cmd_cat[r.get("category")] = r
+
+    def _cmd(cat: str, key: str) -> int:
+        return int((cmd_cat.get(cat) or {}).get(key) or 0)
+
+    total_commands = sum(int(r.get("events") or 0) for r in cmd_cat.values())
+    external_commands = _cmd("external", "events")
+    synthetic_cmds = _cmd("synthetic", "events")
+    internal_cmds = _cmd("internal", "events")
+    orphan_cmds = _cmd("no_session_row", "events") + _cmd("orphan", "events")
+    interactive_sessions = _cmd("external", "sessions")
+    recent_commands = _cmd("external", "recent_events")
+    formula_balanced = (orphan_cmds + synthetic_cmds + internal_cmds + external_commands == total_commands)
+
+    # ------------------------------------------------------------------
+    # Auth attempts by source category (distinct event_id)
+    # ------------------------------------------------------------------
+    auth_cat = {}
+    for r in await ch_rows("auth_by_category", f"""
+        SELECT
+            multiIf({srccls.synthetic_prefix_sql('a.session_id')}, 'synthetic',
+                    s.cat = '', 'no_session_row', s.cat) AS category,
+            uniqExact(a.event_id) AS events,
+            uniqExactIf(a.event_id, a.success = 1) AS accepted_events,
+            uniqExact(a.session_id) AS sessions,
+            uniqExactIf(a.session_id, a.success = 1) AS accepted_sessions
+        FROM clouddecept.auth_attempts a
+        LEFT JOIN ({classified_sql}) s ON a.session_id = s.session_id
+        GROUP BY category
+    """):
+        auth_cat[r.get("category")] = r
+
+    def _auth(cat: str, key: str) -> int:
+        return int((auth_cat.get(cat) or {}).get(key) or 0)
+
+    raw_auth_attempts = sum(int(r.get("events") or 0) for r in auth_cat.values())
+    ext_auth_attempts = _auth("external", "events")
+    ext_accepted_attempts = _auth("external", "accepted_events")
+    external_auth_sessions = _auth("external", "accepted_sessions")
+    synthetic_auth = _auth("synthetic", "events")
+    internal_auth = _auth("internal", "events")
+    orphan_auth_attempts = _auth("no_session_row", "events") + _auth("orphan", "events")
+    orphan_auth_sessions = _auth("no_session_row", "sessions") + _auth("orphan", "sessions")
+    auth_formula_balanced = (
+        ext_auth_attempts + synthetic_auth + internal_auth + orphan_auth_attempts == raw_auth_attempts
+    )
+
+    # Successful-auth sessions across all sources, within the requested window
+    auth_since_sql = f"AND timestamp >= '{since_str}'" if hours_val < 87600 else ""
+    successful_auth_sessions = await ch_scalar(
+        "successful_auth_sessions",
+        f"SELECT uniqExact(session_id) FROM clouddecept.auth_attempts WHERE success = 1 {auth_since_sql}",
+    )
+
+    # ------------------------------------------------------------------
+    # Active sessions: Redis is the live source; the ClickHouse fallback is a
+    # heuristic and is labelled as such.
+    # ------------------------------------------------------------------
     active_sessions = 0
+    active_sessions_source = "unavailable"
     if redis_client:
         try:
             r_active = await redis_client.scard("clouddecept:active_sessions")
-            if r_active is not None and r_active > 0:
+            if r_active is not None:
                 active_sessions = int(r_active)
+                active_sessions_source = "redis_live"
         except Exception as e:
             logger.debug(f"Redis active_sessions query failed: {e}")
-
     if active_sessions == 0:
-        # Fallback to ClickHouse active sessions (unclosed within last 2 hours)
-        try:
-            active_sessions_raw = await run_ch_command(
-                f"""
-                SELECT uniqExact(session_id) FROM clouddecept.sessions
-                WHERE end_time = start_time
-                  AND duration_seconds = 0
-                  AND (disconnection_reason = '' OR disconnection_reason IS NULL)
-                  AND start_time >= '{recent_str}'
-                  AND start_time <= now()
-                """
-            )
-            active_sessions = int(active_sessions_raw or 0)
-        except Exception as e:
-            logger.debug(f"ClickHouse active_sessions query failed: {e}")
-            active_sessions = 0
+        heur = await ch_scalar("active_sessions_heuristic", f"""
+            SELECT uniqExact(session_id) FROM clouddecept.sessions
+            WHERE end_time = start_time AND duration_seconds = 0
+              AND (disconnection_reason = '' OR disconnection_reason IS NULL)
+              AND start_time >= '{recent_str}' AND start_time <= now()
+              AND {ext_sql}
+        """)
+        if heur > 0:
+            active_sessions = heur
+            active_sessions_source = "clickhouse_unclosed_last_hour_estimate"
 
-    # ============================================================
-    # TOP INTENTS (all-time, genuine behavioral objectives)
-    # ============================================================
-    top_intents_res = await run_ch_query(
-        """
-        SELECT intent, uniqExact(session_id) as cnt
-        FROM clouddecept.sessions
-        WHERE intent != '' AND intent IS NOT NULL
-          AND intent NOT IN ('unknown', 'unknown activity', 'Unknown - summarization failed', 'none')
-          AND attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-          AND session_id NOT LIKE 'e2e%'
-          AND session_id NOT LIKE 'debug%'
-          AND session_id NOT LIKE 'final-e2e%'
-          AND attacker_ip != ''
-        GROUP BY intent
-        ORDER BY cnt DESC
-        LIMIT 10
-        """
-    )
-    top_intents = top_intents_res.named_results()
+    # ------------------------------------------------------------------
+    # Top intents (external, normalised spelling: lower-case, '_' -> ' ')
+    # ------------------------------------------------------------------
+    top_intents = [
+        {"intent": r.get("intent_norm", ""), "count": int(r.get("cnt") or 0)}
+        for r in await ch_rows("top_intents", f"""
+            SELECT lower(replaceAll(trimBoth(intent), '_', ' ')) AS intent_norm,
+                   uniqExact(session_id) AS cnt
+            FROM clouddecept.sessions
+            WHERE intent != '' AND {ext_sql}
+            GROUP BY intent_norm
+            HAVING intent_norm NOT IN ('unknown', 'unknown activity', 'unknown - summarization failed', 'none', '')
+            ORDER BY cnt DESC
+            LIMIT 10
+        """)
+    ]
 
-    # ============================================================
-    # TOP COUNTRIES (all-time, top 50 with unique attackers)
-    # ============================================================
-    top_countries_res = await run_ch_query(
-        """
-        SELECT
-            country,
-            uniqExact(session_id) as cnt,
-            uniqExact(attacker_ip) as attackers
-        FROM clouddecept.sessions
-        WHERE country != '' AND country IS NOT NULL
-          AND attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-          AND session_id NOT LIKE 'e2e%'
-          AND session_id NOT LIKE 'debug%'
-          AND session_id NOT LIKE 'final-e2e%'
-          AND attacker_ip != ''
-        GROUP BY country
-        ORDER BY cnt DESC
-        LIMIT 50
-        """
-    )
-    top_countries = top_countries_res.named_results()
+    # Top countries (external; GeoIP attribution of the source IP, not proof of location)
+    top_countries_formatted = [
+        {"country": r.get("country", ""), "count": int(r.get("cnt") or 0), "attackers": int(r.get("attackers") or 0)}
+        for r in await ch_rows("top_countries", f"""
+            SELECT country, uniqExact(session_id) AS cnt, uniqExact(attacker_ip) AS attackers
+            FROM clouddecept.sessions
+            WHERE country != '' AND {ext_sql}
+            GROUP BY country
+            ORDER BY cnt DESC
+            LIMIT 50
+        """)
+    ]
 
-    # ============================================================
-    # THREAT DISTRIBUTION (Authoritative PostgreSQL + ClickHouse)
-    # ============================================================
-    pg_threat_counts = {}
+    # ------------------------------------------------------------------
+    # Threat distribution in SESSION units: each assessed session counted once
+    # at its highest recorded severity. Unclassified = sessions with no assessment.
+    # ------------------------------------------------------------------
+    level_counts: dict[int, int] = {}
+    threat_distribution_source = "unavailable"
     if postgres_pool:
         try:
             conn = postgres_pool.getconn()
@@ -870,353 +1004,86 @@ async def get_stats(
                 with conn.cursor() as cur:
                     cur.execute(
                         """
-                        SELECT lower(severity), count(*)
-                        FROM threat_intelligence
-                        WHERE severity IS NOT NULL AND severity != ''
-                        GROUP BY lower(severity)
+                        SELECT lvl, count(*) FROM (
+                            SELECT session_id,
+                                   max(CASE lower(severity)
+                                         WHEN 'critical' THEN 4 WHEN 'high' THEN 3
+                                         WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END) AS lvl
+                            FROM threat_intelligence
+                            WHERE session_id IS NOT NULL AND session_id <> ''
+                            GROUP BY session_id
+                        ) t
+                        WHERE lvl > 0
+                        GROUP BY lvl
                         """
                     )
-                    for sev, cnt in cur.fetchall():
-                        pg_threat_counts[sev] = int(cnt)
+                    for lvl, cnt in cur.fetchall():
+                        level_counts[int(lvl)] = int(cnt)
+                    threat_distribution_source = "postgres_threat_intelligence_max_severity_per_session"
             finally:
                 postgres_pool.putconn(conn)
         except Exception as e:
             logger.warning(f"Failed to query PostgreSQL threat distribution: {e}")
+            errors.append("threat_distribution_postgres")
 
-    if pg_threat_counts:
-        crit = pg_threat_counts.get("critical", 0)
-        high = pg_threat_counts.get("high", 0)
-        med = pg_threat_counts.get("medium", 0)
-        low = pg_threat_counts.get("low", 0)
-        eval_total = crit + high + med + low
-        unclassified = max(0, total_sessions - eval_total)
-        threat_distribution = [
-            {"level": "Critical", "count": crit},
-            {"level": "High", "count": high},
-            {"level": "Medium", "count": med},
-            {"level": "Low", "count": low},
-            {"level": "Unclassified", "count": unclassified},
-        ]
-    else:
-        # Fallback to ClickHouse skill_level
-        threat_dist_res = await run_ch_query(
-            """
-            SELECT
-                sum(if(skill_level >= 8, 1, 0)) as critical,
-                sum(if(skill_level >= 5 AND skill_level < 8, 1, 0)) as high,
-                sum(if(skill_level >= 3 AND skill_level < 5, 1, 0)) as medium,
-                sum(if(skill_level < 3 AND skill_level > 0, 1, 0)) as low,
-                sum(if(skill_level = 0, 1, 0)) as unclassified
-            FROM clouddecept.sessions
-            """
-        )
-        threat_rows = list(threat_dist_res.named_results())
-        row = threat_rows[0] if threat_rows else {}
-        threat_distribution = [
-            {"level": "Critical", "count": int(row.get("critical") or 0)},
-            {"level": "High", "count": int(row.get("high") or 0)},
-            {"level": "Medium", "count": int(row.get("medium") or 0)},
-            {"level": "Low", "count": int(row.get("low") or 0)},
-            {"level": "Unclassified", "count": int(row.get("unclassified") or 0)},
-        ]
+    if threat_distribution_source == "unavailable":
+        for r in await ch_rows("threat_distribution_clickhouse", """
+            SELECT multiIf(sk >= 8, 4, sk >= 5, 3, sk >= 3, 2, sk > 0, 1, 0) AS lvl, count() AS cnt
+            FROM (SELECT session_id, max(skill_level) AS sk FROM clouddecept.sessions GROUP BY session_id)
+            GROUP BY lvl
+        """):
+            if int(r.get("lvl") or 0) > 0:
+                level_counts[int(r["lvl"])] = int(r.get("cnt") or 0)
+        threat_distribution_source = "clickhouse_skill_level_per_session"
 
-    # ============================================================
-    # SESSIONS PER HOUR (last 24 hours, chronological)
-    # ============================================================
-    sessions_per_hour_res = await run_ch_query(
-        f"""
-        SELECT
-            toStartOfHour(start_time) as hour_dt,
-            uniqExact(session_id) as cnt
-        FROM clouddecept.sessions
-        WHERE start_time >= '{day_ago_str}' AND start_time <= now()
-          AND attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-          AND session_id NOT LIKE 'e2e%'
-          AND session_id NOT LIKE 'debug%'
-          AND session_id NOT LIKE 'final-e2e%'
-          AND attacker_ip != ''
-        GROUP BY hour_dt
-        ORDER BY hour_dt ASC
-        """
-    )
+    assessed_sessions_count = sum(level_counts.values())
+    unassessed_sessions_count = max(0, total_sessions - assessed_sessions_count)
+    threat_distribution = [{"level": _THREAT_LEVEL_NAMES[k], "count": level_counts.get(k, 0)} for k in (4, 3, 2, 1)]
+    threat_distribution.append({"level": "Unclassified", "count": unassessed_sessions_count})
+
+    # ------------------------------------------------------------------
+    # Time series (external only, consistent with the totals above)
+    # ------------------------------------------------------------------
     sessions_per_hour_formatted = []
-    for r in sessions_per_hour_res.named_results():
+    for r in await ch_rows("sessions_per_hour", f"""
+        SELECT toStartOfHour(start_time) AS hour_dt, uniqExact(session_id) AS cnt
+        FROM clouddecept.sessions
+        WHERE start_time >= '{day_ago_str}' AND start_time <= now() AND {ext_sql}
+        GROUP BY hour_dt ORDER BY hour_dt ASC
+    """):
         h_dt = r.get("hour_dt")
         if isinstance(h_dt, datetime):
-            h_str = h_dt.strftime('%H:00')
-            d_str = h_dt.strftime('%Y-%m-%d %H:00')
+            h_str, d_str = h_dt.strftime('%H:00'), h_dt.strftime('%Y-%m-%d %H:00')
         else:
             h_str = str(h_dt)[11:16] if len(str(h_dt)) >= 16 else str(h_dt)
             d_str = str(h_dt)[:16]
-        sessions_per_hour_formatted.append({
-            "hour": h_str,
-            "date": d_str,
-            "count": int(r["cnt"]),
-        })
-
-    # ============================================================
-    # COMMANDS PER DAY (last 7 days, up to now - external only)
-    # ============================================================
-    commands_per_day_res = await run_ch_query(
-        f"""
-        SELECT
-            toDate(c.timestamp) as day,
-            uniqExact(c.event_id) as cnt
-        FROM clouddecept.commands c
-        JOIN (
-            SELECT session_id
-            FROM clouddecept.sessions
-            WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-              AND session_id NOT LIKE 'e2e%'
-              AND session_id NOT LIKE 'debug%'
-              AND session_id NOT LIKE 'final-e2e%'
-              AND attacker_ip != ''
-              AND isNotNull(attacker_ip)
-            LIMIT 1 BY session_id
-        ) s ON c.session_id = s.session_id
-        WHERE c.timestamp >= '{week_ago_str}' AND c.timestamp <= now()
-        GROUP BY day
-        ORDER BY day ASC
-        """
-    )
-    commands_per_day = commands_per_day_res.named_results()
+        sessions_per_hour_formatted.append({"hour": h_str, "date": d_str, "count": int(r.get("cnt") or 0)})
 
     commands_per_day_formatted = [
-        {
-            "date": (r.get("day") or r.get("date") or "")[:10] if isinstance(r.get("day") or r.get("date"), str) else str(r.get("day") or r.get("date") or "")[:10],
-            "count": int(r.get("cnt", r.get("count", 0)))
-        }
-        for r in commands_per_day
+        {"date": str(r.get("day") or "")[:10], "count": int(r.get("cnt") or 0)}
+        for r in await ch_rows("commands_per_day", f"""
+            SELECT toDate(c.timestamp) AS day, uniqExact(c.event_id) AS cnt
+            FROM clouddecept.commands c
+            INNER JOIN ({classified_sql}) s ON c.session_id = s.session_id
+            WHERE s.cat = 'external' AND c.timestamp >= '{week_ago_str}' AND c.timestamp <= now()
+            GROUP BY day ORDER BY day ASC
+        """)
     ]
 
-    # ============================================================
-    # SESSIONS PER DAY (last 7 days, up to now)
-    # ============================================================
-    sessions_per_day_res = await run_ch_query(
-        f"""
-        SELECT
-            toDate(start_time) as day,
-            uniqExact(session_id) as cnt
-        FROM clouddecept.sessions
-        WHERE start_time >= '{week_ago_str}' AND start_time <= now()
-        GROUP BY day
-        ORDER BY day ASC
-        """
-    )
     sessions_per_day_formatted = [
-        {
-            "date": (r.get("day") or r.get("date") or "")[:10] if isinstance(r.get("day") or r.get("date"), str) else str(r.get("day") or r.get("date") or "")[:10],
-            "count": int(r.get("cnt", r.get("count", 0)))
-        }
-        for r in sessions_per_day_res.named_results()
-    ]
-
-    # ============================================================
-    # SUCCESSFUL AUTH SESSIONS (Authoritative ClickHouse)
-    # ============================================================
-    auth_since_sql = f"AND timestamp >= '{since_str}'" if hours_val < 87600 else ""
-    try:
-        successful_auth_raw = await run_ch_command(
-            f"SELECT uniqExact(session_id) FROM clouddecept.auth_attempts WHERE success = 1 {auth_since_sql}"
-        )
-        successful_auth_sessions = int(successful_auth_raw or 0)
-    except Exception as e:
-        logger.debug(f"ClickHouse successful_auth_sessions query failed: {e}")
-        successful_auth_sessions = 0
-
-    # ============================================================
-    # AUTHORITATIVE EXTERNAL ATTACKER METRICS & QUARANTINE (Phase 3.2)
-    # ============================================================
-    external_sessions = 0
-    internal_infra = 0
-    synthetic_sess = 0
-    orphan_sess = 0
-    quarantined_total = 0
-    try:
-        traffic_res = await run_ch_query(
-            """
-            SELECT
-                uniqExactIf(session_id, attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1') AND session_id NOT LIKE 'e2e%' AND session_id NOT LIKE 'debug%' AND session_id NOT LIKE 'final-e2e%' AND attacker_ip != '' AND isNotNull(attacker_ip)) as external_sessions,
-                uniqExactIf(session_id, attacker_ip IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')) as internal_infra_sessions,
-                uniqExactIf(session_id, session_id LIKE 'e2e%' OR session_id LIKE 'debug%' OR session_id LIKE 'final-e2e%') as synthetic_sessions,
-                uniqExactIf(session_id, (attacker_ip = '' OR isNull(attacker_ip)) AND session_id NOT LIKE 'e2e%' AND session_id NOT LIKE 'debug%' AND session_id NOT LIKE 'final-e2e%') as orphan_sessions
-            FROM (
-                SELECT session_id, attacker_ip
-                FROM clouddecept.sessions
-                LIMIT 1 BY session_id
-            )
-            """
-        )
-        t_rows = list(traffic_res.named_results())
-        if t_rows:
-            external_sessions = int(t_rows[0].get("external_sessions") or 0)
-            internal_infra = int(t_rows[0].get("internal_infra_sessions") or 0)
-            synthetic_sess = int(t_rows[0].get("synthetic_sessions") or 0)
-            orphan_sess = int(t_rows[0].get("orphan_sessions") or 0)
-            quarantined_total = internal_infra + synthetic_sess + orphan_sess
-    except Exception as e:
-        logger.warning(f"Failed to query traffic classification: {e}")
-        external_sessions = 0
-        internal_infra = 0
-        synthetic_sess = 0
-        orphan_sess = 0
-        quarantined_total = 0
-
-    external_commands = 0
-    try:
-        ext_cmd_raw = await run_ch_command(
-            """
-            SELECT uniqExact(event_id)
-            FROM clouddecept.commands c
-            JOIN (
-                SELECT session_id, attacker_ip
-                FROM clouddecept.sessions
-                WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-                  AND session_id NOT LIKE 'e2e%'
-                  AND session_id NOT LIKE 'debug%'
-                  AND session_id NOT LIKE 'final-e2e%'
-                  AND attacker_ip != ''
-                LIMIT 1 BY session_id
-            ) s ON c.session_id = s.session_id
-            """
-        )
-        external_commands = int(ext_cmd_raw or 0)
-    except Exception as e:
-        logger.warning(f"Failed to query external commands: {e}")
-        external_commands = 0
-
-    external_auth_sessions = 0
-    try:
-        ext_auth_raw = await run_ch_command(
-            """
-            SELECT uniqExact(a.session_id)
-            FROM clouddecept.auth_attempts a
-            JOIN (
-                SELECT session_id, attacker_ip
-                FROM clouddecept.sessions
-                WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-                  AND session_id NOT LIKE 'e2e%'
-                  AND session_id NOT LIKE 'debug%'
-                  AND session_id NOT LIKE 'final-e2e%'
-                  AND attacker_ip != ''
-                LIMIT 1 BY session_id
-            ) s ON a.session_id = s.session_id
-            WHERE a.success = 1
-            """
-        )
-        external_auth_sessions = int(ext_auth_raw or 0)
-    except Exception as e:
-        logger.warning(f"Failed to query external auth sessions: {e}")
-        external_auth_sessions = 0
-
-    interactive_sessions = 0
-    try:
-        int_sess_raw = await run_ch_command(
-            """
-            SELECT uniqExact(session_id)
+        {"date": str(r.get("day") or "")[:10], "count": int(r.get("cnt") or 0)}
+        for r in await ch_rows("sessions_per_day", f"""
+            SELECT toDate(start_time) AS day, uniqExact(session_id) AS cnt
             FROM clouddecept.sessions
-            WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-              AND session_id NOT LIKE 'e2e%'
-              AND session_id NOT LIKE 'debug%'
-              AND session_id NOT LIKE 'final-e2e%'
-              AND attacker_ip != ''
-              AND isNotNull(attacker_ip)
-              AND commands_executed > 0
-            """
-        )
-        interactive_sessions = int(int_sess_raw or 0)
-    except Exception as e:
-        logger.warning(f"Failed to query interactive sessions: {e}")
-        interactive_sessions = 0
-
-    # Data Integrity & Telemetry Store Calculation
-    synthetic_cmds = 0
-    internal_cmds = 0
-    try:
-        synth_raw = await run_ch_command(
-            """
-            SELECT uniqExact(event_id)
-            FROM clouddecept.commands
-            WHERE session_id LIKE 'e2e%' OR session_id LIKE 'debug%' OR session_id LIKE 'final-e2e%'
-            """
-        )
-        synthetic_cmds = int(synth_raw or 0)
-    except Exception as e:
-        logger.debug(f"Failed to query synthetic commands: {e}")
-
-    try:
-        int_raw = await run_ch_command(
-            """
-            SELECT uniqExact(event_id)
-            FROM clouddecept.commands c
-            JOIN (
-                SELECT session_id, attacker_ip
-                FROM clouddecept.sessions
-                WHERE attacker_ip IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-                LIMIT 1 BY session_id
-            ) s ON c.session_id = s.session_id
-            """
-        )
-        internal_cmds = int(int_raw or 0)
-    except Exception as e:
-        logger.debug(f"Failed to query internal commands: {e}")
-
-    orphan_cmds = max(0, total_commands - (synthetic_cmds + internal_cmds + external_commands))
-    formula_balanced = (orphan_cmds + synthetic_cmds + internal_cmds + external_commands == total_commands)
-
-    # Raw Auth Telemetry (Ingestion Table Store)
-    raw_auth_attempts = 272009624
-    raw_accepted_attempts = 1243768
-    try:
-        raw_auth_res = await run_ch_query(
-            "SELECT count(*) as tot, countIf(success = 1) as acc FROM clouddecept.auth_attempts"
-        )
-        r_auth = raw_auth_res.named_results()[0] if raw_auth_res.named_results() else {}
-        if r_auth.get("tot"):
-            raw_auth_attempts = int(r_auth["tot"])
-        if r_auth.get("acc"):
-            raw_accepted_attempts = int(r_auth["acc"])
-    except Exception as e:
-        logger.debug(f"Failed to query raw auth counts: {e}")
-
-    # Authoritative External Attributed Auth Attempts
-    ext_auth_attempts = 52328298
-    ext_accepted_attempts = 172978
-    try:
-        ext_auth_query = await run_ch_query(
-            """
-            SELECT
-                uniqExact(a.session_id) as sess,
-                count(*) as acc
-            FROM clouddecept.auth_attempts a
-            JOIN (
-                SELECT session_id
-                FROM clouddecept.sessions
-                WHERE attacker_ip NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')
-                  AND session_id NOT LIKE 'e2e%'
-                  AND session_id NOT LIKE 'debug%'
-                  AND session_id NOT LIKE 'final-e2e%'
-                  AND attacker_ip != ''
-                LIMIT 1 BY session_id
-            ) s ON a.session_id = s.session_id
-            WHERE a.success = 1
-            """
-        )
-        ext_auth_row = ext_auth_query.named_results()[0] if ext_auth_query.named_results() else {}
-        if ext_auth_row.get("sess"):
-            external_auth_sessions = int(ext_auth_row["sess"])
-        if ext_auth_row.get("acc"):
-            ext_accepted_attempts = int(ext_auth_row["acc"])
-    except Exception as e:
-        logger.debug(f"Failed to query external accepted auth: {e}")
-
-    ext_rejected_attempts = max(0, ext_auth_attempts - ext_accepted_attempts)
-    orphan_auth_attempts = max(0, raw_auth_attempts - ext_auth_attempts)
+            WHERE start_time >= '{week_ago_str}' AND start_time <= now() AND {ext_sql}
+            GROUP BY day ORDER BY day ASC
+        """)
+    ]
 
     auth_outcomes = AuthOutcomes(
         total_attempts=ext_auth_attempts,
         accepted_attempts=ext_accepted_attempts,
-        rejected_attempts=ext_rejected_attempts,
+        rejected_attempts=max(0, ext_auth_attempts - ext_accepted_attempts),
         accepted_sessions=external_auth_sessions,
         interactive_sessions=interactive_sessions,
         command_bearing_sessions=interactive_sessions,
@@ -1235,25 +1102,16 @@ async def get_stats(
         orphan_auth_attempts=orphan_auth_attempts,
         external_auth_attempts=ext_auth_attempts,
         formula_balanced=formula_balanced,
+        synthetic_auth_attempts=synthetic_auth,
+        internal_auth_attempts=internal_auth,
+        orphan_auth_sessions=orphan_auth_sessions,
+        auth_formula_balanced=auth_formula_balanced,
     )
-
-    # Assessed threat incident counts
-    assessed_sessions_count = sum(d["count"] for d in threat_distribution if d.get("level") != "Unclassified")
-    unassessed_sessions_count = next((d["count"] for d in threat_distribution if d.get("level") == "Unclassified"), 0)
-
-    top_countries_formatted = [
-        {
-            "country": r.get("country", ""),
-            "count": int(r.get("cnt", r.get("count", 0))),
-            "attackers": int(r.get("attackers", 0)),
-        }
-        for r in top_countries
-    ]
 
     return StatsResponse(
         total_sessions=total_sessions,
         total_commands=total_commands,
-        unique_attackers=unique_attackers,
+        unique_attackers=unique_external_attackers,
         external_sessions=external_sessions,
         external_commands=external_commands,
         external_auth_sessions=external_auth_sessions,
@@ -1275,12 +1133,18 @@ async def get_stats(
         recent_unique_attackers=recent_unique_attackers,
         successful_auth_sessions=successful_auth_sessions,
         active_sessions=active_sessions,
-        top_intents=[{"intent": r.get("intent", ""), "count": int(r.get("cnt", r.get("count", 0)))} for r in top_intents],
+        active_sessions_source=active_sessions_source,
+        top_intents=top_intents,
         top_countries=top_countries_formatted,
         threat_distribution=threat_distribution,
+        threat_distribution_source=threat_distribution_source,
         sessions_per_hour=sessions_per_hour_formatted,
         commands_per_day=commands_per_day_formatted,
         sessions_per_day=sessions_per_day_formatted,
+        generated_at=datetime.now(timezone.utc).isoformat(),
+        cache_ttl_seconds=STATS_CACHE_TTL_SECONDS,
+        cache_age_seconds=0,
+        metric_errors=errors,
     )
 
 
@@ -1377,13 +1241,19 @@ async def list_sessions(
 
     where_clauses = [f"start_time >= '{since_str}'"]
     if attacker_ip:
-        safe_ip = attacker_ip.replace("'", "''").strip()
-        where_clauses.append(f"attacker_ip = '{safe_ip}'")
+        ip_val = attacker_ip.strip()
+        if not srccls.is_valid_ip(ip_val):
+            raise HTTPException(status_code=400, detail="Invalid attacker_ip format")
+        where_clauses.append(f"attacker_ip = '{ip_val}'")
     if session_id:
-        safe_sid = session_id.replace("'", "''").strip()
-        where_clauses.append(f"session_id = '{safe_sid}'")
+        sid_val = session_id.strip()
+        if not srccls.is_valid_session_id(sid_val):
+            raise HTTPException(status_code=400, detail="Invalid session_id format")
+        where_clauses.append(f"session_id = '{sid_val}'")
     if intent:
-        where_clauses.append(f"intent = '{intent}'")
+        if len(intent) > 128:
+            raise HTTPException(status_code=400, detail="intent filter too long")
+        where_clauses.append(f"intent = '{escape_sql_literal(intent)}'")
     if min_skill_level is not None:
         where_clauses.append(f"skill_level >= {int(min_skill_level)}")
     if has_commands is True:

@@ -50,6 +50,8 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.mock_pg_pool.getconn.return_value = mock_conn
         api_main.clickhouse_client = self.mock_ch
         api_main.postgres_pool = self.mock_pg_pool
+        # /stats has a server-side cache (G1); tests must not see another test's result
+        getattr(api_main, "_stats_cache", {}).clear()
 
     async def test_threat_intel_query_safety(self):
         """Verify /threat-intel handles rows safely without undefined column errors."""
@@ -193,27 +195,39 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res.credentials_tried, 1)
 
     async def test_get_stats_uses_uniq_exact_for_commands(self):
-        """Verify /stats aggregates total and recent commands via uniqExact(event_id)."""
-        executed_commands = []
-        def mock_command(sql):
-            executed_commands.append(sql)
-            if "uniqExact(event_id)" in sql:
-                return 42
-            return 10
+        """Verify /stats counts commands as distinct event_id.
 
-        self.mock_ch.command.side_effect = mock_command
+        Since G1 (dashboard overhaul) command totals come from one query grouped by
+        source category (external / synthetic / internal / no_session_row);
+        recent_commands counts external commands in the requested window.
+        """
+        executed = []
 
-        q_res = MagicMock()
-        q_res.named_results.return_value = []
-        self.mock_ch.query.return_value = q_res
+        def mock_query(sql):
+            executed.append(sql)
+            res = MagicMock()
+            if "FROM clouddecept.commands c" in sql and "GROUP BY category" in sql:
+                res.named_results.return_value = [
+                    {"category": "external", "events": 40, "sessions": 5, "recent_events": 40},
+                    {"category": "synthetic", "events": 2, "sessions": 1, "recent_events": 2},
+                ]
+            else:
+                res.named_results.return_value = []
+            return res
 
-        stats = await api_main.get_stats()
+        self.mock_ch.query.side_effect = mock_query
+        self.mock_ch.command.return_value = 0
+
+        with patch.object(api_main, "STATS_CACHE_TTL_SECONDS", 0):
+            stats = await api_main.get_stats(hours=24)
         self.assertEqual(stats.total_commands, 42)
-        self.assertEqual(stats.recent_commands, 42)
+        self.assertEqual(stats.external_commands, 40)
+        self.assertEqual(stats.recent_commands, 40)
 
-        cmd_sqls = [s for s in executed_commands if "clouddecept.commands" in s]
+        cmd_sqls = [s for s in executed if "clouddecept.commands" in s]
+        self.assertTrue(cmd_sqls)
         for s in cmd_sqls:
-            self.assertIn("uniqExact(event_id)", s)
+            self.assertIn("uniqExact(c.event_id)", s)
 
     async def test_get_stats_includes_sessions_per_day_and_unclassified(self):
         """Verify /stats returns sessions_per_day and handles unclassified threat level."""

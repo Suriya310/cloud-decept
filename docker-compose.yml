@@ -10,8 +10,8 @@ services:
     container_name: clouddecept-clickhouse
     restart: unless-stopped
     ports:
-      - "8123:8123"
-      - "9000:9000"
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
     environment:
       CLICKHOUSE_DB: clouddecept
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
@@ -59,8 +59,14 @@ services:
     container_name: clouddecept-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+      - "127.0.0.1:6379:6379"
+    # Finding A: noeviction (never silently drop stream keys / consumer groups);
+    # streams are bounded by approximate MAXLEN on every XADD instead.
+    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy noeviction
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
     volumes:
       - redis_data:/data
     healthcheck:
@@ -69,6 +75,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     networks:
       - clouddecept-network
 
@@ -104,6 +115,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     networks:
       - clouddecept-network
 
@@ -302,6 +318,11 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     networks:
       - clouddecept-network
 

@@ -43,6 +43,48 @@ from backend.schemas.events import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("event-collector")
 
+# Finding A: Redis Streams must be bounded. With maxmemory-policy noeviction an
+# unbounded stream eventually makes every XADD fail; with an LRU policy Redis
+# evicts whole stream keys (and their consumer groups / PEL). Approximate MAXLEN
+# trimming keeps memory flat. Each cap must stay well above the worst expected
+# consumer lag, because trimming removes the oldest entries whether or not they
+# have been read. Override per stream with REDIS_STREAM_MAXLEN_<SUFFIX>, e.g.
+# REDIS_STREAM_MAXLEN_SESSIONS=500000.
+DEFAULT_STREAM_MAXLEN = 50_000
+STREAM_MAXLEN = {
+    StreamNames.SESSION_EVENTS: 300_000,
+    StreamNames.AUTH_EVENTS: 300_000,
+    StreamNames.COMMAND_EVENTS: 100_000,
+    StreamNames.CLOUD_API_EVENTS: 50_000,
+    StreamNames.FILE_EVENTS: 50_000,
+    StreamNames.NETWORK_EVENTS: 50_000,
+    StreamNames.HONEYPOT_EVENTS: 50_000,
+}
+
+# Minimum seconds between repeated NOGROUP recovery warnings for one stream.
+NOGROUP_LOG_INTERVAL_SEC = 60.0
+
+
+def stream_maxlen(stream: str) -> int:
+    """Return the approximate MAXLEN cap for a stream (env override wins)."""
+    suffix = stream.split(":")[-1].upper()
+    override = os.getenv(f"REDIS_STREAM_MAXLEN_{suffix}")
+    if override:
+        try:
+            value = int(override)
+            if value > 0:
+                return value
+        except ValueError:
+            pass
+        logger.warning(f"Ignoring invalid REDIS_STREAM_MAXLEN_{suffix}={override!r}")
+    return STREAM_MAXLEN.get(stream, DEFAULT_STREAM_MAXLEN)
+
+
+def _is_redis_response_error(exc: Exception) -> bool:
+    """isinstance check that tolerates a mocked redis module in unit tests."""
+    response_error = getattr(redis, "ResponseError", None)
+    return isinstance(response_error, type) and isinstance(exc, response_error)
+
 
 class EventCollector:
     """Main event collector managing Redis Streams and ClickHouse sync"""
@@ -63,6 +105,7 @@ class EventCollector:
         self._clickhouse_lock: Optional[asyncio.Lock] = None
         self._autoclaim_cursors: dict[str, str] = {}
         self._ended_sessions: dict[str, dict] = {}
+        self._nogroup_last_log: dict[str, float] = {}
 
     @property
     def clickhouse_lock(self) -> asyncio.Lock:
@@ -158,8 +201,13 @@ class EventCollector:
         # Serialize to JSON
         event_data = envelope.model_dump_json()
 
-        # Publish to stream
-        msg_id = await self.redis.xadd(stream_name, {"data": event_data})
+        # Publish to stream (bounded: approximate MAXLEN trimming, see STREAM_MAXLEN)
+        msg_id = await self.redis.xadd(
+            stream_name,
+            {"data": event_data},
+            maxlen=stream_maxlen(stream_name),
+            approximate=True,
+        )
         logger.info(f"XADD success: stream={stream_name} msg_id={msg_id} event_id={event.event_id}")
 
         # Maintain real-time active sessions set in Redis
@@ -226,9 +274,41 @@ class EventCollector:
                         # IMPORTANT: Do NOT add msg_id to message_ids - we want it to stay in PEL
                         # so it can be inspected/redelivered. ACKing unparseable messages loses them.
             return events, message_ids
-        except redis.ResponseError as e:
-            logger.error(f"Error consuming from {stream}: {e}")
-            return [], []
+        except Exception as e:
+            if "NOGROUP" in str(e):
+                # The stream key or its consumer group disappeared (e.g. evicted by
+                # Redis). Recreate it instead of failing on every poll forever.
+                await self._recover_missing_group(stream, group)
+                return [], []
+            if _is_redis_response_error(e):
+                logger.error(f"Error consuming from {stream}: {e}")
+                return [], []
+            raise
+
+    async def _recover_missing_group(self, stream: str, group: str) -> None:
+        """Recreate a consumer group that vanished at runtime.
+
+        Uses id="0" (same as startup) so entries already in a recreated stream are
+        still persisted. If only the group was lost while the stream survived,
+        already-persisted entries are delivered again (at-least-once; ClickHouse
+        consumers deduplicate logically by event_id). Warnings are rate-limited.
+        """
+        try:
+            await self.redis.xgroup_create(stream, group, id="0", mkstream=True)
+            outcome = "recreated"
+        except Exception as e:
+            if "BUSYGROUP" in str(e):
+                outcome = "already present"
+            else:
+                outcome = f"recreate failed: {e}"
+
+        now = asyncio.get_running_loop().time()
+        last = self._nogroup_last_log.get(stream)
+        if last is None or now - last >= NOGROUP_LOG_INTERVAL_SEC:
+            self._nogroup_last_log[stream] = now
+            logger.warning(
+                f"NOGROUP on {stream} for group {group}: consumer group {outcome} (id=0)"
+            )
 
     async def _init_clickhouse(self):
         """Initialize ClickHouse connection and create tables if needed"""
@@ -744,7 +824,8 @@ class EventCollector:
 
         failed_ids = []
         try:
-            await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *message_ids)
+            acked = await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *message_ids)
+            self._check_ack_count(stream, acked, len(message_ids))
             logger.debug(f"ACKed {len(message_ids)} messages from {stream}")
             return True
         except Exception as e:
@@ -760,7 +841,8 @@ class EventCollector:
             )
             await asyncio.sleep(delay)
             try:
-                await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *failed_ids)
+                acked = await self.redis.xack(stream, ConsumerGroups.EVENT_COLLECTOR, *failed_ids)
+                self._check_ack_count(stream, acked, len(failed_ids))
                 logger.debug(f"Retry ACKed {len(failed_ids)} messages from {stream}")
                 return True
             except Exception as e:
@@ -771,6 +853,20 @@ class EventCollector:
             f"they will remain in PEL and may be reclaimed by XAUTOCLAIM"
         )
         return False
+
+    @staticmethod
+    def _check_ack_count(stream: str, acked: Any, expected: int) -> None:
+        """Surface silent partial/zero acknowledgements (XACK audit, Section S).
+
+        XACK returns how many IDs were actually removed from the PEL. A smaller
+        number means IDs were already acked, the group was recreated, or the call
+        targeted the wrong key/group - previously this failed silently.
+        """
+        if isinstance(acked, int) and not isinstance(acked, bool) and acked < expected:
+            logger.warning(
+                f"XACK on {stream} acknowledged {acked}/{expected} messages; "
+                f"{expected - acked} were not in the {ConsumerGroups.EVENT_COLLECTOR} PEL"
+            )
 
     async def _consumer_loop(self):
         """Background task that consumes from Redis streams and writes to ClickHouse.

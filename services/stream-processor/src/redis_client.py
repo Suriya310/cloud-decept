@@ -3,6 +3,7 @@ Redis client wrapper for Stream Processor.
 Provides high-level stream operations with consumer group support.
 """
 
+import asyncio
 import json
 import logging
 import socket
@@ -15,6 +16,9 @@ from src.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Minimum seconds between repeated NOGROUP recovery warnings for one stream.
+NOGROUP_LOG_INTERVAL_SEC = 60.0
+
 
 class RedisClient:
     """Async Redis client with stream consumer group support."""
@@ -22,6 +26,7 @@ class RedisClient:
     def __init__(self):
         self.redis: Optional[redis.Redis] = None
         self.consumer_name = settings.consumer_name or f"stream-processor-{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
+        self._nogroup_last_log: Dict[str, float] = {}
 
     async def connect(self) -> None:
         """Initialize Redis connection."""
@@ -103,8 +108,34 @@ class RedisClient:
             return messages
 
         except Exception as e:
+            if "NOGROUP" in str(e):
+                await self._recover_missing_group(stream)
+                return []
             logger.error(f"Error reading from {stream}: {e}")
             return []
+
+    async def _recover_missing_group(self, stream: str) -> None:
+        """Recreate a consumer group that vanished at runtime (e.g. Redis eviction).
+
+        Uses the configured start id (default "$", new events only) so recovery
+        never replays a historical backlog into the AI pipeline. Rate-limited log.
+        """
+        try:
+            await self.redis.xgroup_create(
+                stream, settings.consumer_group, id=settings.from_id, mkstream=True
+            )
+            outcome = "recreated"
+        except Exception as e:
+            outcome = "already present" if "BUSYGROUP" in str(e) else f"recreate failed: {e}"
+
+        now = asyncio.get_running_loop().time()
+        last = self._nogroup_last_log.get(stream)
+        if last is None or now - last >= NOGROUP_LOG_INTERVAL_SEC:
+            self._nogroup_last_log[stream] = now
+            logger.warning(
+                f"NOGROUP on {stream} for group {settings.consumer_group}: "
+                f"consumer group {outcome} (id={settings.from_id})"
+            )
 
     async def ack(self, stream: str, message_ids: List[str]) -> int:
         """Acknowledge processed messages."""
@@ -113,6 +144,11 @@ class RedisClient:
 
         try:
             count = await self.redis.xack(stream, settings.consumer_group, *message_ids)
+            if isinstance(count, int) and not isinstance(count, bool) and count < len(message_ids):
+                logger.warning(
+                    f"XACK on {stream} acknowledged {count}/{len(message_ids)} messages; "
+                    f"{len(message_ids) - count} were not in the {settings.consumer_group} PEL"
+                )
             logger.debug(f"ACKed {count} messages from {stream}")
             return count
         except Exception as e:
@@ -131,7 +167,12 @@ class RedisClient:
             envelope = {
                 "data": json.dumps(event_data, default=str),
             }
-            msg_id = await self.redis.xadd(stream, envelope)
+            msg_id = await self.redis.xadd(
+                stream,
+                envelope,
+                maxlen=getattr(settings, "output_stream_maxlen", 10000),
+                approximate=True,
+            )
             return msg_id
         except Exception as e:
             logger.error(f"Failed to publish to {stream}: {e}")

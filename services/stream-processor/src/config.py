@@ -63,6 +63,11 @@ class Settings(BaseSettings):
 
     consumer_group: str = "ai_processor"
 
+    # Finding A: approximate MAXLEN cap for streams this service publishes to
+    # (intent:predictions, threat:intelligence, adaptive:actions). Keeps Redis
+    # memory bounded under maxmemory-policy noeviction.
+    output_stream_maxlen: int = 10000
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

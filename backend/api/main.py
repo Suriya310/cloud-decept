@@ -773,8 +773,24 @@ async def health():
 
 
 STATS_CACHE_TTL_SECONDS = max(0, int(os.getenv("STATS_CACHE_TTL_SECONDS", "60") or 0))
+# A response older than the TTL but younger than this is served immediately while a
+# background refresh runs; older than this, the caller waits for fresh figures.
+STATS_MAX_STALE_SECONDS = max(0, int(os.getenv("STATS_MAX_STALE_SECONDS", "600") or 0))
 _stats_cache: dict[int, tuple[float, "StatsResponse"]] = {}
 _stats_cache_lock = asyncio.Lock()
+_stats_refreshing: dict[int, "asyncio.Task"] = {}
+
+
+async def _refresh_stats_cache(hours_val: int) -> "StatsResponse":
+    result = await _compute_stats(hours_val)
+    # Do not cache a response whose metrics partly failed; the next call retries.
+    if not result.metric_errors:
+        _stats_cache[hours_val] = (time.monotonic(), result)
+    return result
+
+
+def _cached_stats_copy(entry: tuple[float, "StatsResponse"]) -> "StatsResponse":
+    return entry[1].model_copy(update={"cache_age_seconds": int(time.monotonic() - entry[0])})
 
 _THREAT_LEVEL_NAMES = {4: "Critical", 3: "High", 2: "Medium", 1: "Low"}
 
@@ -797,17 +813,20 @@ async def get_stats(
         return await _compute_stats(hours_val)
 
     cached = _stats_cache.get(hours_val)
-    if cached and (time.monotonic() - cached[0]) < STATS_CACHE_TTL_SECONDS:
-        return cached[1].model_copy(update={"cache_age_seconds": int(time.monotonic() - cached[0])})
+    if cached:
+        age = time.monotonic() - cached[0]
+        if age < STATS_CACHE_TTL_SECONDS:
+            return _cached_stats_copy(cached)
+        if age < max(STATS_MAX_STALE_SECONDS, STATS_CACHE_TTL_SECONDS):
+            task = _stats_refreshing.get(hours_val)
+            if task is None or task.done():
+                _stats_refreshing[hours_val] = asyncio.create_task(_refresh_stats_cache(hours_val))
+            return _cached_stats_copy(cached)
     async with _stats_cache_lock:
         cached = _stats_cache.get(hours_val)
         if cached and (time.monotonic() - cached[0]) < STATS_CACHE_TTL_SECONDS:
-            return cached[1].model_copy(update={"cache_age_seconds": int(time.monotonic() - cached[0])})
-        result = await _compute_stats(hours_val)
-        # Do not cache a response whose metrics partly failed; the next call retries.
-        if not result.metric_errors:
-            _stats_cache[hours_val] = (time.monotonic(), result)
-        return result
+            return _cached_stats_copy(cached)
+        return await _refresh_stats_cache(hours_val)
 
 
 async def _compute_stats(hours_val: int) -> "StatsResponse":
@@ -852,7 +871,10 @@ async def _compute_stats(hours_val: int) -> "StatsResponse":
             uniqExactIf(attacker_ip, cat = 'external') AS external_attackers,
             uniqExactIf(session_id, cat = 'external' AND start_time >= '{since_str}') AS recent_external_sessions,
             uniqExactIf(attacker_ip, cat = 'external' AND start_time >= '{since_str}') AS recent_external_attackers
-        FROM (SELECT session_id, attacker_ip, start_time, {cat_sql} AS cat FROM clouddecept.sessions)
+        FROM (
+            SELECT session_id, attacker_ip, start_time, {cat_sql} AS cat
+            FROM ({srccls.deduplicated_sessions_subquery()})
+        )
     """)
     sr = sess_rows[0] if sess_rows else {}
     total_sessions = int(sr.get("total_sessions") or 0)

@@ -163,6 +163,7 @@ class FakeCH:
 class TestStatsComputation(unittest.TestCase):
     def setUp(self):
         api_main._stats_cache.clear()
+        api_main._stats_refreshing.clear()
 
     def _compute(self, ch):
         with patch.object(api_main, "run_ch_query", side_effect=ch.query), \
@@ -206,10 +207,13 @@ class TestStatsComputation(unittest.TestCase):
     def test_every_attacker_metric_uses_the_shared_classifier(self):
         ch = FakeCH()
         self._compute(ch)
-        cat_sql = srccls.session_category_sql()
+        ext_sql = srccls.external_condition_sql()
         for marker in ("GROUP BY intent_norm", "GROUP BY country", "GROUP BY hour_dt", "toDate(start_time) AS day"):
             sql = next(s for s in ch.seen if marker in s)
-            self.assertIn(cat_sql, sql, marker)
+            self.assertIn(ext_sql, sql, marker)
+        totals_sql = next(s for s in ch.seen if "AS recent_external_attackers" in s)
+        self.assertIn(srccls.session_category_sql(), totals_sql)
+        self.assertIn("GROUP BY session_id", totals_sql)  # classified once per session, not per duplicate row
         # the old partial exclusion list is gone
         self.assertFalse(any("NOT IN ('172.18.0.1', '129.146.167.2', '127.0.0.1')" in s for s in ch.seen))
 
@@ -237,6 +241,34 @@ class TestStatsComputation(unittest.TestCase):
         self.assertEqual(len(ch.seen), n)  # no new queries
         self.assertEqual(first.generated_at, second.generated_at)
         self.assertEqual(second.cache_ttl_seconds, 60)
+
+    def test_stale_cache_is_served_while_refreshing(self):
+        ch = FakeCH()
+        old = api_main.StatsResponse(total_sessions=1, total_commands=1, unique_attackers=1, recent_sessions=1,
+                                     recent_commands=1, recent_unique_attackers=1, active_sessions=0, top_intents=[],
+                                     top_countries=[], threat_distribution=[], sessions_per_hour=[],
+                                     commands_per_day=[], generated_at="old")
+        import time as _t
+        api_main._stats_cache[24] = (_t.monotonic() - 120, old)
+        api_main._stats_refreshing.clear()
+
+        async def call():
+            res = await api_main.get_stats(hours=24)
+            started = 24 in api_main._stats_refreshing
+            await api_main._stats_refreshing[24]
+            return res, started
+
+        with patch.object(api_main, "run_ch_query", side_effect=ch.query), \
+             patch.object(api_main, "run_ch_command", side_effect=ch.command), \
+             patch.object(api_main, "postgres_pool", None), \
+             patch.object(api_main, "redis_client", None), \
+             patch.object(api_main, "STATS_CACHE_TTL_SECONDS", 60), \
+             patch.object(api_main, "STATS_MAX_STALE_SECONDS", 600):
+            res, started = run(call())
+        self.assertEqual(res.generated_at, "old")          # answered immediately from cache
+        self.assertGreaterEqual(res.cache_age_seconds, 120)  # and says how old it is
+        self.assertTrue(started)
+        self.assertNotEqual(api_main._stats_cache[24][1].generated_at, "old")  # refreshed in background
 
     def test_active_sessions_source_is_labelled(self):
         res = self._compute(FakeCH())

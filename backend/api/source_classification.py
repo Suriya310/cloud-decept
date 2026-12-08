@@ -126,26 +126,53 @@ def synthetic_prefix_sql(sid_col: str = "session_id") -> str:
 
 
 def session_category_sql(ip_col: str = "attacker_ip", sid_col: str = "session_id") -> str:
-    """multiIf expression yielding 'synthetic' | 'orphan' | 'internal' | 'external'."""
+    """Expression yielding 'synthetic' | 'orphan' | 'internal' | 'external' (see module docstring)."""
+    return f"if({synthetic_prefix_sql(sid_col)}, 'synthetic', {ip_category_sql(ip_col)})"
+
+
+def ip_category_sql(ip_col: str = "attacker_ip") -> str:
+    """IP-only part of the classifier: 'synthetic' (RFC 5737) | 'orphan' | 'internal' | 'external'."""
     hosts = known_host_ips()
     host_sql = f" OR {ip_col} IN ({', '.join(repr(h) for h in hosts)})" if hosts else ""
     return (
         "multiIf("
-        f"{synthetic_prefix_sql(sid_col)} OR ({ip_col} != '' AND {_range_sql(ip_col, DOCUMENTATION_NETWORKS)}), 'synthetic', "
+        f"{ip_col} != '' AND {_range_sql(ip_col, DOCUMENTATION_NETWORKS)}, 'synthetic', "
         f"{ip_col} = '' OR isNull({ip_col}), 'orphan', "
         f"{_range_sql(ip_col, INTERNAL_NETWORKS)}{host_sql}, 'internal', "
         "'external')"
     )
 
 
+def external_ips_subquery() -> str:
+    """
+    Distinct external source IPs. Classifies ~thousands of distinct IPs instead of
+    millions of rows. Written as an array filter on purpose: with a plain
+    `SELECT ... FROM (SELECT DISTINCT ...) WHERE <ip ranges>` ClickHouse pushes the
+    range predicate into the scan and evaluates it per row (measured 1.18 s vs 0.17 s
+    on 3.4M rows, 2026-12-08).
+    """
+    return (
+        f"SELECT arrayJoin(arrayFilter(ip -> {ip_category_sql('ip')} = 'external', "
+        "groupUniqArray(attacker_ip))) FROM clouddecept.sessions"
+    )
+
+
 def external_condition_sql(ip_col: str = "attacker_ip", sid_col: str = "session_id") -> str:
-    return f"({session_category_sql(ip_col, sid_col)} = 'external')"
+    """Row filter equivalent to session_category_sql(...) = 'external'."""
+    return f"(NOT {synthetic_prefix_sql(sid_col)} AND {ip_col} IN ({external_ips_subquery()}))"
+
+
+def deduplicated_sessions_subquery() -> str:
+    """One row per session_id (the sessions table holds ~15 rows per session)."""
+    return (
+        "SELECT session_id, any(attacker_ip) AS attacker_ip, min(start_time) AS start_time "
+        "FROM clouddecept.sessions GROUP BY session_id"
+    )
 
 
 def classified_sessions_subquery() -> str:
-    """One row per session_id with its category (deduplicates the ~15 rows per session)."""
+    """One row per session_id with its category."""
     return (
-        "SELECT session_id, any(cat) AS cat FROM ("
-        f"SELECT session_id, {session_category_sql()} AS cat FROM clouddecept.sessions"
-        ") GROUP BY session_id"
+        f"SELECT session_id, {session_category_sql()} AS cat "
+        f"FROM ({deduplicated_sessions_subquery()})"
     )

@@ -113,11 +113,16 @@ services:
       context: .
       dockerfile: backend/collector/Dockerfile
     container_name: clouddecept-collector
+    # Let the collector finish its in-flight batch (write + XACK) on stop
+    stop_grace_period: 60s
     restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
       - REDIS_URL=redis://redis:6379
+      # Stable consumer identity across container recreation (no orphaned PEL)
+      - COLLECTOR_CONSUMER_NAME=clickhouse-writer-event-collector
+      - COLLECTOR_SHUTDOWN_DRAIN_SEC=40
       - REDIS_STREAM_MAXLEN=5000
       - LOG_LEVEL=INFO
       - CLICKHOUSE_HOST=clickhouse

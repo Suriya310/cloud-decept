@@ -64,6 +64,30 @@ STREAM_MAXLEN = {
 # Minimum seconds between repeated NOGROUP recovery warnings for one stream.
 NOGROUP_LOG_INTERVAL_SEC = 60.0
 
+# Graceful shutdown: how long close() lets the consumer loop finish its current
+# batch (write + XACK) before cancelling. Keep below the container's
+# stop_grace_period so Docker never SIGKILLs mid-batch.
+DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_SEC = 40.0
+
+
+def shutdown_drain_timeout() -> float:
+    try:
+        value = float(os.getenv("COLLECTOR_SHUTDOWN_DRAIN_SEC", DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_SEC))
+        return value if value > 0 else DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_SEC
+    except ValueError:
+        return DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_SEC
+
+
+def collector_consumer_name() -> str:
+    """Stable consumer identity across container recreation.
+
+    The hostname of a Docker container is its (random) container ID, so a
+    hostname-derived name changes on every recreate. That orphans the previous
+    consumer's pending entries and leaves dead consumers in the group. Compose
+    sets COLLECTOR_CONSUMER_NAME to a fixed value; the hostname is a fallback.
+    """
+    return os.getenv("COLLECTOR_CONSUMER_NAME") or f"clickhouse-writer-{socket.gethostname()}"
+
 
 def stream_maxlen(stream: str) -> int:
     """Return the approximate MAXLEN cap for a stream (env override wins)."""
@@ -152,17 +176,38 @@ class EventCollector:
                 if "BUSYGROUP" not in str(e):
                     logger.warning(f"Could not create group for {stream}: {e}")
 
-    async def close(self):
-        """Close Redis and ClickHouse connections"""
-        self.running = False
+    async def close(self, drain_timeout: Optional[float] = None):
+        """Drain the consumer loop, then close Redis and ClickHouse connections.
 
-        # Cancel consumer task
-        if self.consumer_task:
-            self.consumer_task.cancel()
+        The loop is asked to stop and given time to finish its current batch
+        (ClickHouse write + XACK). Cancelling it immediately could land between
+        the write and the XACK, leaving persisted messages pending; they were
+        then reclaimed by XAUTOCLAIM and written a second time. Cancellation is
+        only the fallback when the drain exceeds drain_timeout.
+        """
+        self.running = False
+        if drain_timeout is None:
+            drain_timeout = shutdown_drain_timeout()
+
+        task = self.consumer_task
+        if task and not task.done():
             try:
-                await self.consumer_task
+                await asyncio.wait_for(asyncio.shield(task), timeout=drain_timeout)
+                logger.info("Consumer loop drained cleanly before shutdown")
+            except asyncio.TimeoutError:
+                logger.warning(
+                    f"Consumer loop did not drain within {drain_timeout}s; cancelling. "
+                    f"An in-flight batch may be redelivered and written again."
+                )
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             except asyncio.CancelledError:
                 pass
+            except Exception as e:
+                logger.error(f"Consumer loop ended with error during shutdown: {e}")
 
         if self.redis:
             await self.redis.close()
@@ -885,9 +930,9 @@ class EventCollector:
             (StreamNames.CLOUD_API_EVENTS, "cloud_api"),
         ]
 
-        # Use stable consumer identity based on hostname (consistent across restarts in Docker)
-        # This preserves the Pending Entries List (PEL) across container restarts
-        self.consumer_name = f"clickhouse-writer-{socket.gethostname()}"
+        # Stable consumer identity (COLLECTOR_CONSUMER_NAME, else hostname) so the PEL
+        # stays owned by the same consumer across container restarts and recreation.
+        self.consumer_name = collector_consumer_name()
         logger.info(f"Consumer name: {self.consumer_name}, group: {ConsumerGroups.EVENT_COLLECTOR}")
 
         # Track when we last ran XAUTOCLAIM to reclaim orphaned messages from previous consumers
@@ -901,6 +946,8 @@ class EventCollector:
 
                 # STEP 1 (High Priority): Always consume fresh incoming events first (">")
                 for stream, stream_type in streams_to_consume:
+                    if not self.running:
+                        break  # shutting down: finish what was already read, read no more
                     events, message_ids = await self.consume_events(
                         stream=stream,
                         group=ConsumerGroups.EVENT_COLLECTOR,
@@ -931,7 +978,7 @@ class EventCollector:
                 # STEP 2 (Background Recovery): Periodically reclaim orphaned messages from dead/old consumers
                 # Strictly bounded per cycle so fresh ingestion is never starved
                 now = asyncio.get_event_loop().time()
-                if now - last_autoclaim >= autoclaim_interval_sec:
+                if self.running and now - last_autoclaim >= autoclaim_interval_sec:
                     last_autoclaim = now
                     await self._reclaim_orphaned_messages(
                         streams_to_consume, self.consumer_name, max_total_reclaimed=100
@@ -1633,4 +1680,7 @@ async def live_events(request: Request):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Bound how long open (e.g. SSE) connections can delay the lifespan shutdown,
+    # so the consumer drain in collector.close() always runs before Docker's
+    # stop_grace_period expires.
+    uvicorn.run(app, host="0.0.0.0", port=8000, timeout_graceful_shutdown=5)

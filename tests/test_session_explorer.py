@@ -236,6 +236,34 @@ class TestExport(unittest.TestCase):
         self.assertEqual(res.headers["X-Exported-Count"], "2")
 
 
+class TestLegacySessionsAuthReconciliation(unittest.TestCase):
+    def test_auth_success_survives_generator_results(self):
+        """clickhouse_connect's named_results() is a generator; reading it twice lost auth successes."""
+        session_row = dict(session_id="fc8fe4601601", start_time=datetime(2026, 12, 8, 17, 16, 42),
+                           end_time=datetime(2026, 12, 8, 17, 16, 43), duration_seconds=1,
+                           attacker_ip="138.226.239.233", country="GB", protocol="ssh", commands_executed=0,
+                           files_transferred=0, credentials_tried=1, intent="", skill_level=0,
+                           disconnection_reason="closed")
+
+        def gen(rows):
+            return SimpleNamespace(named_results=lambda: (r for r in rows))
+
+        async def fake_query(sql):
+            if "FROM clouddecept.auth_attempts" in sql and "GROUP BY session_id" in sql:
+                return gen([{"session_id": "fc8fe4601601", "auth_count": 1, "max_success": 1}])
+            if "FROM clouddecept.commands" in sql:
+                return gen([])
+            return gen([session_row])
+
+        with patch.object(api_main, "run_ch_query", side_effect=fake_query):
+            out = run(api_main.list_sessions(limit=10, offset=0, intent=None, min_skill_level=None, hours=None,
+                                             attacker_ip=None, session_id="fc8fe4601601", has_commands=None,
+                                             auth_success=None, response=None))
+        self.assertEqual(len(out), 1)
+        self.assertIs(out[0].auth_success, True)
+        self.assertEqual(out[0].auth_outcome, "accepted")
+
+
 class TestLegacySessionsPaging(unittest.TestCase):
     def test_limit_applies_to_distinct_sessions_and_total_header_set(self):
         captured = []

@@ -1355,14 +1355,17 @@ async def list_sessions(
             logger.debug(f"Could not batch reconcile command counts: {e}")
 
         try:
-            auth_res = (await run_ch_query(
+            # named_results() is a generator; materialise it because it is read twice below.
+            # (Iterating it twice left auth_success_map empty, so every session with auth
+            # attempts was reported as "rejected" even when a success event existed.)
+            auth_res = list((await run_ch_query(
                 f"""
                 SELECT session_id, uniqExact(event_id) as auth_count, max(success) as max_success
                 FROM clouddecept.auth_attempts
                 WHERE session_id IN ({placeholders})
                 GROUP BY session_id
                 """
-            )).named_results()
+            )).named_results())
             auth_counts = {r["session_id"]: int(r.get("auth_count") or r.get("auth_attempts") or 0) for r in auth_res if r.get("session_id")}
             auth_success_map = {r["session_id"]: bool(int(r.get("max_success") or r.get("auth_success") or 0) == 1) for r in auth_res if r.get("session_id")}
         except Exception as e:

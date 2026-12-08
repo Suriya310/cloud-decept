@@ -475,7 +475,7 @@ export default function AuthenticationForensicsPage() {
                       <td className="py-2.5 px-4 font-bold text-white">
                         {ip !== 'unknown' ? (
                           <Link
-                            href={`/attackers?ip=${encodeURIComponent(ip)}`}
+                            href={`/attackers/${encodeURIComponent(ip)}`}
                             className="text-cyan-300 hover:underline flex items-center gap-1"
                           >
                             <span>{ip}</span>

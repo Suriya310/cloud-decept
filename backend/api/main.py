@@ -719,10 +719,14 @@ class AttackerDetailResponse(BaseModel):
     classified_sessions: int
     unknown_sessions: int
     unclassified_sessions: int
-    max_skill_level: int
+    max_skill_level: Optional[int] = None  # None = no session of this source has a skill score
     primary_intent: str
     recent_sessions: list[SessionSummary] = []
     top_commands: list[dict] = []
+    intent_breakdown: list[dict] = []
+    source_category: str = "external"
+    metric_errors: list[str] = []  # sub-queries that failed; their fields are 0 and must not be trusted
+    classification_note: str = ""
 
 
 class HealthResponse(BaseModel):
@@ -1426,6 +1430,17 @@ async def list_sessions(
 
     return formatted_sessions
 
+
+# Intent values that are NOT a classification (normalised: lower-case, '_' -> ' ', trimmed)
+ATTACKER_UNKNOWN_INTENTS = (
+    "", "unknown", "unknown activity", "unknown - summarization failed", "none",
+    "unclassified", "not classified", "not analyzed", "insufficient evidence",
+)
+ATTACKER_CLASSIFICATION_NOTE = (
+    "classified = at least one row of the session carries a real intent; "
+    "unknown = only 'unknown'-style intents recorded (e.g. 'unknown activity'); "
+    "unclassified = no intent recorded. Most brute-force-only sessions are unknown or unclassified."
+)
 
 _SEVERITY_RANK_NAMES = {4: "critical", 3: "high", 2: "medium", 1: "low"}
 
@@ -3537,9 +3552,18 @@ get_top_attackers = top_attackers
 @app.get("/attackers/{attacker_ip}", response_model=AttackerDetailResponse)
 async def get_attacker_detail(attacker_ip: str):
     """Get comprehensive authoritative metrics and recent sessions for a specific attacker IP"""
-    safe_ip = attacker_ip.replace("'", "''").strip()
+    if not srccls.is_valid_ip(attacker_ip):
+        raise HTTPException(status_code=400, detail="attacker_ip must be a valid IP address")
+    safe_ip = escape_sql_literal(attacker_ip.strip())
+    metric_errors: list[str] = []
 
-    # 1. Authoritative session metrics from clouddecept.sessions
+    # 1. Session metrics, one row per distinct session.
+    # A session counts as "classified" only if at least one of its rows carries a
+    # real intent; "unknown activity" / "unknown" etc. are NOT classifications (H9).
+    # Sessions can have several rows with different intents, so the per-session
+    # intent is taken from the rows that carry a real one, never any(intent).
+    unknown_list = ", ".join(f"'{v}'" for v in ATTACKER_UNKNOWN_INTENTS)
+    norm = "lower(replaceAll(trim(BOTH ' ' FROM intent), '_', ' '))"
     sess_agg_res = await run_ch_query(
         f"""
         SELECT
@@ -3549,14 +3573,10 @@ async def get_attacker_detail(attacker_ip: str):
             min(s.min_t) as first_seen,
             max(s.max_t) as last_seen,
             max(s.max_skill) as max_skill_level,
-            countIf(s.intent != '' AND s.intent != 'unknown') as classified_sessions,
-            countIf(s.intent = 'unknown') as unknown_sessions,
-            countIf(s.intent = '' OR s.intent IS NULL) as unclassified_sessions,
-            if(
-                length(arrayElement(topK(1)(if(s.intent != '' AND s.intent != 'unknown', s.intent, NULL)), 1)) > 0,
-                arrayElement(topK(1)(if(s.intent != '' AND s.intent != 'unknown', s.intent, NULL)), 1),
-                if(countIf(s.intent = 'unknown') > 0, 'unknown', '')
-            ) as primary_intent
+            countIf(s.cls_intent != '') as classified_sessions,
+            countIf(s.cls_intent = '' AND s.has_unknown) as unknown_sessions,
+            countIf(s.cls_intent = '' AND NOT s.has_unknown) as unclassified_sessions,
+            arrayElement(topKIf(1)(s.cls_intent, s.cls_intent != ''), 1) as primary_intent
         FROM (
             SELECT
                 attacker_ip,
@@ -3565,7 +3585,8 @@ async def get_attacker_detail(attacker_ip: str):
                 min(start_time) as min_t,
                 max(start_time) as max_t,
                 max(skill_level) as max_skill,
-                any(intent) as intent
+                anyIf({norm}, {norm} NOT IN ({unknown_list})) as cls_intent,
+                countIf({norm} IN ({unknown_list}) AND {norm} != '') > 0 as has_unknown
             FROM clouddecept.sessions
             WHERE attacker_ip = '{safe_ip}'
             GROUP BY attacker_ip, session_id
@@ -3578,6 +3599,22 @@ async def get_attacker_detail(attacker_ip: str):
         raise HTTPException(status_code=404, detail="Attacker not found")
 
     row = sess_rows[0]
+
+    # Per-intent session counts for the classified sessions (exact, not topK estimates)
+    intent_breakdown: list[dict] = []
+    try:
+        ib_res = await run_ch_query(
+            f"""
+            SELECT cls_intent AS intent, count() AS sessions FROM (
+                SELECT session_id, anyIf({norm}, {norm} NOT IN ({unknown_list})) AS cls_intent
+                FROM clouddecept.sessions WHERE attacker_ip = '{safe_ip}' GROUP BY session_id
+            ) WHERE cls_intent != '' GROUP BY cls_intent ORDER BY sessions DESC LIMIT 20
+            """
+        )
+        intent_breakdown = [{"intent": r["intent"], "sessions": int(r["sessions"])} for r in ib_res.named_results()]
+    except Exception as e:
+        logger.warning(f"Intent breakdown failed for attacker {attacker_ip}: {e}")
+        metric_errors.append("intent_breakdown")
 
     # 2. Authoritative commands metrics
     total_commands = 0
@@ -3598,7 +3635,8 @@ async def get_attacker_detail(attacker_ip: str):
             total_commands = int(cmd_rows[0].get("total_commands") or 0)
             sessions_with_commands = int(cmd_rows[0].get("sessions_with_commands") or 0)
     except Exception as e:
-        logger.debug(f"Could not fetch commands for attacker {safe_ip}: {e}")
+        logger.warning(f"Command metrics failed for attacker {attacker_ip}: {e}")
+        metric_errors.append("commands")
 
     # 3. Authoritative auth metrics
     total_auth_attempts = 0
@@ -3622,7 +3660,8 @@ async def get_attacker_detail(attacker_ip: str):
             successful_auth_attempts = int(auth_rows[0].get("succ_auth") or 0)
             sessions_with_successful_auth = int(auth_rows[0].get("succ_sessions") or 0)
     except Exception as e:
-        logger.debug(f"Could not fetch auth for attacker {safe_ip}: {e}")
+        logger.warning(f"Auth metrics failed for attacker {attacker_ip}: {e}")
+        metric_errors.append("auth")
 
     # 4. Fetch recent sessions for this attacker (up to 20)
     recent_sessions_res = await run_ch_query(
@@ -3655,8 +3694,9 @@ async def get_attacker_detail(attacker_ip: str):
                 """
             )).named_results()
             cmd_counts = {r["session_id"]: int(r["cmd_count"]) for r in c_res}
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"Recent-session command counts failed for attacker {attacker_ip}: {e}")
+            metric_errors.append("recent_session_command_counts")
 
     formatted_recent = []
     for s_dict in consolidated_recent:
@@ -3697,7 +3737,8 @@ async def get_attacker_detail(attacker_ip: str):
             for r in top_cmd_res.named_results()
         ]
     except Exception as e:
-        logger.debug(f"Could not fetch top commands for attacker {safe_ip}: {e}")
+        logger.warning(f"Top commands failed for attacker {attacker_ip}: {e}")
+        metric_errors.append("top_commands")
 
     return AttackerDetailResponse(
         attacker_ip=row["attacker_ip"],
@@ -3714,10 +3755,14 @@ async def get_attacker_detail(attacker_ip: str):
         classified_sessions=int(row.get("classified_sessions") or 0),
         unknown_sessions=int(row.get("unknown_sessions") or 0),
         unclassified_sessions=int(row.get("unclassified_sessions") or 0),
-        max_skill_level=int(row.get("max_skill_level") or 0),
+        max_skill_level=int(row["max_skill_level"]) if row.get("max_skill_level") else None,
         primary_intent=row.get("primary_intent") or "",
         recent_sessions=formatted_recent,
         top_commands=top_commands,
+        intent_breakdown=intent_breakdown,
+        source_category=srccls.classify_source(attacker_ip, ""),
+        metric_errors=metric_errors,
+        classification_note=ATTACKER_CLASSIFICATION_NOTE,
     )
 
 

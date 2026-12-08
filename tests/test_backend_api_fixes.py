@@ -1163,7 +1163,7 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
 
         def mock_query(sql):
             s = str(sql)
-            if "countIf(s.intent" in s:
+            if "countIf(s.cls_intent" in s:  # G4: per-session intent from real-intent rows only
                 return sess_agg_res
             if "FROM clouddecept.commands\n            WHERE session_id IN" in s:
                 return cmd_res
@@ -1187,7 +1187,7 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res.successful_auth_attempts, 1)
         self.assertEqual(res.sessions_with_successful_auth, 1)
         self.assertEqual(res.primary_intent, "")
-        self.assertEqual(res.max_skill_level, 0)
+        self.assertIsNone(res.max_skill_level)  # G4: 0 = not scored
         self.assertEqual(len(res.recent_sessions), 1)
         self.assertEqual(res.recent_sessions[0].session_id, "763a2d5d769f")
         self.assertEqual(res.recent_sessions[0].commands_executed, 1)

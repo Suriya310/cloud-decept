@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -61,6 +61,11 @@ export default function SessionInvestigationPage() {
   const params = useParams();
   const router = useRouter();
   const sessionId = params.sessionId as string;
+  // Return to the exact explorer / attacker view (filters, sort, page) the case was opened from.
+  // Only same-site paths under /sessions or /attackers are accepted (no open redirect).
+  const fromParam = useSearchParams().get('from') || '';
+  const backHref = /^\/(sessions|attackers)(\/|\?|$)/.test(fromParam) && !fromParam.startsWith('//') ? fromParam : '/sessions';
+  const backLabel = backHref.startsWith('/attackers') ? 'Back to source profile' : 'Back to sessions';
 
   const {
     selectedSession,
@@ -486,7 +491,7 @@ export default function SessionInvestigationPage() {
                 Retry
               </button>
             )}
-            <Link href="/sessions" className="px-3 py-1.5 rounded border border-slate-600 text-slate-300 text-xs">Back to sessions</Link>
+            <Link href={backHref} className="px-3 py-1.5 rounded border border-slate-600 text-slate-300 text-xs">{backLabel}</Link>
           </div>
         </div>
       </div>
@@ -528,9 +533,9 @@ export default function SessionInvestigationPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-cyan-500/15">
         <div className="flex items-center gap-3">
           <Link
-            href="/sessions"
+            href={backHref}
             className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/20 text-slate-400 hover:text-cyan-300 hover:border-cyan-400 transition-all"
-            title="Return to Sessions"
+            title={backLabel}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
@@ -590,7 +595,7 @@ export default function SessionInvestigationPage() {
           </div>
           <div className="text-sm font-bold text-white mt-1 truncate">
             <Link
-              href={`/attackers?ip=${encodeURIComponent(ip)}`}
+              href={`/attackers/${encodeURIComponent(ip)}`}
               className="hover:text-cyan-300 hover:underline flex items-center gap-1"
             >
               <span>{ip}</span>

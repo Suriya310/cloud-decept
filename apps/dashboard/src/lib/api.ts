@@ -13,6 +13,7 @@ import {
   Stats,
   AuthStats,
   AIAnalysisResponse,
+  ExplorerResponse,
 } from './types';
 
 
@@ -232,6 +233,18 @@ export const api = {
     if (params?.hours) search.set('hours', params.hours.toString());
     if (params?.sort_by) search.set('sort_by', params.sort_by);
     return fetchJson<TopAttacker[]>(`${API_BASE}/attackers/top?${search}`).then((res) => (Array.isArray(res) ? res : []));
+  },
+
+  // Session explorer: server-side filters/sort/paging with an exact total.
+  // Throws on HTTP errors (the message carries the backend's 400 detail) so the UI can show them.
+  explorerSessions: (params: Record<string, string>, signal?: AbortSignal): Promise<ExplorerResponse> =>
+    fetchJson<ExplorerResponse>(`${API_BASE}/explorer/sessions?${new URLSearchParams(params).toString()}`, { signal }),
+
+  explorerExportUrl: (params: Record<string, string>): string => {
+    const q = new URLSearchParams(params);
+    q.delete('limit');
+    q.delete('offset');
+    return `${API_BASE}/explorer/sessions/export.csv?${q.toString()}`;
   },
 
   getAttackerDetail: (attackerIp: string): Promise<AttackerDetail> =>

@@ -701,7 +701,7 @@ export default function OverviewPage() {
                       </div>
 
                       <Link
-                        href={`/attackers?ip=${encodeURIComponent(att.attacker_ip)}`}
+                        href={`/attackers/${encodeURIComponent(att.attacker_ip)}`}
                         className="p-1 rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/30"
                         title="Investigate Attacker Dossier"
                       >
@@ -842,7 +842,7 @@ export default function OverviewPage() {
                       </Link>
                     </td>
                     <td className="py-2.5 px-4 text-slate-200">
-                      <Link href={`/attackers?ip=${encodeURIComponent(ip)}`} className="hover:text-cyan-300 hover:underline">
+                      <Link href={`/attackers/${encodeURIComponent(ip)}`} className="hover:text-cyan-300 hover:underline">
                         {ip}
                       </Link>
                     </td>

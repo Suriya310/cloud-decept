@@ -248,10 +248,53 @@ export interface AttackerDetail {
   classified_sessions: number;
   unknown_sessions: number;
   unclassified_sessions: number;
-  max_skill_level: number;
+  max_skill_level: number | null;
   primary_intent: string;
   recent_sessions: Session[];
   top_commands?: { command: string; executions: number; sessions: number }[];
+  intent_breakdown?: { intent: string; sessions: number }[];
+  source_category?: 'external' | 'internal' | 'synthetic' | 'orphan' | string;
+  metric_errors?: string[];
+  classification_note?: string;
+}
+
+// GET /explorer/sessions (server-side filtered, sorted and paged over distinct sessions)
+export interface ExplorerItem {
+  session_id: string;
+  start_time: string;
+  end_time: string | null;
+  duration_seconds: number;
+  attacker_ip: string;
+  country: string | null;
+  protocol: string;
+  source_category: 'external' | 'internal' | 'synthetic' | 'orphan' | string;
+  command_count: number;
+  auth_attempts: number;
+  auth_success_events: number;
+  auth_outcome: 'accepted' | 'rejected' | 'no_auth_events';
+  lifecycle_status: 'closed' | 'no_close_recorded';
+  intent: string;
+  skill_level: number;
+  severity: 'critical' | 'high' | 'medium' | 'low' | null;
+  ai_status: 'recorded_run' | 'summary_only' | 'not_analyzed';
+  latest_analysis_tier: string | null;
+  latest_analysis_status: string | null;
+  latest_analysis_at: string | null;
+}
+
+export interface ExplorerResponse {
+  items: ExplorerItem[];
+  total: number;
+  returned: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  sort: string;
+  order: 'asc' | 'desc';
+  filters: Record<string, unknown>;
+  degraded: string[];
+  generated_at: string;
+  notes: Record<string, string>;
 }
 
 export interface TopCommand {

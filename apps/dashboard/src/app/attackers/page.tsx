@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Target,
@@ -50,7 +50,14 @@ function getSourceClass(ip?: string): 'EXTERNAL_ATTACKER' | 'INTERNAL_OR_AMBIGUO
 
 function AttackersPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const urlIp = searchParams.get('ip') || searchParams.get('search') || '';
+
+  // Old deep links (/attackers?ip=X) now open the dedicated source profile
+  const legacyIp = searchParams.get('ip');
+  useEffect(() => {
+    if (legacyIp) router.replace(`/attackers/${encodeURIComponent(legacyIp)}`);
+  }, [legacyIp, router]);
 
   const { topAttackers, fetchTopAttackers, sessions, fetchSessions, timeWindowHours } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState(urlIp);
@@ -386,10 +393,10 @@ function AttackersPageContent() {
 
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/sessions?ip=${encodeURIComponent(selectedAttacker.attacker_ip)}`}
+                      href={`/attackers/${encodeURIComponent(selectedAttacker.attacker_ip)}`}
                       className="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-xs text-cyan-300 hover:border-cyan-400 flex items-center gap-1.5"
                     >
-                      <span>VIEW ALL SESSIONS</span>
+                      <span>OPEN PROFILE &amp; ALL SESSIONS</span>
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                   </div>

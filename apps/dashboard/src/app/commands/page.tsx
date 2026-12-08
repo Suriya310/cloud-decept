@@ -486,7 +486,7 @@ function GlobalCommandsContent() {
                       <tr key={src.attacker_ip} className="hover:bg-cyan-950/20 transition-all">
                         <td className="p-3 font-bold text-white">
                           <Link
-                            href={`/attackers?ip=${encodeURIComponent(src.attacker_ip)}`}
+                            href={`/attackers/${encodeURIComponent(src.attacker_ip)}`}
                             className="text-cyan-300 hover:underline flex items-center gap-1"
                           >
                             <span>{src.attacker_ip}</span>
@@ -501,7 +501,7 @@ function GlobalCommandsContent() {
                         <td className="p-3 text-slate-400 text-[11px]">{formatTimestamp(src.last_seen)}</td>
                         <td className="p-3 text-center">
                           <Link
-                            href={`/attackers?ip=${encodeURIComponent(src.attacker_ip)}`}
+                            href={`/attackers/${encodeURIComponent(src.attacker_ip)}`}
                             className="px-2 py-1 rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/30 text-[10px]"
                           >
                             Investigate
@@ -552,7 +552,7 @@ function GlobalCommandsContent() {
 
                       {ev.attacker_ip && (
                         <Link
-                          href={`/attackers?ip=${encodeURIComponent(ev.attacker_ip)}`}
+                          href={`/attackers/${encodeURIComponent(ev.attacker_ip)}`}
                           onClick={(e) => e.stopPropagation()}
                           className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30 hover:border-cyan-400 flex items-center gap-1"
                         >
@@ -755,7 +755,7 @@ function GlobalCommandsContent() {
 
                         {cmd.attacker_ip ? (
                           <Link
-                            href={`/attackers?ip=${encodeURIComponent(cmd.attacker_ip)}`}
+                            href={`/attackers/${encodeURIComponent(cmd.attacker_ip)}`}
                             onClick={(e) => e.stopPropagation()}
                             className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30 hover:border-cyan-400 flex items-center gap-1"
                             title="Investigate Attacker"

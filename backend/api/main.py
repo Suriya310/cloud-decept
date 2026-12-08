@@ -168,6 +168,7 @@ async def init_schemas():
     """Create database tables if they don't exist"""
 
     # ClickHouse tables - CREATE TABLE IF NOT EXISTS with DateTime64(6)
+    # No TTL on telemetry tables: historical evidence is retained indefinitely (decision 2026-12-08; live tables altered with REMOVE TTL).
     ch_tables = [
         """
         CREATE TABLE IF NOT EXISTS sessions (
@@ -187,7 +188,6 @@ async def init_schemas():
             disconnection_reason String
         ) ENGINE = MergeTree() ORDER BY (start_time, session_id)
         PARTITION BY toYYYYMM(start_time)
-        TTL toDateTime(start_time) + INTERVAL 90 DAY
         """,
         """
         CREATE TABLE IF NOT EXISTS commands (
@@ -203,7 +203,6 @@ async def init_schemas():
             mitre_techniques Array(String)
         ) ENGINE = MergeTree() ORDER BY (timestamp, session_id)
         PARTITION BY toYYYYMM(timestamp)
-        TTL toDateTime(timestamp) + INTERVAL 90 DAY
         """,
         """
         CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -216,7 +215,6 @@ async def init_schemas():
             auth_method String
         ) ENGINE = MergeTree() ORDER BY (timestamp, session_id)
         PARTITION BY toYYYYMM(timestamp)
-        TTL toDateTime(timestamp) + INTERVAL 90 DAY
         """,
         """
         CREATE TABLE IF NOT EXISTS cloud_api_requests (
@@ -231,7 +229,6 @@ async def init_schemas():
             duration_ms UInt32
         ) ENGINE = MergeTree() ORDER BY (timestamp, session_id)
         PARTITION BY toYYYYMM(timestamp)
-        TTL toDateTime(timestamp) + INTERVAL 90 DAY
         """,
     ]
 

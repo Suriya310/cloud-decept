@@ -370,7 +370,7 @@ class EventCollector:
             logger.info(f"ClickHouse connected to database '{self.clickhouse_db}'")
 
             # Create tables with DateTime64(6) to match backend-api schema
-            # TTL expressions need toDateTime() conversion for DateTime64 columns
+            # No TTL on telemetry tables: historical evidence is retained indefinitely (decision 2026-12-08; live tables altered with REMOVE TTL).
             # Use ReplacingMergeTree for idempotent inserts - deduplicates by event_id on merge
             tables = [
                 """
@@ -391,7 +391,6 @@ class EventCollector:
                     disconnection_reason String
                 ) ENGINE = ReplacingMergeTree(start_time) ORDER BY (start_time, session_id)
                 PARTITION BY toYYYYMM(start_time)
-                TTL toDateTime(start_time) + INTERVAL 90 DAY
                 """,
                 """
                 CREATE TABLE IF NOT EXISTS commands (
@@ -407,7 +406,6 @@ class EventCollector:
                     mitre_techniques Array(String)
                 ) ENGINE = ReplacingMergeTree(timestamp) ORDER BY (event_id, timestamp, session_id)
                 PARTITION BY toYYYYMM(timestamp)
-                TTL toDateTime(timestamp) + INTERVAL 90 DAY
                 """,
                 """
                 CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -420,7 +418,6 @@ class EventCollector:
                     auth_method String
                 ) ENGINE = ReplacingMergeTree(timestamp) ORDER BY (event_id, timestamp, session_id)
                 PARTITION BY toYYYYMM(timestamp)
-                TTL toDateTime(timestamp) + INTERVAL 90 DAY
                 """,
                 """
                 CREATE TABLE IF NOT EXISTS cloud_api_requests (
@@ -435,7 +432,6 @@ class EventCollector:
                     duration_ms UInt32
                 ) ENGINE = ReplacingMergeTree(timestamp) ORDER BY (event_id, timestamp, session_id)
                 PARTITION BY toYYYYMM(timestamp)
-                TTL toDateTime(timestamp) + INTERVAL 90 DAY
                 """,
             ]
             for table_sql in tables:

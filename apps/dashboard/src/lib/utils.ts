@@ -7,9 +7,16 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatTimestamp(ts?: string | number | Date | null): string {
   if (!ts) return '—';
-  const date = new Date(ts);
+  // All dashboard times are UTC. Database timestamps arrive without a zone and are UTC;
+  // they are parsed as UTC (not browser-local) and every value is rendered in UTC.
+  let input: string | number | Date = ts;
+  if (typeof ts === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(ts.trim())) {
+    input = ts.trim().replace(' ', 'T') + 'Z';
+  }
+  const date = new Date(input);
   if (isNaN(date.getTime())) return '—';
   return date.toLocaleString('en-US', {
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'short',
     day: 'numeric',

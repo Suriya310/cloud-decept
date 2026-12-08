@@ -59,6 +59,9 @@ interface DashboardActions {
   clearRealTimeEvents: () => void;
   setConnected: (connected: boolean) => void;
   setLiveConnected: (connected: boolean) => void;
+  // Browser receive time of the last live-stream event, and when the stream last connected.
+  lastLiveEventAt: string | null;
+  liveConnectedAt: string | null;
 
   // Filters
   setFilters: (filters: Partial<DashboardState['filters']>) => void;
@@ -186,6 +189,8 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   isConnected: false,
   isLiveConnected: false,
   liveEventCount: 0,
+  lastLiveEventAt: null,
+  liveConnectedAt: null,
   connectionStatus: null,
   filters: defaultFilters,
   timeWindowHours: 87600, // Default to All-Time for full forensic telemetry coverage
@@ -423,7 +428,7 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
       eventBuffer = eventBuffer.slice(-100);
     }
     
-    set(state => ({ liveEventCount: state.liveEventCount + 1 }));
+    set(state => ({ liveEventCount: state.liveEventCount + 1, lastLiveEventAt: new Date().toISOString() }));
     
     if (!batchTimeout) {
       batchTimeout = setTimeout(() => {
@@ -443,7 +448,7 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   },
 
   setLiveConnected: (connected) => {
-    set({ isLiveConnected: connected });
+    set(connected ? { isLiveConnected: true, liveConnectedAt: new Date().toISOString() } : { isLiveConnected: false });
   },
 
   setConnected: (connected) => {
@@ -462,19 +467,33 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
     get().fetchSessions();
   },
 
+  // One shared live-stream connection for the whole app (opened by the Header), reconnecting
+  // every 15 s after a drop. The status shown everywhere is this connection's real state.
   subscribeToEvents: () => {
     let unsubscribe: (() => void) | null = null;
-    try {
-      unsubscribe = api.subscribeToEvents(
-        (event) => get().addRealTimeEvent(event),
-        () => get().setLiveConnected(true),
-        () => get().setLiveConnected(false)
-      );
-    } catch (error) {
-      console.error('Failed to subscribe to events:', error);
-    }
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const connect = () => {
+      if (stopped) return;
+      try {
+        unsubscribe = api.subscribeToEvents(
+          (event) => get().addRealTimeEvent(event),
+          () => get().setLiveConnected(true),
+          () => {
+            get().setLiveConnected(false);
+            if (!stopped && !retry) retry = setTimeout(() => { retry = null; connect(); }, 15000);
+          }
+        );
+      } catch (error) {
+        console.error('Failed to subscribe to events:', error);
+      }
+    };
+    connect();
     return () => {
+      stopped = true;
+      if (retry) clearTimeout(retry);
       if (unsubscribe) unsubscribe();
+      get().setLiveConnected(false);
     };
   },
 }));

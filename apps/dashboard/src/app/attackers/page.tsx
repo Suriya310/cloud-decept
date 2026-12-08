@@ -31,6 +31,7 @@ import { getCountryName } from '@/lib/countries';
 import { normalizeIntent } from '@/lib/intents';
 import { evaluateThreat } from '@/lib/threatScore';
 import { safeCopyToClipboard } from '@/lib/clipboard';
+import { SourceSessionsPreview } from '@/components/SourceSessionsPreview';
 
 function getSourceClass(ip?: string): 'EXTERNAL_ATTACKER' | 'INTERNAL_OR_AMBIGUOUS' | 'UNKNOWN' {
   if (!ip || ip === 'unknown' || ip === '0.0.0.0') return 'UNKNOWN';
@@ -48,6 +49,8 @@ function getSourceClass(ip?: string): 'EXTERNAL_ATTACKER' | 'INTERNAL_OR_AMBIGUO
   return 'EXTERNAL_ATTACKER';
 }
 
+const ROSTER_LIMIT = 100;
+
 function AttackersPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -59,7 +62,7 @@ function AttackersPageContent() {
     if (legacyIp) router.replace(`/attackers/${encodeURIComponent(legacyIp)}`);
   }, [legacyIp, router]);
 
-  const { topAttackers, fetchTopAttackers, sessions, fetchSessions, timeWindowHours } = useDashboardStore();
+  const { topAttackers, fetchTopAttackers, timeWindowHours } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState(urlIp);
   const [selectedIp, setSelectedIp] = useState<string | null>(urlIp || null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -98,9 +101,8 @@ function AttackersPageContent() {
   }, [selectedIp, loadAttackerDetail]);
 
   useEffect(() => {
-    fetchTopAttackers(timeWindowHours, 100);
-    fetchSessions({ hours: timeWindowHours, limit: 300 });
-  }, [fetchTopAttackers, fetchSessions, timeWindowHours]);
+    fetchTopAttackers(timeWindowHours, ROSTER_LIMIT);
+  }, [fetchTopAttackers, timeWindowHours]);
 
   const attackersList = topAttackers || [];
 
@@ -140,67 +142,40 @@ function AttackersPageContent() {
     });
   }, [attackersList, searchQuery, behaviorFilter]);
 
-  // Selected attacker object
+  // Selected source: the roster row if listed, otherwise only the IP (figures come from the
+  // detail request; nothing is filled in with placeholder values).
   const selectedAttacker = useMemo(() => {
     if (!selectedIp) return null;
-    return (
-      attackersList.find((a) => a.attacker_ip === selectedIp) || {
-        attacker_ip: selectedIp,
-        country: 'Unknown',
-        total_sessions: 1,
-        total_commands: 0,
-        primary_intent: 'reconnaissance',
-        max_skill_level: 2,
-      }
-    );
+    return attackersList.find((a) => a.attacker_ip === selectedIp) || { attacker_ip: selectedIp, country: '' };
   }, [attackersList, selectedIp]);
-
-  // Fallback sessions by this selected attacker from sessions list
-  const attackerSessions = useMemo(() => {
-    if (!selectedIp || !sessions) return [];
-    return sessions.filter((s) => (s.src_ip || s.attacker_ip) === selectedIp);
-  }, [sessions, selectedIp]);
 
   const countryName = getCountryName(attackerDetail?.country || selectedAttacker?.country);
   const effectiveSkillLevel = attackerDetail?.max_skill_level ?? selectedAttacker?.max_skill_level ?? null;
   const threat = evaluateThreat(effectiveSkillLevel);
   const primaryIntent = normalizeIntent(attackerDetail?.primary_intent || selectedAttacker?.primary_intent);
+  const sel = selectedAttacker as (typeof attackersList)[number] | null;
   const effectiveTotalSessions =
-    attackerDetail?.unique_sessions ?? selectedAttacker?.total_sessions ?? selectedAttacker?.unique_sessions ?? 0;
-  const effectiveTotalCommands = attackerDetail?.total_commands ?? selectedAttacker?.total_commands ?? 0;
+    attackerDetail?.unique_sessions ?? sel?.total_sessions ?? sel?.unique_sessions ?? 0;
+  const effectiveTotalCommands = attackerDetail?.total_commands ?? sel?.total_commands ?? 0;
   const effectiveSourceClass = getSourceClass(selectedIp || undefined);
 
-  // Behavioral profile mode determination
+  // Observed activity: recorded counts only. Commands alone do not prove authentication or shell
+  // access, and sessions without commands are not labelled with a motive.
   const behaviorMode = useMemo(() => {
-    if (selectedIp === '39.107.120.132') {
-      return {
-        label: 'CREDENTIAL PROBING WITH PROBE COMMAND',
-        badgeClass: 'bg-amber-950/80 text-amber-300 border border-amber-500/30',
-        summary: 'Actor generated 7,514 sessions dominated by credential probing. One successful authentication session produced one captured command execution (echo -e "\\x6F\\x6B").',
-      };
+    const cmdText = `${effectiveTotalCommands.toLocaleString()} command event${effectiveTotalCommands === 1 ? '' : 's'}`;
+    const parts = [`${effectiveTotalSessions.toLocaleString()} session${effectiveTotalSessions === 1 ? '' : 's'}`];
+    if (attackerDetail) {
+      parts.push(`${attackerDetail.total_auth_attempts.toLocaleString()} auth attempts (${attackerDetail.sessions_with_successful_auth.toLocaleString()} session${attackerDetail.sessions_with_successful_auth === 1 ? '' : 's'} with an accepted login)`);
+      parts.push(`${cmdText} in ${attackerDetail.sessions_with_commands.toLocaleString()} session${attackerDetail.sessions_with_commands === 1 ? '' : 's'}`);
+    } else {
+      parts.push(cmdText);
     }
-    if (effectiveTotalCommands > 0 && effectiveTotalSessions > 50) {
-      const cmdText = effectiveTotalCommands === 1 ? '1 command' : `${effectiveTotalCommands.toLocaleString()} commands`;
-      return {
-        label: 'DUAL: HIGH-VOLUME SPRAY & COMMAND EXECUTION',
-        badgeClass: 'bg-rose-950/80 text-rose-300 border border-rose-500/30',
-        summary: `Actor initiated extensive connection probing (${effectiveTotalSessions.toLocaleString()} sessions) and established shell access to execute ${cmdText}.`,
-      };
-    }
+    const summary = `Recorded: ${parts.join(' · ')}.`;
     if (effectiveTotalCommands > 0) {
-      const cmdText = effectiveTotalCommands === 1 ? '1 interactive shell command' : `${effectiveTotalCommands.toLocaleString()} interactive shell commands`;
-      return {
-        label: 'INTERACTIVE POST-AUTH RECONNAISSANCE',
-        badgeClass: 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30',
-        summary: `Actor authenticated and executed ${cmdText} across ${attackerDetail?.sessions_with_commands ?? 1} session(s).`,
-      };
+      return { label: 'COMMANDS RECORDED', badgeClass: 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30', summary };
     }
-    return {
-      label: 'HIGH-VOLUME CREDENTIAL SPRAYER',
-      badgeClass: 'bg-slate-900 text-slate-300 border border-slate-700',
-      summary: `Actor initiated ${effectiveTotalSessions.toLocaleString()} connection attempts exclusively probing credentials without executing interactive shell commands.`,
-    };
-  }, [effectiveTotalCommands, effectiveTotalSessions, attackerDetail, selectedIp]);
+    return { label: 'NO COMMANDS RECORDED', badgeClass: 'bg-slate-900 text-slate-300 border border-slate-700', summary };
+  }, [effectiveTotalCommands, effectiveTotalSessions, attackerDetail]);
 
   return (
     <div className="space-y-5 font-mono pb-12">
@@ -219,8 +194,7 @@ function AttackersPageContent() {
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => {
-              fetchTopAttackers(timeWindowHours, 100);
-              fetchSessions({ hours: timeWindowHours, limit: 300 });
+              fetchTopAttackers(timeWindowHours, ROSTER_LIMIT);
               if (selectedIp) {
                 loadAttackerDetail(selectedIp);
               }
@@ -260,7 +234,7 @@ function AttackersPageContent() {
                     : 'bg-[#040816] text-slate-400 border-cyan-500/15 hover:text-slate-200'
                 )}
               >
-                ALL ({attackersList.length})
+                LISTED ({attackersList.length})
               </button>
               <button
                 onClick={() => setBehaviorFilter('commands')}
@@ -282,9 +256,13 @@ function AttackersPageContent() {
                     : 'bg-[#040816] text-slate-400 border-cyan-500/15 hover:text-slate-200'
                 )}
               >
-                SPRAYERS ONLY
+                NO COMMANDS
               </button>
             </div>
+            <p className="text-[10px] text-slate-500 leading-snug">
+              The {ROSTER_LIMIT} sources with the most sessions in this window. Filters apply to this list only;
+              use Sessions to search every source.
+            </p>
           </div>
 
           <div className="space-y-2 max-h-[720px] overflow-y-auto scrollbar-thin pr-1">
@@ -467,10 +445,11 @@ function AttackersPageContent() {
                     </div>
                   ) : !attackerDetail?.top_commands || attackerDetail.top_commands.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400 space-y-1">
-                      <p className="font-semibold text-slate-300">No command activity was captured for this actor.</p>
-                      <p className="text-[11px] text-slate-500">
-                        This actor initiated authentication probes without establishing interactive shell execution.
-                      </p>
+                      {attackerDetail?.metric_errors?.includes('top_commands') ? (
+                        <p className="text-rose-300">The command list could not be loaded for this source.</p>
+                      ) : (
+                        <p className="font-semibold text-slate-300">No command events are recorded for this source.</p>
+                      )}
                     </div>
                   ) : (
                     attackerDetail.top_commands.map((cmd) => (
@@ -505,56 +484,19 @@ function AttackersPageContent() {
                 </div>
               </div>
 
-              {/* Observed Sessions for this Attacker */}
-              <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden space-y-0">
+              {/* Sessions from this source: most recent, exact total, link to the full list */}
+              <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
                 <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                      RECORDED ATTACK SESSIONS
+                      SESSIONS FROM THIS SOURCE
                     </h3>
                   </div>
-                  <span className="text-[10px] text-slate-400">
-                    {attackerDetail ? `${attackerDetail.recent_sessions?.length || 0} Recorded Sessions` : `${attackerSessions.length} in Window`}
-                  </span>
+                  <span className="text-[10px] text-slate-400">all recorded, newest first</span>
                 </div>
-
-                <div className="divide-y divide-cyan-500/10">
-                  {attackerDetailLoading ? (
-                    <div className="p-6 text-center text-xs text-cyan-400 animate-pulse">
-                      Loading authoritative sessions from ClickHouse...
-                    </div>
-                  ) : (attackerDetail?.recent_sessions || attackerSessions).length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
-                      No individual session rows recorded for this IP in the selected window.
-                    </div>
-                  ) : (
-                    (attackerDetail?.recent_sessions || attackerSessions).map((s) => (
-                      <div
-                        key={s.session_id}
-                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-cyan-950/20 transition-all text-xs"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-cyan-300 font-mono">CASE-{s.session_id.slice(0, 8).toUpperCase()}</span>
-                            <span className="text-[10px] text-slate-500">•</span>
-                            <span className="text-[10px] text-slate-400">{formatTimestamp(s.start_time)}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            Duration: {formatDuration(s.duration_seconds || 0)} • Commands: <span className={cn('font-bold', (s.command_count || s.commands_executed || 0) > 0 ? 'text-emerald-400' : 'text-slate-500')}>{s.command_count || s.commands_executed || 0}</span> • Intent: {normalizeIntent(s.intent).label}
-                          </div>
-                        </div>
-
-                        <Link
-                          href={`/sessions/${s.session_id}`}
-                          className="flex items-center gap-1 px-3 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 transition-all w-fit uppercase"
-                        >
-                          <span>OPEN CASE FILE</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </Link>
-                      </div>
-                    ))
-                  )}
+                <div className="p-3">
+                  <SourceSessionsPreview ip={selectedAttacker.attacker_ip} limit={10} />
                 </div>
               </div>
             </div>

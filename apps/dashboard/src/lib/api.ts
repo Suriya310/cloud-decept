@@ -16,6 +16,7 @@ import {
   ExplorerResponse,
   AnalysisRunsResponse,
   EvidenceIntegrity,
+  HighValueResponse,
 } from './types';
 
 
@@ -162,6 +163,9 @@ export const api = {
 
   getCaseFile: (sessionId: string): Promise<any> =>
     fetchJson<any>(`${API_BASE}/sessions/${sessionId}/case-file`),
+
+  getHighValueIncidents: (hours: number, limit = 8, signal?: AbortSignal): Promise<HighValueResponse> =>
+    fetchJson<HighValueResponse>(API_BASE + '/incidents/high-value?hours=' + Math.min(Math.max(1, Math.round(hours)), 87600) + '&limit=' + limit, { signal }),
 
   getAnalysisRuns: (sessionId: string): Promise<AnalysisRunsResponse> =>
     fetchJson<AnalysisRunsResponse>(API_BASE + '/sessions/' + encodeURIComponent(sessionId) + '/analysis-runs'),

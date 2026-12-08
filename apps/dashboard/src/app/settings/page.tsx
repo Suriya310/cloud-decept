@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useDashboardStore } from '@/lib/store';
+import { notifySettingsChanged } from '@/lib/settings';
 import {
   Shield,
   Database,
@@ -62,6 +63,7 @@ export default function SettingsPage() {
     } catch {
       // Ignore localStorage errors
     }
+    notifySettingsChanged();
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -129,6 +131,7 @@ export default function SettingsPage() {
       setPageSize('20');
       setTimezone('utc');
       setDateFormat('iso');
+      notifySettingsChanged();
       alert('Local preferences reset to defaults.');
     }
   };
@@ -222,11 +225,15 @@ export default function SettingsPage() {
                       <option value="60">1 MINUTE</option>
                       <option value="300">5 MINUTES</option>
                     </select>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Applied to the header&apos;s summary refresh. The server caches summary statistics for 60 s, so shorter
+                      intervals re-read the cached figures.
+                    </p>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase">
-                      Default Table Page Size
+                      Default Table Page Size <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet)</span>
                     </label>
                     <select
                       className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -242,7 +249,7 @@ export default function SettingsPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase">
-                      Display Timezone
+                      Display Timezone <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet — times show in UTC)</span>
                     </label>
                     <select
                       className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -259,7 +266,7 @@ export default function SettingsPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase">
-                      Timestamp Representation
+                      Timestamp Representation <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet)</span>
                     </label>
                     <select
                       className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"

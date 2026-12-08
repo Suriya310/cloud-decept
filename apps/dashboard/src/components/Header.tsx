@@ -11,12 +11,17 @@ import {
 import { useDashboardStore } from '@/lib/store';
 import { useSidebar } from '@/lib/SidebarContext';
 import { useRouter } from 'next/navigation';
+import { getRefreshSeconds, SETTINGS_EVENT } from '@/lib/settings';
+import { formatTimestamp } from '@/lib/utils';
 
 export function Header() {
   const router = useRouter();
   const connectionStatus = useDashboardStore((s) => s.connectionStatus);
   const isLiveConnected = useDashboardStore((s) => s.isLiveConnected);
   const liveEventCount = useDashboardStore((s) => s.liveEventCount);
+  const lastLiveEventAt = useDashboardStore((s) => s.lastLiveEventAt);
+  const liveConnectedAt = useDashboardStore((s) => s.liveConnectedAt);
+  const subscribeToEvents = useDashboardStore((s) => s.subscribeToEvents);
   const fetchConnectionStatus = useDashboardStore((s) => s.fetchConnectionStatus);
   const fetchStats = useDashboardStore((s) => s.fetchStats);
   const timeWindowHours = useDashboardStore((s) => s.timeWindowHours);
@@ -25,6 +30,22 @@ export function Header() {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
+  const [refreshSeconds, setRefreshSeconds] = useState(30);
+
+  // Polling interval comes from Settings (re-read when Settings are saved).
+  useEffect(() => {
+    const read = () => setRefreshSeconds(getRefreshSeconds());
+    read();
+    window.addEventListener(SETTINGS_EVENT, read);
+    window.addEventListener('storage', read);
+    return () => {
+      window.removeEventListener(SETTINGS_EVENT, read);
+      window.removeEventListener('storage', read);
+    };
+  }, []);
+
+  // The one live-stream connection for every page; its state is what the status shows.
+  useEffect(() => subscribeToEvents(), [subscribeToEvents]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -45,14 +66,14 @@ export function Header() {
     return () => clearInterval(healthInterval);
   }, [fetchConnectionStatus]);
 
-  // Auto-sync polling every 20s if enabled
+  // Auto-sync polling at the Settings interval if enabled
   useEffect(() => {
     if (!autoSync) return;
     const interval = setInterval(() => {
       fetchStats(timeWindowHours);
-    }, 20000);
+    }, refreshSeconds * 1000);
     return () => clearInterval(interval);
-  }, [autoSync, fetchStats, timeWindowHours]);
+  }, [autoSync, fetchStats, timeWindowHours, refreshSeconds]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -66,7 +87,16 @@ export function Header() {
     }
   };
 
-  const isApiHealthy = connectionStatus?.connected ?? false;
+  const healthStatus = connectionStatus?.status;
+  const unhealthyStores = connectionStatus
+    ? (['clickhouse', 'postgres', 'redis'] as const).filter((k) => connectionStatus[k] !== 'healthy')
+    : [];
+  const healthTitle = !connectionStatus
+    ? 'Health not checked yet'
+    : `API /health ${healthStatus}. ClickHouse: ${connectionStatus.clickhouse}, PostgreSQL: ${connectionStatus.postgres}, Redis: ${connectionStatus.redis}. Checked ${connectionStatus.lastChecked ? formatTimestamp(new Date(connectionStatus.lastChecked)) : 'unknown'} UTC (every 30 s).${connectionStatus.error ? ' Error: ' + connectionStatus.error : ''}`;
+  const liveTitle = isLiveConnected
+    ? `Live event stream connected since ${formatTimestamp(liveConnectedAt)} UTC. ${liveEventCount} events received${lastLiveEventAt ? ', last at ' + formatTimestamp(lastLiveEventAt) + ' UTC' : ''}. Only events after connection are streamed.`
+    : 'Live event stream not connected (retrying every 15 s). Figures come from periodic database queries.';
 
   return (
     <header className="fixed top-0 right-0 z-30 h-16 bg-[#040816]/90 backdrop-blur-2xl border-b border-cyan-500/15 flex items-center px-4 sm:px-6 w-full lg:w-[calc(100%-16rem)] transition-all duration-300">
@@ -109,19 +139,19 @@ export function Header() {
           </div>
 
           {/* Live SSE Overlay Status */}
-          <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#070e22] border border-cyan-500/20 font-mono text-[11px]">
+          <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#070e22] border border-cyan-500/20 font-mono text-[11px]" title={liveTitle}>
             <span
               className={cn(
                 'w-2 h-2 rounded-full',
-                isLiveConnected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse' : 'bg-rose-500'
+                isLiveConnected ? 'bg-emerald-400' : 'bg-slate-500'
               )}
             />
             <span className={cn('font-bold tracking-wider', isLiveConnected ? 'text-emerald-400' : 'text-slate-400')}>
-              {isLiveConnected ? 'LIVE ●' : 'LIVE OFFLINE'}
+              {isLiveConnected ? 'LIVE STREAM' : 'LIVE STREAM OFF'}
             </span>
             {isLiveConnected && (
               <span className="text-slate-500 border-l border-slate-800 pl-2 text-[10px]">
-                {liveEventCount} EVTS
+                {liveEventCount ? `${liveEventCount} EVTS` : 'NO EVENTS YET'}
               </span>
             )}
           </div>
@@ -129,13 +159,7 @@ export function Header() {
           {/* System API Status */}
           <div
             className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#070e22] border border-cyan-500/20"
-            title={
-              connectionStatus?.status === 'healthy'
-                ? 'Backend API and all datastores (ClickHouse, Postgres, Redis) healthy'
-                : connectionStatus?.status === 'degraded'
-                ? 'Backend operational with degraded datastore dependency'
-                : 'Backend API healthcheck endpoint unreachable'
-            }
+            title={healthTitle}
           >
             <span
               className={cn(
@@ -148,11 +172,13 @@ export function Header() {
               )}
             />
             <span className="text-[11px] font-mono font-bold tracking-wider text-slate-300 uppercase hidden lg:block">
-              {connectionStatus?.status === 'healthy'
-                ? 'SYSTEM OPERATIONAL'
-                : connectionStatus?.status === 'degraded'
-                ? 'SYSTEM DEGRADED'
-                : 'BACKEND DISCONNECTED'}
+              {!connectionStatus
+                ? 'CHECKING…'
+                : healthStatus === 'healthy'
+                ? 'API + DATASTORES OK'
+                : healthStatus === 'degraded'
+                ? `DEGRADED: ${unhealthyStores.join(', ') || 'see details'}`
+                : 'API UNREACHABLE'}
             </span>
           </div>
 
@@ -165,10 +191,10 @@ export function Header() {
                 ? 'bg-cyan-950/40 border-cyan-500/30 text-cyan-300'
                 : 'bg-[#070e22] border-slate-800 text-slate-500'
             )}
-            title={autoSync ? 'Auto-sync active (20s)' : 'Auto-sync paused'}
+            title={autoSync ? `Summary refresh every ${refreshSeconds} s (Settings). Server cache: 60 s.` : 'Summary refresh paused'}
           >
             <span className={cn('w-1.5 h-1.5 rounded-full', autoSync ? 'bg-cyan-400' : 'bg-slate-600')} />
-            <span>SYNC</span>
+            <span>SYNC {autoSync ? `${refreshSeconds}s` : 'OFF'}</span>
           </button>
 
           {/* Time Window Selector */}

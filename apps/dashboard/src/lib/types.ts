@@ -432,6 +432,11 @@ export interface Stats {
   // Active sessions
   active_sessions: number;
   active_sessions_source?: string;
+  generated_at?: string;
+  cache_ttl_seconds?: number;
+  cache_age_seconds?: number;
+  threat_distribution_source?: string;
+  metric_errors?: string[];
 
   // Aggregated data for charts
   top_intents: { intent: string; count: number }[];
@@ -580,4 +585,30 @@ export interface EvidenceIntegrity {
   bcs_version?: string;
   routing_version?: string;
   interpretation: string;
+}
+
+// GET /incidents/high-value
+export interface HighValueItem extends ExplorerItem {
+  matched_rule: 'command_evidence' | 'accepted_auth_high_skill' | string;
+  reasons: string[];
+}
+
+export interface HighValueRule {
+  id: string;
+  label: string;
+  total: number;
+  view_params: Record<string, string>;
+}
+
+export interface HighValueResponse {
+  window_hours: number;
+  total_qualifying: number;
+  returned: number;
+  items: HighValueItem[];
+  rules: HighValueRule[];
+  note: string;
+  degraded: string[];
+  generated_at: string;
+  cache_ttl_seconds: number;
+  cache_age_seconds: number;
 }

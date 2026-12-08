@@ -27,13 +27,13 @@ import {
   Flame,
 } from 'lucide-react';
 import { cn, formatTimestamp, formatDuration } from '@/lib/utils';
-import { useDashboardStore, transformSession } from '@/lib/store';
+import { useDashboardStore } from '@/lib/store';
 import { GeographicMap } from '@/components/GeographicMap';
 import { getCountryName } from '@/lib/countries';
 import { normalizeIntent } from '@/lib/intents';
 import { evaluateThreat } from '@/lib/threatScore';
 import { api } from '@/lib/api';
-import { Session } from '@/lib/types';
+import { ExplorerItem, HighValueResponse } from '@/lib/types';
 
 export default function OverviewPage() {
   const router = useRouter();
@@ -41,47 +41,57 @@ export default function OverviewPage() {
     stats,
     statsLoading,
     fetchStats,
-    sessions,
-    fetchSessions,
     topAttackers,
     fetchTopAttackers,
     topCommands,
     fetchTopCommands,
     realTimeEvents,
     isLiveConnected,
-    subscribeToEvents,
+    lastLiveEventAt,
+    liveConnectedAt,
     timeWindowHours,
     connectionStatus,
     fetchConnectionStatus,
   } = useDashboardStore();
 
   const [livePaused, setLivePaused] = useState(false);
-  const [interactiveSessions, setInteractiveSessions] = useState<Session[]>([]);
+  const [highValue, setHighValue] = useState<HighValueResponse | null>(null);
+  const [highValueError, setHighValueError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<{ items: ExplorerItem[]; total: number } | null>(null);
+  const [recentError, setRecentError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Subscribe to live SSE overlay
-  useEffect(() => {
-    const unsubscribe = subscribeToEvents();
-    return () => unsubscribe();
-  }, [subscribeToEvents]);
+  // The live event stream is opened once by the Header for every page; this page only reads it.
 
-  // Fetch interactive sessions with commands across dataset for high-value triage
+  // High-value incidents: server-side triage over every external session in the window.
   useEffect(() => {
-    api.getSessions({ has_commands: true, limit: 12, hours: 87600 })
-      .then((res) => {
-        const transformed = (res.sessions || []).map(transformSession);
-        setInteractiveSessions(transformed);
-      })
-      .catch((err) => console.warn('Could not load interactive sessions:', err));
-  }, []);
+    const ctrl = new AbortController();
+    setHighValueError(null);
+    api.getHighValueIncidents(timeWindowHours, 8, ctrl.signal)
+      .then(setHighValue)
+      .catch((e) => { if (e?.name !== 'AbortError') { setHighValue(null); setHighValueError(e?.message || 'request failed'); } });
+    return () => ctrl.abort();
+  }, [timeWindowHours, reloadKey]);
+
+  // Most recent external sessions in the window (exact total from the explorer).
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setRecentError(null);
+    const p: Record<string, string> = { source: 'external', sort: 'start_time', order: 'desc', limit: '8', offset: '0' };
+    if (timeWindowHours < 87600) p.start_from = new Date(Date.now() - timeWindowHours * 3600_000).toISOString().slice(0, 19);
+    api.explorerSessions(p, ctrl.signal)
+      .then((r) => setRecent({ items: r.items, total: r.total }))
+      .catch((e) => { if (e?.name !== 'AbortError') { setRecent(null); setRecentError(e?.message || 'request failed'); } });
+    return () => ctrl.abort();
+  }, [timeWindowHours, reloadKey]);
 
   // Fetch authoritative REST telemetry on mount & time window change
   useEffect(() => {
     fetchStats(timeWindowHours);
-    fetchSessions({ hours: timeWindowHours, limit: 100 });
     fetchTopAttackers(timeWindowHours, 12, 'commands');
     fetchTopCommands(timeWindowHours, 10);
     fetchConnectionStatus();
-  }, [fetchStats, fetchSessions, fetchTopAttackers, fetchTopCommands, fetchConnectionStatus, timeWindowHours]);
+  }, [fetchStats, fetchTopAttackers, fetchTopCommands, fetchConnectionStatus, timeWindowHours]);
 
   const windowLabel =
     timeWindowHours >= 87600 ? 'ALL-TIME' :
@@ -96,16 +106,22 @@ export default function OverviewPage() {
     return (realTimeEvents || []).slice(0, 15);
   }, [realTimeEvents, livePaused]);
 
-  // Authoritative latest event timestamp from real telemetry
-  const latestEventTime = useMemo(() => {
-    if (realTimeEvents && realTimeEvents.length > 0 && realTimeEvents[0].timestamp) {
-      return realTimeEvents[0].timestamp;
-    }
-    if (sessions && sessions.length > 0 && sessions[0].start_time) {
-      return sessions[0].start_time;
-    }
-    return connectionStatus?.timestamp || null;
-  }, [realTimeEvents, sessions, connectionStatus]);
+  // Latest recorded activity: the last live event received, else the newest external session
+  // start in the window. Never the health-check time.
+  const latestEvent = lastLiveEventAt
+    ? { label: 'LAST LIVE EVENT', time: lastLiveEventAt }
+    : recent?.items?.[0]?.start_time
+    ? { label: 'NEWEST SESSION START', time: recent.items[0].start_time }
+    : null;
+  // Some /stats figures are all-time regardless of the selected window; they say so.
+  const windowed = timeWindowHours < 87600;
+  const windowFrom = windowed ? new Date(Date.now() - timeWindowHours * 3600_000).toISOString().slice(0, 19) : '';
+  const allTimeTag = windowed ? (
+    <span className="ml-1 px-1 rounded border border-slate-600 text-[8px] text-slate-400" title="This figure covers all recorded data; it does not follow the selected window.">ALL-TIME</span>
+  ) : null;
+  const statsFreshness = stats?.generated_at
+    ? `as of ${formatTimestamp(stats.generated_at)} UTC${stats.cache_age_seconds ? ` (server cache, ${stats.cache_age_seconds}s old)` : ''}`
+    : '';
 
   // Threat analyzed sessions count (sum of assessed severity levels)
   const analyzedSessionsCount = useMemo(() => {
@@ -123,54 +139,6 @@ export default function OverviewPage() {
   const internalTestRunsCount = useMemo(() => {
     return (topCommands || []).reduce((acc, curr) => acc + (curr.internal_executions ?? 0), 0);
   }, [topCommands]);
-
-  // High-Value Incidents: deterministic triage of meaningful sessions with commands or high threat
-  const highValueIncidents = useMemo(() => {
-    const candidateSessions = [
-      ...(interactiveSessions || []),
-      ...(sessions || []),
-    ];
-
-    const seen = new Set<string>();
-    const uniqueCandidates: Session[] = [];
-    for (const s of candidateSessions) {
-      if (!seen.has(s.session_id)) {
-        seen.add(s.session_id);
-        uniqueCandidates.push(s);
-      }
-    }
-
-    return uniqueCandidates
-      .filter((s) => {
-        const cmdCount = s.command_count || s.commands_executed || 0;
-        // threat_score is skill x 10; a missing skill level stays 0 here (not qualifying), never guessed
-        const threatScore = s.threat_score ?? (s.skill_level != null ? s.skill_level * 10 : 0);
-        // Minimum legitimate qualification:
-        // A. Actual command execution (cmdCount > 0)
-        // OR
-        // B. Verified authentication success WITH significant threat evidence (threatScore >= 40)
-        // Connection duration or failed probes must NEVER qualify.
-        const isVerifiedAuth = s.auth_success === true;
-        return cmdCount > 0 || (isVerifiedAuth && threatScore >= 40);
-      })
-      .sort((a, b) => {
-        const cmdsA = a.command_count || a.commands_executed || 0;
-        const cmdsB = b.command_count || b.commands_executed || 0;
-        if (cmdsB !== cmdsA) return cmdsB - cmdsA; // 1. Most commands first
-
-        const threatA = a.threat_score ?? (a.skill_level != null ? a.skill_level * 10 : 0);
-        const threatB = b.threat_score ?? (b.skill_level != null ? b.skill_level * 10 : 0);
-        if (threatB !== threatA) return threatB - threatA; // 2. Highest threat score
-
-        const timeA = new Date(a.start_time).getTime();
-        const timeB = new Date(b.start_time).getTime();
-        if (timeB !== timeA) return timeB - timeA; // 3. Most recent start time
-
-        // 4. Deterministic secondary tie-breaker (guarantees stable rendering)
-        return (b.session_id || '').localeCompare(a.session_id || '');
-      })
-      .slice(0, 4);
-  }, [sessions, interactiveSessions]);
 
   // Priority Attackers: prioritize interactive post-auth actors over pure brute-force sprayers
   const prioritizedAttackers = useMemo(() => {
@@ -230,7 +198,7 @@ export default function OverviewPage() {
         <div className="flex flex-wrap items-center gap-2 text-[10px]">
           {/* API Health */}
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20">
-            <span className={cn('w-1.5 h-1.5 rounded-full', connectionStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400')} />
+            <span className={cn('w-1.5 h-1.5 rounded-full', connectionStatus?.connected ? 'bg-emerald-400' : 'bg-rose-400')} />
             <span className="text-slate-400">API:</span>
             <span className={cn('font-bold', connectionStatus?.connected ? 'text-emerald-300' : 'text-rose-300')}>
               {connectionStatus?.connected ? 'ONLINE' : 'OFFLINE'}
@@ -240,35 +208,38 @@ export default function OverviewPage() {
           {/* ClickHouse Status */}
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20">
             <span className={cn('w-1.5 h-1.5 rounded-full', connectionStatus?.clickhouse === 'healthy' ? 'bg-emerald-400' : 'bg-amber-400')} />
-            <span className="text-slate-400">TELEMETRY:</span>
-            <span className="text-slate-200 font-bold">CLICKHOUSE</span>
+            <span className="text-slate-400">CLICKHOUSE:</span>
+            <span className="text-slate-200 font-bold uppercase">{connectionStatus?.clickhouse ?? 'checking'}</span>
           </div>
 
           {/* Live SSE Stream */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20">
-            <Radio className={cn('w-3 h-3', isLiveConnected ? 'text-emerald-400 animate-pulse' : 'text-slate-500')} />
-            <span className="text-slate-400">FEED:</span>
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20"
+            title={isLiveConnected ? 'New events stream in as they are recorded.' : 'Live stream not connected; figures come from periodic database queries.'}
+          >
+            <Radio className={cn('w-3 h-3', isLiveConnected ? 'text-emerald-400' : 'text-slate-500')} />
+            <span className="text-slate-400">LIVE STREAM:</span>
             <span className={cn('font-bold', isLiveConnected ? 'text-emerald-300' : 'text-slate-400')}>
-              {isLiveConnected ? 'LIVE STREAM' : 'REST POLLING'}
+              {isLiveConnected ? 'CONNECTED' : 'OFF'}
             </span>
           </div>
 
           {/* Latest Event Time */}
-          {latestEventTime && (
+          {latestEvent && (
             <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20 text-slate-400">
               <Clock className="w-3 h-3 text-cyan-400" />
-              <span>LAST EVENT:</span>
-              <span className="text-cyan-300 font-bold">{formatTimestamp(latestEventTime)}</span>
+              <span>{latestEvent.label}:</span>
+              <span className="text-cyan-300 font-bold">{formatTimestamp(latestEvent.time)} UTC</span>
             </div>
           )}
 
           <button
             onClick={() => {
               fetchStats(timeWindowHours);
-              fetchSessions({ hours: timeWindowHours, limit: 100 });
-              fetchTopAttackers(timeWindowHours, 12);
+              fetchTopAttackers(timeWindowHours, 12, 'commands');
               fetchTopCommands(timeWindowHours, 10);
               fetchConnectionStatus();
+              setReloadKey((k) => k + 1);
             }}
             className="p-1.5 rounded-md bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
             title="Refresh dashboard telemetry"
@@ -298,7 +269,7 @@ export default function OverviewPage() {
             <ChevronRight className="w-3 h-3" />
           </Link>
           <Link
-            href="/sessions?filter=commands"
+            href="/sessions?has_commands=true"
             className="px-2.5 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-1 transition-all"
           >
             <span>Interactive Sessions (With Commands)</span>
@@ -307,7 +278,13 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* 2. CORE VERIFIED METRICS (Compact Above-the-Fold Strip) */}
+      {/* 2. CORE METRICS: database totals for the selected window, external sources only */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 -mb-2">
+        <span>
+          Recorded totals · {windowLabel.toLowerCase()} · external sources (internal/test shown separately) · click a card for the matching records
+        </span>
+        <span>{statsFreshness}{stats?.metric_errors && stats.metric_errors.length > 0 ? ` · unavailable: ${stats.metric_errors.join(', ')}` : ''}</span>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {/* External Attackers */}
         <Link
@@ -331,9 +308,9 @@ export default function OverviewPage() {
 
         {/* External Attacker Sessions */}
         <Link
-          href="/sessions"
+          href={windowed ? `/sessions?start_from=${windowFrom}` : '/sessions'}
           className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
-          title={`Authoritative external attacker sessions. Excludes ${stats?.quarantined_sessions?.total != null ? stats.quarantined_sessions.total : 71} quarantined internal/test/orphan sessions.`}
+          title={stats?.quarantined_sessions?.total != null ? `External sessions. Excludes ${stats.quarantined_sessions.total.toLocaleString()} internal/test/orphan sessions.` : 'External sessions.'}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
             <span>ATTACKER SESSIONS</span>
@@ -346,7 +323,7 @@ export default function OverviewPage() {
           </div>
           <div className="text-[9px] text-slate-400 mt-0.5 tracking-wider">
             {stats?.active_sessions ? (
-              <span className="text-emerald-400 font-bold" title={`Open sessions per collector state (source: ${stats.active_sessions_source ?? 'unknown'})`}>{stats.active_sessions} OPEN (COLLECTOR)</span>
+              <span className="text-emerald-400 font-bold" title={`Sessions open right now per collector state (source: ${stats.active_sessions_source ?? 'unknown'})`}>{stats.active_sessions} OPEN NOW (COLLECTOR)</span>
             ) : stats?.external_sessions != null ? (
               <span>{stats.external_sessions.toLocaleString()} EXTERNAL</span>
             ) : (
@@ -377,25 +354,21 @@ export default function OverviewPage() {
 
         {/* Successful Auth Sessions */}
         <Link
-          href="/auth"
+          href="/sessions?auth=accepted"
           className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
-          title={stats?.external_auth_sessions != null
-            ? `Accepted authentication sessions: ${stats.external_auth_sessions.toLocaleString()} external attacker sessions (${(stats.successful_auth_sessions ?? stats.external_auth_sessions).toLocaleString()} global total).`
-            : 'Accepted authentication sessions'}
+          title="External sessions with at least one accepted authentication event (all recorded data)."
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
-            <span>AUTH SUCCESSES</span>
+            <span>AUTH ACCEPTED{allTimeTag}</span>
             <KeyRound className="w-3 h-3 text-amber-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-xl font-bold text-amber-300 mt-1">
-            {stats?.external_auth_sessions != null ? stats.external_auth_sessions.toLocaleString() : (stats?.successful_auth_sessions != null ? stats.successful_auth_sessions.toLocaleString() : '—')}
+            {stats?.external_auth_sessions != null ? stats.external_auth_sessions.toLocaleString() : '—'}
           </div>
           <div className="text-[9px] text-amber-400/80 font-semibold mt-0.5 tracking-wider">
-            {stats?.external_auth_sessions != null ? (
-              `${stats.external_auth_sessions.toLocaleString()} EXT (${(stats?.successful_auth_sessions ?? stats.external_auth_sessions).toLocaleString()} GLOBAL)`
-            ) : (
-              'AUTH ACTIVITY'
-            )}
+            {!windowed && stats?.successful_auth_sessions != null
+              ? `${stats.successful_auth_sessions.toLocaleString()} INCL. INTERNAL/TEST`
+              : 'EXTERNAL SESSIONS'}
           </div>
         </Link>
 
@@ -403,16 +376,17 @@ export default function OverviewPage() {
         <Link
           href="/threat-intel"
           className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          title={`Sessions with a stored threat assessment (source: ${stats?.threat_distribution_source ?? 'unknown'}). Includes internal/test sessions that were assessed.`}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
-            <span>ANALYZED SESSIONS</span>
+            <span>ASSESSED SESSIONS{allTimeTag}</span>
             <Shield className="w-3 h-3 text-purple-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-xl font-bold text-purple-300 mt-1">
             {analyzedSessionsCount.toLocaleString()}
           </div>
           <div className="text-[9px] text-purple-400/80 font-semibold mt-0.5 tracking-wider">
-            AI / HEURISTIC SCORED
+            STORED ASSESSMENTS
           </div>
         </Link>
 
@@ -422,7 +396,7 @@ export default function OverviewPage() {
           title={`Dataset-wide Quarantined: ${stats?.quarantined_sessions?.internal_infrastructure ?? '—'} internal infrastructure, ${stats?.quarantined_sessions?.synthetic_tests ?? '—'} synthetic tests, ${stats?.quarantined_sessions?.orphan_sessions ?? '—'} orphan`}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
-            <span>INTERNAL / TEST</span>
+            <span>INTERNAL / TEST{allTimeTag}</span>
             <Cpu className="w-3 h-3 text-slate-500" />
           </div>
           <div className="text-xl font-bold text-slate-300 mt-1">
@@ -438,81 +412,89 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* 3. HIGH-VALUE ATTACK INCIDENTS (Deterministic Case Triage) */}
+      {/* 3. HIGH-VALUE INCIDENTS: server-side deterministic triage over every external session in the window */}
       <div className="rounded-xl border border-cyan-500/25 bg-[#070e22] overflow-hidden">
-        <div className="p-3 bg-[#040816] border-b border-cyan-500/20 flex items-center justify-between">
+        <div className="p-3 bg-[#040816] border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-rose-400" />
             <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-              HIGH-VALUE ATTACK INCIDENTS — FORENSIC ACTION REQUIRED
+              HIGH-VALUE INCIDENTS ({windowLabel})
             </h2>
+            {highValue && (
+              <span className="text-[10px] text-slate-400">
+                top {highValue.returned} of {highValue.total_qualifying.toLocaleString()} qualifying sessions
+              </span>
+            )}
           </div>
-          <span className="text-[10px] text-slate-400">
-            Sessions exhibiting post-auth execution, cloud reconnaissance, or payload staging
-          </span>
+          {highValue && (
+            <div className="flex flex-wrap items-center gap-2 text-[10px]">
+              {highValue.rules.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/sessions?${new URLSearchParams(r.view_params).toString()}`}
+                  className="px-2 py-0.5 rounded border border-cyan-500/25 text-cyan-300 hover:border-cyan-400 hover:text-white"
+                  title={`Open all ${r.total.toLocaleString()} sessions matching: ${r.label}`}
+                >
+                  {r.label}: <span className="font-bold">{r.total.toLocaleString()}</span> →
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-cyan-500/15">
-          {highValueIncidents.length === 0 ? (
-            <div className="col-span-full p-8 text-center text-xs text-slate-500">
-              No high-value post-auth activity detected in the selected period.
+          {highValueError ? (
+            <div className="col-span-full p-6 text-center text-xs text-rose-300">
+              High-value incidents could not be loaded ({highValueError}). This does not mean there are none.
+            </div>
+          ) : !highValue ? (
+            <div className="col-span-full p-6 text-center text-xs text-slate-500">Ranking sessions across the full dataset…</div>
+          ) : highValue.items.length === 0 ? (
+            <div className="col-span-full p-6 text-center text-xs text-slate-500">
+              No external session in this window matches either rule.
             </div>
           ) : (
-            highValueIncidents.map((s) => {
-              const ip = s.src_ip || s.attacker_ip || 'unknown';
-              const country = getCountryName(s.src_country || s.country);
-              const cmdCount = s.command_count || s.commands_executed || 0;
-              // evaluateThreat takes a 0-10 skill level; missing skill => Unclassified
-              const threat = evaluateThreat(s.skill_level ?? null);
+            highValue.items.map((s) => {
+              const threat = evaluateThreat(s.skill_level || null);
               const intent = normalizeIntent(s.intent);
-
+              const authLabel = s.auth_outcome === 'accepted' ? 'ACCEPTED' : s.auth_outcome === 'rejected' ? 'REJECTED' : 'NO AUTH EVENTS';
               return (
                 <div key={s.session_id} className="p-3.5 space-y-2.5 hover:bg-cyan-950/20 transition-all flex flex-col justify-between">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-white font-mono">{ip}</span>
-                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)}>
+                      <Link href={`/attackers/${encodeURIComponent(s.attacker_ip)}`} className="font-bold text-white font-mono hover:text-cyan-300 hover:underline">
+                        {s.attacker_ip}
+                      </Link>
+                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)} title="From the stored skill level">
                         {threat.label.toUpperCase()}
                       </span>
                     </div>
-
                     <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                      <span>{country}</span>
+                      <span title="GeoIP estimate">{getCountryName(s.country)}</span>
                       <span>•</span>
-                      <span>{formatDuration(s.duration_seconds || 0)}</span>
+                      <span>{formatTimestamp(s.start_time)} UTC</span>
                     </div>
-
                     <div className="p-2 rounded bg-[#040816] border border-cyan-500/15 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">COMMANDS:</span>
-                        <span className="font-bold text-emerald-400">{cmdCount} Recorded</span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-300">
-                        <span className="text-slate-500 text-[10px]">INTENT:</span>
-                        <span className="text-cyan-300 font-semibold truncate max-w-[120px]">{intent.label}</span>
+                        <span className="font-bold text-emerald-400">{s.command_count.toLocaleString()}</span>
                       </div>
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">AUTH:</span>
-                        <span className={cn(
-                          "font-semibold",
-                          s.auth_success === true
-                            ? "text-emerald-300"
-                            : s.status === 'failed' || s.auth_success === false
-                            ? "text-rose-400"
-                            : "text-slate-400"
-                        )}>
-                          {s.auth_success === true
-                            ? (s.username ? `${s.username} (accepted)` : 'AUTH ACCEPTED')
-                            : s.status === 'failed' || s.auth_success === false
-                            ? 'AUTH REJECTED'
-                            : cmdCount > 0
-                            ? 'NO SUCCESS RECORDED'
-                            : 'AUTH UNKNOWN'}
+                        <span className={cn('font-semibold', s.auth_outcome === 'accepted' ? 'text-emerald-300' : s.auth_outcome === 'rejected' ? 'text-rose-400' : 'text-slate-400')}>
+                          {authLabel}
                         </span>
                       </div>
+                      <div className="flex items-center justify-between text-slate-300">
+                        <span className="text-slate-500 text-[10px]">INTENT:</span>
+                        <span className="text-cyan-300 font-semibold truncate max-w-[140px]">{intent.label}</span>
+                      </div>
+                    </div>
+                    <div className="text-[10px] text-slate-400 leading-snug">
+                      <span className="text-slate-500">Why listed: </span>
+                      {s.reasons.join(' · ')}
                     </div>
                   </div>
-
                   <Link
                     href={`/sessions/${s.session_id}`}
                     className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 transition-all uppercase"
@@ -525,6 +507,13 @@ export default function OverviewPage() {
             })
           )}
         </div>
+        {highValue && (
+          <div className="px-3 py-2 border-t border-cyan-500/15 text-[10px] text-slate-500 leading-snug">
+            {highValue.note}
+            {highValue.cache_age_seconds > 0 && ` Server cache: ${highValue.cache_age_seconds}s old.`}
+            {highValue.degraded.length > 0 && <span className="text-amber-400"> Degraded: {highValue.degraded.join(', ')}.</span>}
+          </div>
+        )}
       </div>
 
       {/* 4. GEOGRAPHIC ATTACK ORIGINS & REAL-TIME EVENT STREAM */}
@@ -535,11 +524,11 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
-                GLOBAL ATTACK ORIGINS & ADVERSARY HOTSPOTS
+                SOURCE COUNTRIES (GEOIP ESTIMATE)
               </span>
             </div>
             <span className="text-[10px] text-slate-400">
-              Click any country hotspot to filter attack sessions
+              Country of the source IP per GeoIP, not proof of location · click to filter sessions
             </span>
           </div>
 
@@ -557,9 +546,12 @@ export default function OverviewPage() {
         <div className="lg:col-span-4 rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden flex flex-col">
           <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Radio className={cn('w-4 h-4', isLiveConnected ? 'text-emerald-400 animate-pulse' : 'text-slate-500')} />
+              <Radio className={cn('w-4 h-4', isLiveConnected ? 'text-emerald-400' : 'text-slate-500')} />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
-                LIVE ATTACK FEED
+                LIVE EVENT STREAM
+              </span>
+              <span className={cn('text-[10px] font-bold', isLiveConnected ? 'text-emerald-300' : 'text-slate-500')}>
+                {isLiveConnected ? 'CONNECTED' : 'NOT CONNECTED'}
               </span>
             </div>
 
@@ -574,16 +566,23 @@ export default function OverviewPage() {
 
           <div className="flex-1 p-3 space-y-2 overflow-y-auto max-h-[380px] scrollbar-thin">
             {!isLiveConnected && (
-              <div className="p-2 rounded bg-cyan-950/30 border border-cyan-500/20 text-[10px] text-cyan-300">
-                Operating under authoritative REST background polling.
+              <div className="p-2 rounded bg-slate-900/60 border border-slate-700 text-[10px] text-slate-300">
+                The live stream is not connected (retrying every 15 s). The figures on this page come from database
+                queries and refresh on the header&apos;s interval.
               </div>
             )}
 
-            {displayedLiveEvents.length === 0 ? (
+            {livePaused ? (
+              <div className="p-8 text-center text-xs text-slate-500">Display paused. Events are still being received.</div>
+            ) : displayedLiveEvents.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500 space-y-2">
                 <Clock className="w-6 h-6 text-slate-600 mx-auto" />
-                <p>Waiting for fresh incoming adversary telemetry...</p>
-                <p className="text-[10px] text-slate-600">Events stream live as external connections hit the honeypot.</p>
+                {isLiveConnected ? (
+                  <p>No new events since the stream connected{liveConnectedAt ? ` at ${formatTimestamp(liveConnectedAt)} UTC` : ''}.</p>
+                ) : (
+                  <p>No live events received in this browser session.</p>
+                )}
+                <p className="text-[10px] text-slate-600">Only events recorded after connection are streamed; history is in Sessions.</p>
               </div>
             ) : (
               displayedLiveEvents.map((evt, idx) => {
@@ -599,7 +598,7 @@ export default function OverviewPage() {
                   >
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="text-cyan-400 font-bold uppercase">{eventType}</span>
-                      <span className="text-slate-500">{formatTimestamp(evt.timestamp || new Date().toISOString())}</span>
+                      <span className="text-slate-500">{evt.timestamp ? `${formatTimestamp(evt.timestamp)} UTC` : 'time not in event'}</span>
                     </div>
 
                     <div className="flex items-center justify-between">
@@ -636,14 +635,14 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
-                PRIORITY THREAT ACTORS ({windowLabel})
+                SOURCES BY RECORDED COMMANDS ({windowLabel})
               </span>
             </div>
             <Link
               href="/attackers"
               className="text-[10px] text-cyan-400 hover:underline flex items-center gap-1 font-bold"
             >
-              <span>View All Dossiers</span>
+              <span>All sources</span>
               <ChevronRight className="w-3 h-3" />
             </Link>
           </div>
@@ -673,11 +672,11 @@ export default function OverviewPage() {
                         <span className="text-slate-400 text-[11px]">{country}</span>
                         {isInteractive ? (
                           <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/30">
-                            POST-AUTH COMMANDS
+                            COMMANDS RECORDED
                           </span>
                         ) : (
                           <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-900 text-slate-400 border border-slate-700">
-                            CREDENTIAL SPRAYER
+                            NO COMMANDS RECORDED
                           </span>
                         )}
                       </div>
@@ -685,7 +684,7 @@ export default function OverviewPage() {
                         <span>{normalizeIntent(att.primary_intent).label}</span>
                         <span>•</span>
                         <span className={cn('font-bold', threat.badgeClass)}>
-                          TIER: {threat.label.toUpperCase()}
+                          SKILL: {threat.label.toUpperCase()}
                         </span>
                       </div>
                     </div>
@@ -778,113 +777,95 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* 6. RECENT ATTACK SESSIONS TABLE */}
+      {/* 6. RECENT EXTERNAL SESSIONS (explorer: exact total, consistent lifecycle + auth labels) */}
       <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
         <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400" />
             <span className="text-xs font-bold text-white uppercase tracking-wider">
-              RECENT ATTACK SESSIONS ({windowLabel})
+              NEWEST EXTERNAL SESSIONS ({windowLabel})
             </span>
+            {recent && (
+              <span className="text-[10px] text-slate-400">
+                {recent.items.length} of {recent.total.toLocaleString()}
+              </span>
+            )}
           </div>
           <Link
             href="/sessions"
             className="text-[10px] text-cyan-400 hover:underline flex items-center gap-1 font-bold"
           >
-            <span>View All Sessions</span>
+            <span>View all{recent ? ` ${recent.total.toLocaleString()}` : ''}</span>
             <ExternalLink className="w-2.5 h-2.5" />
           </Link>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
-              <tr>
-                <th className="py-2.5 px-4">STATUS</th>
-                <th className="py-2.5 px-4">CASE FILE</th>
-                <th className="py-2.5 px-4">ATTACKER IP</th>
-                <th className="py-2.5 px-4">ORIGIN</th>
-                <th className="py-2.5 px-4">DURATION</th>
-                <th className="py-2.5 px-4">COMMANDS</th>
-                <th className="py-2.5 px-4">INTENT</th>
-                <th className="py-2.5 px-4">THREAT</th>
-                <th className="py-2.5 px-4 text-right">ACTION</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cyan-500/10 font-mono">
-              {(sessions || []).slice(0, 8).map((s) => {
-                const ip = s.src_ip || s.attacker_ip || 'unknown';
-                const threat = evaluateThreat(s.skill_level ?? null);
-                const intent = normalizeIntent(s.intent);
-                const cmdCount = s.command_count || s.commands_executed || 0;
-
-                const statusPill =
-                  s.status === 'failed' ? (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                      AUTH FAIL
-                    </span>
-                  ) : s.status === 'no_close_recorded' ? (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30" title="Still open, or the close event is missing">
-                      NO CLOSE REC.
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-                      CLOSED
-                    </span>
-                  );
-
-                return (
+          {recentError ? (
+            <div className="p-6 text-center text-xs text-rose-300">Recent sessions could not be loaded ({recentError}).</div>
+          ) : !recent ? (
+            <div className="p-6 text-center text-xs text-slate-500">Loading…</div>
+          ) : recent.items.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500">No external session started in this window.</div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
+                <tr>
+                  <th className="py-2.5 px-4">STARTED (UTC)</th>
+                  <th className="py-2.5 px-4">CASE FILE</th>
+                  <th className="py-2.5 px-4">SOURCE IP</th>
+                  <th className="py-2.5 px-4">COUNTRY (GEOIP)</th>
+                  <th className="py-2.5 px-4">AUTH</th>
+                  <th className="py-2.5 px-4">COMMANDS</th>
+                  <th className="py-2.5 px-4">LIFECYCLE</th>
+                  <th className="py-2.5 px-4">INTENT</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cyan-500/10 font-mono">
+                {recent.items.map((s) => (
                   <tr key={s.session_id} className="hover:bg-cyan-950/20 transition-all">
-                    <td className="py-2.5 px-4">{statusPill}</td>
-                    <td className="py-2.5 px-4 font-bold text-white">
+                    <td className="py-2.5 px-4 text-slate-300 whitespace-nowrap">{formatTimestamp(s.start_time)}</td>
+                    <td className="py-2.5 px-4 font-bold">
                       <Link href={`/sessions/${s.session_id}`} className="text-cyan-400 hover:underline">
                         CASE-{s.session_id.slice(0, 8).toUpperCase()}
                       </Link>
                     </td>
                     <td className="py-2.5 px-4 text-slate-200">
-                      <Link href={`/attackers/${encodeURIComponent(ip)}`} className="hover:text-cyan-300 hover:underline">
-                        {ip}
+                      <Link href={`/attackers/${encodeURIComponent(s.attacker_ip)}`} className="hover:text-cyan-300 hover:underline">
+                        {s.attacker_ip}
                       </Link>
                     </td>
-                    <td className="py-2.5 px-4 text-slate-400">
-                      {getCountryName(s.src_country || s.country)}
-                    </td>
-                    <td className="py-2.5 px-4 text-slate-300">
-                      {formatDuration(s.duration_seconds || 0)}
+                    <td className="py-2.5 px-4 text-slate-400">{getCountryName(s.country)}</td>
+                    <td className="py-2.5 px-4">
+                      <span className={cn(
+                        'px-2 py-0.5 rounded text-[9px] font-bold border',
+                        s.auth_outcome === 'accepted' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : s.auth_outcome === 'rejected' ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          : 'bg-slate-900 text-slate-400 border-slate-700'
+                      )}>
+                        {s.auth_outcome === 'accepted' ? 'ACCEPTED' : s.auth_outcome === 'rejected' ? 'REJECTED' : 'NONE RECORDED'}
+                      </span>
                     </td>
                     <td className="py-2.5 px-4">
-                      {cmdCount > 0 ? (
-                        <span className="text-emerald-400 font-bold">
-                          {cmdCount}
-                        </span>
+                      <span className={s.command_count > 0 ? 'text-emerald-400 font-bold' : 'text-slate-600'}>{s.command_count}</span>
+                    </td>
+                    <td className="py-2.5 px-4">
+                      {s.lifecycle_status === 'closed' ? (
+                        <span className="text-[10px] text-slate-300">CLOSED</span>
                       ) : (
-                        <span className="text-slate-600">0</span>
+                        <span className="text-[10px] text-amber-300" title="Still open, or the close event is missing">NO CLOSE RECORDED</span>
                       )}
                     </td>
                     <td className="py-2.5 px-4">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-300">
-                        {intent.label}
+                        {normalizeIntent(s.intent).label}
                       </span>
-                    </td>
-                    <td className="py-2.5 px-4">
-                      <span className={cn('px-2 py-0.5 rounded text-[10px] font-bold border', threat.badgeClass)}>
-                        {threat.label.toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <Link
-                        href={`/sessions/${s.session_id}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 transition-all"
-                      >
-                        <span>INVESTIGATE</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </Link>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
     </div>

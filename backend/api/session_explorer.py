@@ -44,6 +44,8 @@ SORT_COLUMNS = {
     "attacker_ip": "toUInt32(toIPv4OrZero(attacker_ip))",
     "session_id": "session_id",
     "country": "country",
+    # High-value triage order: recorded commands, then stored skill level, then most recent.
+    "triage": ("command_count", "skill_level", "start_time"),
 }
 SOURCES = ("all", "external", "internal", "synthetic", "orphan")
 AUTH_OUTCOMES = ("accepted", "rejected", "no_auth_events")
@@ -126,6 +128,7 @@ class ExplorerFilters:
     min_commands: Optional[int] = None
     max_commands: Optional[int] = None
     has_commands: Optional[bool] = None
+    min_skill: Optional[int] = None         # stored skill level (1-10); 0 = not scored
     auth: Optional[str] = None              # accepted | rejected | no_auth_events
     command: Optional[str] = None           # case-insensitive substring of a command
     source: str = "all"
@@ -141,7 +144,7 @@ class ExplorerFilters:
         """Filters that narrow the result (for active-filter indicators)."""
         out = {}
         for k in ("session_id", "attacker_ip", "country", "start_from", "start_to", "min_duration",
-                  "max_duration", "min_commands", "max_commands", "has_commands", "auth", "command",
+                  "max_duration", "min_commands", "max_commands", "has_commands", "min_skill", "auth", "command",
                   "severity", "tier", "ai_status"):
             v = getattr(self, k)
             if v is not None:
@@ -178,6 +181,9 @@ def parse_filters(params: dict, *, max_limit: int = MAX_PAGE_SIZE) -> ExplorerFi
     f.min_commands = _nonneg(params.get("min_commands"), "min_commands")
     f.max_commands = _nonneg(params.get("max_commands"), "max_commands")
     f.has_commands = _bool(params.get("has_commands"), "has_commands")
+    f.min_skill = _nonneg(params.get("min_skill"), "min_skill")
+    if f.min_skill is not None and not 1 <= f.min_skill <= 10:
+        raise ExplorerValidationError("min_skill must be between 1 and 10")
     f.auth = _choice(params.get("auth"), AUTH_OUTCOMES, "auth")
     cmd = params.get("command")
     if cmd not in (None, ""):
@@ -265,6 +271,8 @@ def build_explorer_sql(
         outer.append(f"command_count >= {f.min_commands}")
     if f.max_commands is not None:
         outer.append(f"command_count <= {f.max_commands}")
+    if f.min_skill is not None:
+        outer.append(f"skill_level >= {int(f.min_skill)}")
     if f.auth == "accepted":
         outer.append("auth_success_events > 0")
     elif f.auth == "rejected":
@@ -287,8 +295,12 @@ def build_explorer_sql(
     elif f.ai_status == "not_analyzed":
         outer.append(f"latest_tier = '' AND s.session_id NOT IN ({_id_list(summary_ids or [])})")
 
-    sort_expr = SORT_COLUMNS[f.sort]
     direction = "ASC" if f.order == "asc" else "DESC"
+    sort_cols = SORT_COLUMNS[f.sort]
+    if isinstance(sort_cols, tuple):
+        sort_expr = f" {direction}, ".join(sort_cols)
+    else:
+        sort_expr = sort_cols
     page = f"LIMIT {int(f.limit)} OFFSET {int(f.offset)}" if paginate else ""
 
     return f"""

@@ -6,7 +6,7 @@
  *    model, tier, status, fallback reason, validation version, attempts and latency.
  *  - EvidenceIntegrity: the current SHA-256 evidence fingerprints and what they do / do not prove,
  *    compared against the fingerprint each recorded run used.
- *  - RelatedSessions: other sessions from the same source IP (exact total from the explorer).
+ *  - Other sessions from the same source IP (SourceSessionsPreview, exact total).
  *
  * Failures are shown as failures; an unavailable lookup is never rendered as "none".
  */
@@ -17,7 +17,8 @@ import { Fingerprint, History, Network, Copy, Check } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn, formatTimestamp } from '@/lib/utils';
 import { safeCopyToClipboard } from '@/lib/clipboard';
-import type { AnalysisRunsResponse, EvidenceIntegrity, ExplorerResponse } from '@/lib/types';
+import type { AnalysisRunsResponse, EvidenceIntegrity } from '@/lib/types';
+import { SourceSessionsPreview } from './SourceSessionsPreview';
 
 const panel = 'p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3';
 const heading = 'text-xs font-bold text-white uppercase tracking-wider';
@@ -68,8 +69,6 @@ export function CaseProvenance({
   const [runsError, setRunsError] = useState<string | null>(null);
   const [integrity, setIntegrity] = useState<EvidenceIntegrity | null>(null);
   const [integrityError, setIntegrityError] = useState<string | null>(null);
-  const [related, setRelated] = useState<ExplorerResponse | null>(null);
-  const [relatedError, setRelatedError] = useState<string | null>(null);
   const [expandedRun, setExpandedRun] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -85,22 +84,8 @@ export function CaseProvenance({
 
   useEffect(() => { load(); }, [load, reloadKey]);
 
-  useEffect(() => {
-    if (!ip || ip === 'unknown') return;
-    const ctrl = new AbortController();
-    setRelatedError(null);
-    api.explorerSessions(
-      { attacker_ip: ip, source: 'all', sort: 'start_time', order: 'desc', limit: '7', offset: '0' },
-      ctrl.signal,
-    )
-      .then(setRelated)
-      .catch((e) => { if (e?.name !== 'AbortError') { setRelated(null); setRelatedError(e?.message || 'request failed'); } });
-    return () => ctrl.abort();
-  }, [ip]);
 
   const currentHash = integrity?.forensic_evidence_hash ?? null;
-  const others = (related?.items || []).filter((s) => s.session_id !== sessionId).slice(0, 6);
-  const otherTotal = related ? Math.max(related.total - 1, 0) : null;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
@@ -243,55 +228,14 @@ export function CaseProvenance({
           </div>
           {ip && ip !== 'unknown' && (
             <Link href={`/attackers/${encodeURIComponent(ip)}`} className="text-[11px] text-cyan-300 hover:text-white hover:underline">
-              {otherTotal ? `View all ${otherTotal.toLocaleString()} in source profile →` : 'Open source profile →'}
+              Open source profile →
             </Link>
           )}
         </div>
         {!ip || ip === 'unknown' ? (
           <p className="text-xs text-slate-500">No source IP recorded for this session.</p>
-        ) : relatedError ? (
-          <p className="text-xs text-rose-300">Related sessions could not be loaded ({relatedError}).</p>
-        ) : !related ? (
-          <p className="text-xs text-slate-500">Loading…</p>
-        ) : others.length === 0 ? (
-          <p className="text-xs text-slate-400">No other session is recorded from {ip}.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[11px] text-left">
-              <thead className="text-[10px] text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="py-1 pr-3">Started (UTC)</th>
-                  <th className="py-1 pr-3">Session</th>
-                  <th className="py-1 pr-3">Commands</th>
-                  <th className="py-1 pr-3">Auth</th>
-                  <th className="py-1 pr-3">Intent</th>
-                </tr>
-              </thead>
-              <tbody className="text-slate-300">
-                {others.map((s) => (
-                  <tr key={s.session_id} className="border-t border-cyan-500/10">
-                    <td className="py-1.5 pr-3 font-mono whitespace-nowrap">{formatTimestamp(s.start_time)}</td>
-                    <td className="py-1.5 pr-3 font-mono">
-                      <Link
-                        href={`/sessions/${encodeURIComponent(s.session_id)}?from=${encodeURIComponent(`/attackers/${ip}`)}`}
-                        className="text-cyan-300 hover:text-white hover:underline"
-                      >
-                        {s.session_id}
-                      </Link>
-                    </td>
-                    <td className="py-1.5 pr-3">{s.command_count.toLocaleString()}</td>
-                    <td className="py-1.5 pr-3">{s.auth_outcome.replace(/_/g, ' ')}</td>
-                    <td className="py-1.5 pr-3">{s.intent || 'unclassified'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {otherTotal != null && otherTotal > others.length && (
-              <p className="text-[10px] text-slate-500 mt-1">
-                Showing the {others.length} most recent of {otherTotal.toLocaleString()} other sessions.
-              </p>
-            )}
-          </div>
+          <SourceSessionsPreview ip={ip} excludeSessionId={sessionId} />
         )}
       </section>
     </div>

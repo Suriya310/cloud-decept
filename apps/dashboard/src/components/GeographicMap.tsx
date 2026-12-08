@@ -101,7 +101,7 @@ const COUNTRY_COORDINATES: Record<string, [number, number]> = {
   IL: [34.8516, 31.0461],
 };
 
-// Target Honeypot Core location (US East Deception Cluster)
+// Illustrative marker for the honeypot (arcs end here). Not its real hosting location.
 const HONEYPOT_COORD: [number, number] = [-77.0369, 38.9072];
 
 export function GeographicMap({
@@ -217,7 +217,7 @@ export function GeographicMap({
           const midY = (sy + dy) / 2 - Math.min(80, Math.hypot(dx - sx, dy - sy) * 0.25);
           const arcPath = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${dx.toFixed(1)} ${dy.toFixed(1)}`;
 
-          // Truthful threat tier based on volume share & skill
+          // Colour band from session volume only (not a threat assessment)
           const threatTier =
             count >= 5000
               ? 'critical'
@@ -292,14 +292,14 @@ export function GeographicMap({
               <Globe className="w-4 h-4" />
             </span>
             <h2 className="text-base font-bold font-mono tracking-wider text-white uppercase flex items-center gap-2">
-              <span>GLOBAL ATTACK MATRIX & HOTSPOTS</span>
+              <span>SOURCE COUNTRIES (GEOIP)</span>
               <span className="text-[10px] text-cyan-400 bg-cyan-950/70 border border-cyan-500/30 px-2 py-0.5 rounded font-mono">
-                LIVE D3 SPATIAL
+                RECORDED TOTALS
               </span>
             </h2>
           </div>
           <p className="text-xs text-slate-400 mt-1 font-mono">
-            {activeNodes.length} actively attacking sovereign territories targeting CloudDecept Core
+            {sortedData.length} source countries in this scope · {activeNodes.length} placed on the map · GeoIP estimate, not proof of location
           </p>
         </div>
 
@@ -574,7 +574,7 @@ export function GeographicMap({
               textAnchor="middle"
               className="drop-shadow-lg"
             >
-              CLOUDDECEPT CORE
+              HONEYPOT (ILLUSTRATIVE POSITION)
             </text>
           </g>
         </svg>
@@ -608,14 +608,14 @@ export function GeographicMap({
                 </div>
 
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Global Threat Share:</span>
+                  <span className="text-slate-400">Share of sessions:</span>
                   <span className="font-semibold text-cyan-300">
                     {hoveredCountry.share.toFixed(1)}%
                   </span>
                 </div>
 
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Threat Assessment:</span>
+                  <span className="text-slate-400">Volume band:</span>
                   <span
                     className={cn(
                       'font-bold uppercase text-[10px]',
@@ -629,18 +629,17 @@ export function GeographicMap({
                     )}
                   >
                     {hoveredCountry.count >= 5000
-                      ? 'Critical Hotspot'
+                      ? '≥ 5,000 sessions'
                       : hoveredCountry.count >= 1000
-                      ? 'High Intensity'
+                      ? '1,000–4,999 sessions'
                       : hoveredCountry.count >= 200
-                      ? 'Moderate Surface'
-                      : 'Low Activity Probe'}
+                      ? '200–999 sessions'
+                      : '< 200 sessions'}
                   </span>
                 </div>
 
                 <div className="pt-1.5 border-t border-cyan-500/10 flex justify-between text-[10px] text-slate-500">
-                  <span>Target:</span>
-                  <span className="text-amber-300/90 font-mono">Honeypot Core (us-east-1)</span>
+                  <span>Volume only; not a threat rating.</span>
                 </div>
               </div>
             </div>
@@ -653,10 +652,10 @@ export function GeographicMap({
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            TOP ATTACK ORIGIN HOTSPOTS
+            TOP SOURCE COUNTRIES
           </span>
           <span className="text-[10px] font-mono text-cyan-400/80">
-            {sortedData.length} countries aggregated
+            {sortedData.length} countries (GeoIP)
           </span>
         </div>
 

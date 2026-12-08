@@ -24,7 +24,7 @@ import type { ExplorerItem, ExplorerResponse } from '@/lib/types';
 // Filter keys accepted by the backend (anything else in the URL is ignored)
 const FILTER_KEYS = [
   'session_id', 'attacker_ip', 'country', 'start_from', 'start_to', 'min_duration', 'max_duration',
-  'min_commands', 'max_commands', 'has_commands', 'auth', 'command', 'source', 'severity', 'tier', 'ai_status',
+  'min_commands', 'max_commands', 'has_commands', 'min_skill', 'auth', 'command', 'source', 'severity', 'tier', 'ai_status',
 ] as const;
 const VIEW_KEYS = ['sort', 'order', 'limit', 'offset'] as const;
 type Params = Record<string, string>;
@@ -38,7 +38,7 @@ const LABELS: Record<string, string> = {
   start_to: 'To (UTC)', min_duration: 'Min duration (s)', max_duration: 'Max duration (s)',
   min_commands: 'Min commands', max_commands: 'Max commands', has_commands: 'Command events',
   auth: 'Auth outcome', command: 'Command contains', source: 'Source', severity: 'Severity', tier: 'Analysis tier',
-  ai_status: 'AI analysis',
+  ai_status: 'AI analysis', min_skill: 'Stored skill ≥',
 };
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   has_commands: { true: 'recorded', false: 'none recorded' },
@@ -289,6 +289,12 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
           </button>
         </div>
       </div>
+
+      {params.sort === 'triage' && (
+        <div className="text-[10px] text-slate-500">
+          Sorted by triage order: recorded command events, then stored skill level, then most recent. Click a column to re-sort.
+        </div>
+      )}
 
       {/* Result summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">

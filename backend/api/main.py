@@ -1571,6 +1571,107 @@ async def explore_sessions(request: Request):
     }
 
 
+HIGH_VALUE_MIN_SKILL = 4  # the existing triage rule: threat score (skill x 10) >= 40
+HIGH_VALUE_MAX_ITEMS = 20
+HIGH_VALUE_CACHE_TTL = 60
+_HIGH_VALUE_CACHE: dict = {}
+HIGH_VALUE_RULES = [
+    {
+        "id": "command_evidence",
+        "label": "At least one recorded command event",
+        "filters": {"has_commands": "true"},
+    },
+    {
+        "id": "accepted_auth_high_skill",
+        "label": f"Accepted authentication, no commands, stored skill level >= {HIGH_VALUE_MIN_SKILL}/10",
+        "filters": {"has_commands": "false", "auth": "accepted", "min_skill": str(HIGH_VALUE_MIN_SKILL)},
+    },
+]
+HIGH_VALUE_NOTE = (
+    "Deterministic triage over every external session in the window (internal, synthetic and orphan "
+    "sessions are excluded). A session qualifies if it matches either rule; the rules do not overlap. "
+    "Ranking: recorded command events, then stored skill level, then most recent start. This is a "
+    "triage order, not a severity score."
+)
+
+
+def _high_value_reasons(item: dict) -> list:
+    reasons = []
+    n = item.get("command_count") or 0
+    if n:
+        reasons.append(f"{n} command event{'s' if n != 1 else ''} recorded")
+    if item.get("auth_outcome") == "accepted":
+        reasons.append("authentication accepted")
+    skill = item.get("skill_level") or 0
+    if skill:
+        reasons.append(f"stored skill level {skill}/10")
+    if item.get("severity"):
+        reasons.append(f"stored severity {item['severity']}")
+    return reasons
+
+
+@app.get("/incidents/high-value")
+async def high_value_incidents(
+    hours: int = Query(87600, ge=1, le=87600),
+    limit: int = Query(8, ge=1, le=HIGH_VALUE_MAX_ITEMS),
+):
+    """
+    High-value incidents across the whole dataset (not only recent sessions), with the
+    exact number of qualifying sessions per rule and the reasons each listed session qualifies.
+    Cached for 60 s per (hours, limit); cache_age_seconds says how old the answer is.
+    """
+    key = (int(hours), int(limit))
+    hit = _HIGH_VALUE_CACHE.get(key)
+    now_m = time.monotonic()
+    if hit and now_m - hit[0] < HIGH_VALUE_CACHE_TTL:
+        return {**hit[1], "cache_age_seconds": int(now_m - hit[0])}
+    base = {"source": "external", "sort": "triage", "order": "desc", "limit": str(limit), "offset": "0"}
+    if hours < 87600:
+        since = datetime.now(timezone.utc) - timedelta(hours=hours)
+        base["start_from"] = since.strftime("%Y-%m-%dT%H:%M:%S")
+
+    rules_out, candidates, degraded = [], [], set()
+    for rule in HIGH_VALUE_RULES:
+        params = {**base, **rule["filters"]}
+        _f, items, total, deg = await _explorer_query(params, paginate=True)
+        degraded.update(deg)
+        view = {k: v for k, v in params.items() if k not in ("limit", "offset", "order")}
+        rules_out.append({
+            "id": rule["id"],
+            "label": rule["label"],
+            "total": total,
+            "view_params": view,
+        })
+        for it in items:
+            candidates.append({**it, "matched_rule": rule["id"], "reasons": _high_value_reasons(it)})
+
+    # Same order as the SQL triage sort, applied across both rules.
+    candidates.sort(
+        key=lambda it: (
+            it.get("command_count") or 0,
+            it.get("skill_level") or 0,
+            str(it.get("start_time") or ""),
+            it.get("session_id") or "",
+        ),
+        reverse=True,
+    )
+    items = candidates[:limit]
+    result = {
+        "window_hours": hours,
+        "total_qualifying": sum(r["total"] for r in rules_out),
+        "returned": len(items),
+        "items": items,
+        "rules": rules_out,
+        "note": HIGH_VALUE_NOTE,
+        "degraded": sorted(degraded),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "cache_ttl_seconds": HIGH_VALUE_CACHE_TTL,
+    }
+    if not degraded:
+        _HIGH_VALUE_CACHE[key] = (now_m, result)
+    return {**result, "cache_age_seconds": 0}
+
+
 def _csv_safe(value) -> str:
     """Neutralise spreadsheet formula injection in exported cells."""
     s = "" if value is None else (value.isoformat() if isinstance(value, datetime) else str(value))

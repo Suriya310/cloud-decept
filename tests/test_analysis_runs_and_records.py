@@ -251,6 +251,51 @@ class TestEndpointRecordingAndCache(unittest.IsolatedAsyncioTestCase):
         a = json.loads(values["attempts"])[0]
         self.assertEqual((a["tier"], a["attempted_provider"]), ("CLOUD_LLM", "gemini"))
 
+    async def _run_deception(self, endpoint_name, client, **kwargs):
+        m = self.m
+        orch = MagicMock()
+        orch.to_dict.return_value = dict(ORCH_RESULT)
+        case_file = {"session": {}, "auth_attempts": [], "commands": [], "assessment": {}, "threat_intel": None,
+                     "behavioral_complexity": 4.6, "analysis_routing": {"analysis_tier": "LOCAL_LLM"}}
+        ev = MagicMock()
+        ev.compute_forensic_evidence_hash.return_value = "fh"
+        decision = MagicMock()
+        decision.to_dict.return_value = {"decision": "observe"}
+        applied = MagicMock()
+        applied.to_dict.return_value = {"applied": False, "dry_run": True}
+        with patch.object(m, "get_session_case_file", new=AsyncMock(return_value=case_file)), \
+             patch.object(m, "build_forensic_fact_block", return_value={}), \
+             patch.object(m, "build_canonical_forensic_evidence", return_value=ev), \
+             patch.object(m, "build_canonical_analysis_context", return_value=MagicMock()), \
+             patch("backend.api.cross_tier_orchestrator.orchestrate_session_analysis",
+                   new=AsyncMock(return_value=orch)), \
+             patch("backend.api.deception_controller.extract_validated_decision_state", return_value={}), \
+             patch("backend.api.deception_controller.decide_deception_action", return_value=decision), \
+             patch("backend.api.deception_controller.apply_deception_action", return_value=applied), \
+             patch.object(m, "clickhouse_client", client):
+            return await getattr(m, endpoint_name)(session_id="7dc9eb4962c5", **kwargs)
+
+    async def test_deception_decide_records_run(self):
+        client = MagicMock()
+        out = await self._run_deception("decide_deception_endpoint", client)
+        self.assertEqual(out, {"decision": "observe"})
+        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        self.assertEqual(values["endpoint"], "deception:decide")
+        self.assertEqual(values["attempt_count"], 3)
+
+    async def test_deception_apply_records_run(self):
+        client = MagicMock()
+        out = await self._run_deception("apply_deception_endpoint", client, dry_run=True)
+        self.assertEqual(out, {"applied": False, "dry_run": True})
+        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        self.assertEqual(values["endpoint"], "deception:apply")
+
+    async def test_deception_survives_record_failure(self):
+        client = MagicMock()
+        client.insert.side_effect = RuntimeError("clickhouse down")
+        out = await self._run_deception("decide_deception_endpoint", client)
+        self.assertEqual(out, {"decision": "observe"})
+
     def test_ai_analysis_records_forced_cloud_tier(self):
         src = open(os.path.join(REPO, "backend", "api", "main.py"), encoding="utf-8").read()
         self.assertIn('_record_analysis_run("ai-analysis", session_id, res.to_dict(), forced_tier="CLOUD_LLM")', src)

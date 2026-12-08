@@ -2386,6 +2386,7 @@ async def decide_deception_endpoint(
         fact_block=fact_block,
         routing_decision=routing_dict,
     )
+    await _record_analysis_run("deception:decide", session_id, orch_res.to_dict())
 
     validated_state = extract_validated_decision_state(
         orchestration_result=orch_res,
@@ -2463,6 +2464,7 @@ async def apply_deception_endpoint(
         fact_block=fact_block,
         routing_decision=routing_dict,
     )
+    await _record_analysis_run("deception:apply", session_id, orch_res.to_dict())
 
     validated_state = extract_validated_decision_state(
         orchestration_result=orch_res,

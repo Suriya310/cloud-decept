@@ -152,6 +152,11 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-flash-latest}
       - OLLAMA_BASE_URL=http://ollama:11434
+      # Local tier on a 2-vCPU VM needs minutes per analysis; context sized
+      # so real prompts (2-5k tokens) are not truncated by the daemon.
+      - OLLAMA_TIMEOUT_SECONDS=600
+      - OLLAMA_NUM_CTX=8192
+      - OLLAMA_NUM_PREDICT=768
     depends_on:
 
       clickhouse:
@@ -441,6 +446,9 @@ services:
     environment:
       - OLLAMA_HOST=0.0.0.0
       - OLLAMA_ORIGINS=*
+      # One request at a time on 2 vCPUs; keep the model loaded between analyses.
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_KEEP_ALIVE=30m
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:

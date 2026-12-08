@@ -179,6 +179,11 @@ services:
       - REDIS_URL=redis://redis:6379
       - LOG_LEVEL=INFO
       - OLLAMA_BASE_URL=http://ollama:11434
+      # Local tier on a 2-vCPU VM needs minutes per analysis; context sized
+      # so real prompts (2-5k tokens) are not truncated by the daemon.
+      - OLLAMA_TIMEOUT_SECONDS=600
+      - OLLAMA_NUM_CTX=8192
+      - OLLAMA_NUM_PREDICT=768
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -480,6 +485,9 @@ services:
     environment:
       - OLLAMA_HOST=0.0.0.0
       - OLLAMA_ORIGINS=*
+      # One request at a time on 2 vCPUs; keep the model loaded between analyses.
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_KEEP_ALIVE=30m
     volumes:
       - ollama_data:/root/.ollama
     deploy:
@@ -491,7 +499,8 @@ services:
           cpus: "1.0"
           memory: 2G
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:11434/api/tags"]
+      # The ollama image has no wget/curl; use the bundled CLI.
+      test: ["CMD", "ollama", "list"]
       interval: 30s
       timeout: 10s
       retries: 5

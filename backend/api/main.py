@@ -20,7 +20,7 @@ import urllib.error
 
 import clickhouse_connect
 import redis.asyncio as redis
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ConfigDict
 
 try:
@@ -36,6 +36,7 @@ try:
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from backend.api.analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
     from backend.api import source_classification as srccls
+    from backend.api import session_explorer as sessexp
     from backend.api.forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from backend.api.llm_providers.ollama_provider import OllamaProvider
     from backend.api.llm_providers.gemini_provider import GeminiProvider
@@ -71,6 +72,7 @@ except ImportError:
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
     import source_classification as srccls
+    import session_explorer as sessexp
     from forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from llm_providers.ollama_provider import OllamaProvider
     from llm_providers.gemini_provider import GeminiProvider
@@ -1239,8 +1241,13 @@ async def list_sessions(
     session_id: Optional[str] = None,
     has_commands: Optional[bool] = Query(None),
     auth_success: Optional[bool] = Query(None),
+    response: Response = None,
 ):
-    """List recent sessions with filters (supports server-side attacker_ip, session_id, has_commands, and auth_success)"""
+    """List recent sessions with filters (supports server-side attacker_ip, session_id, has_commands, and auth_success).
+
+    Pages over distinct sessions. The exact number of matching sessions is returned in
+    the X-Total-Count header. New clients should use GET /explorer/sessions.
+    """
     try:
         limit_val = int(limit)
     except Exception:
@@ -1297,10 +1304,28 @@ async def list_sessions(
                disconnection_reason
         FROM clouddecept.sessions
         WHERE {where_sql}
+          AND session_id IN (
+              -- page over DISTINCT sessions; the table holds ~15 rows per session, so
+              -- LIMIT/OFFSET on raw rows returned too few sessions and skipped/repeated pages
+              SELECT session_id FROM clouddecept.sessions
+              WHERE {where_sql}
+              GROUP BY session_id
+              ORDER BY max(start_time) DESC, session_id DESC
+              LIMIT {limit_val} OFFSET {offset_val}
+          )
         ORDER BY start_time DESC, session_id DESC
-        LIMIT {limit_val} OFFSET {offset_val}
         """
     )).named_results()
+
+    if response is not None:
+        try:
+            total_val = int(await run_ch_command(
+                f"SELECT uniqExact(session_id) FROM clouddecept.sessions WHERE {where_sql}"
+            ) or 0)
+            response.headers["X-Total-Count"] = str(total_val)
+            response.headers["Access-Control-Expose-Headers"] = "X-Total-Count"
+        except Exception as e:
+            logger.warning(f"/sessions total count failed: {e}")
 
     raw_results = list(results)
     if not raw_results:
@@ -1397,6 +1422,175 @@ async def list_sessions(
         formatted_sessions.append(SessionSummary(**sess_dict))
 
     return formatted_sessions
+
+
+_SEVERITY_RANK_NAMES = {4: "critical", 3: "high", 2: "medium", 1: "low"}
+
+EXPLORER_NOTES = {
+    "command_count": "Distinct command events recorded in clouddecept.commands for the session.",
+    "auth_outcome": "From clouddecept.auth_attempts: accepted = at least one success event; "
+                    "rejected = attempts without success; no_auth_events = none recorded.",
+    "country": "GeoIP attribution of the source IP. Not proof of the attacker's physical location.",
+    "source_category": "external / internal / synthetic / orphan, from the shared source classifier.",
+    "severity": "Highest severity recorded for the session in PostgreSQL threat_intelligence; null = not assessed.",
+    "latest_analysis_tier": "From clouddecept.analysis_runs, recorded only for analyses run since 2026-12-08. "
+                            "Earlier AI analyses appear as ai_status=summary_only without a tier.",
+    "lifecycle_status": "closed = a close was recorded; no_close_recorded = still open or the close event is missing.",
+}
+
+
+def _pg_assessment_maps() -> tuple[Optional[dict], Optional[set]]:
+    """(session_id -> highest severity, set of session_ids with a session_summaries row); None = unavailable."""
+    if not postgres_pool:
+        return None, None
+    sev_map: Optional[dict] = None
+    summary_ids: Optional[set] = None
+    try:
+        conn = postgres_pool.getconn()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT session_id,
+                           max(CASE lower(severity) WHEN 'critical' THEN 4 WHEN 'high' THEN 3
+                                                    WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END)
+                    FROM threat_intelligence
+                    WHERE session_id IS NOT NULL AND session_id <> ''
+                    GROUP BY session_id
+                    """
+                )
+                sev_map = {r[0]: _SEVERITY_RANK_NAMES[int(r[1])] for r in cur.fetchall()
+                           if r[1] is not None and int(r[1]) in _SEVERITY_RANK_NAMES}
+                cur.execute("SELECT DISTINCT session_id FROM session_summaries WHERE session_id IS NOT NULL")
+                summary_ids = {r[0] for r in cur.fetchall()}
+        finally:
+            postgres_pool.putconn(conn)
+    except Exception as e:
+        logger.warning(f"Explorer assessment lookup failed: {e}")
+    return sev_map, summary_ids
+
+
+async def _explorer_query(params: dict, *, paginate: bool, max_limit: int = 500):
+    """Validate filters, resolve PostgreSQL-backed filters, run the explorer query."""
+    try:
+        f = sessexp.parse_filters(params, max_limit=max_limit)
+    except sessexp.ExplorerValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    sev_map, summary_ids = await asyncio.to_thread(_pg_assessment_maps)
+    degraded = []
+    if sev_map is None:
+        degraded.append("severity_unavailable")
+        if f.severity:
+            raise HTTPException(status_code=503, detail="Severity data (PostgreSQL) is unavailable; the severity filter cannot be applied.")
+    if summary_ids is None:
+        degraded.append("ai_summary_status_unavailable")
+        if sessexp.needs_summary_ids(f):
+            raise HTTPException(status_code=503, detail="AI summary data (PostgreSQL) is unavailable; this ai_status filter cannot be applied.")
+
+    severity_ids = None
+    if f.severity == "unassessed":
+        severity_ids = list(sev_map or {})
+    elif f.severity:
+        severity_ids = [sid for sid, lvl in (sev_map or {}).items() if lvl == f.severity]
+
+    sql = sessexp.build_explorer_sql(f, severity_ids=severity_ids, summary_ids=summary_ids or set(), paginate=paginate)
+    try:
+        rows = list((await run_ch_query(sql)).named_results())
+    except Exception as e:
+        logger.error(f"Explorer query failed: {e}")
+        raise HTTPException(status_code=502, detail="Session query failed; no partial result is returned.")
+
+    if rows:
+        total = int(rows[0].get("total_count") or 0)
+    else:
+        # Page past the end (or no match): still report the exact total.
+        probe = sessexp.ExplorerFilters(**{**f.__dict__, "limit": 1, "offset": 0})
+        try:
+            probe_rows = list((await run_ch_query(
+                sessexp.build_explorer_sql(probe, severity_ids=severity_ids, summary_ids=summary_ids or set())
+            )).named_results())
+        except Exception as e:
+            logger.error(f"Explorer total query failed: {e}")
+            raise HTTPException(status_code=502, detail="Session count query failed.")
+        total = int(probe_rows[0].get("total_count") or 0) if probe_rows else 0
+
+    items = [sessexp.shape_item(r, sev_map or {}, summary_ids or set()) for r in rows]
+    return f, items, total, degraded
+
+
+@app.get("/explorer/sessions")
+async def explore_sessions(request: Request):
+    """
+    Session explorer: server-side filters, sort and pagination over distinct sessions,
+    with the exact number of matching sessions in `total`.
+
+    Query params: session_id (prefix), attacker_ip, country, start_from, start_to,
+    min_duration, max_duration, min_commands, max_commands, has_commands,
+    auth=accepted|rejected|no_auth_events, command (substring), source=all|external|
+    internal|synthetic|orphan, severity=critical|high|medium|low|unassessed,
+    tier=RULE_BASED|LOCAL_LLM|CLOUD_LLM|none, ai_status=recorded_run|summary_only|
+    not_analyzed, sort=start_time|duration|commands|auth_attempts|attacker_ip|
+    session_id|country, order=asc|desc, limit (1-500), offset.
+    """
+    f, items, total, degraded = await _explorer_query(dict(request.query_params), paginate=True)
+    return {
+        "items": items,
+        "total": total,
+        "returned": len(items),
+        "limit": f.limit,
+        "offset": f.offset,
+        "has_more": f.offset + len(items) < total,
+        "sort": f.sort,
+        "order": f.order,
+        "filters": f.active(),
+        "degraded": degraded,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "notes": EXPLORER_NOTES,
+    }
+
+
+def _csv_safe(value) -> str:
+    """Neutralise spreadsheet formula injection in exported cells."""
+    s = "" if value is None else (value.isoformat() if isinstance(value, datetime) else str(value))
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+@app.get("/explorer/sessions/export.csv")
+async def export_sessions_csv(request: Request):
+    """
+    CSV export of every session matching the explorer filters (limit/offset ignored).
+    Refuses (HTTP 413) rather than truncating when more than MAX_EXPORT_ROWS sessions match.
+    """
+    import csv
+    import io
+
+    params = {k: v for k, v in request.query_params.items() if k not in ("limit", "offset")}
+    f_probe, _items, total, degraded = await _explorer_query({**params, "limit": "1"}, paginate=True)
+    if total > sessexp.MAX_EXPORT_ROWS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"{total} sessions match; exports are limited to {sessexp.MAX_EXPORT_ROWS}. Narrow the filters.",
+        )
+    _f, items, total, degraded = await _explorer_query(params, paginate=False, max_limit=500)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(sessexp.EXPORT_COLUMNS)
+    for it in items:
+        writer.writerow([_csv_safe(it.get(col)) for col in sessexp.EXPORT_COLUMNS])
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="clouddecept-sessions-{stamp}.csv"',
+            "X-Total-Count": str(total),
+            "X-Exported-Count": str(len(items)),
+            "X-Degraded": ",".join(degraded),
+            "Access-Control-Expose-Headers": "X-Total-Count, X-Exported-Count, X-Degraded",
+        },
+    )
 
 
 async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict) -> FinalAssessment:

@@ -243,7 +243,7 @@ export function CaseProvenance({
           </div>
           {ip && ip !== 'unknown' && (
             <Link href={`/attackers/${encodeURIComponent(ip)}`} className="text-[11px] text-cyan-300 hover:text-white hover:underline">
-              {otherTotal != null ? `View all ${otherTotal.toLocaleString()} in source profile →` : 'Open source profile →'}
+              {otherTotal ? `View all ${otherTotal.toLocaleString()} in source profile →` : 'Open source profile →'}
             </Link>
           )}
         </div>

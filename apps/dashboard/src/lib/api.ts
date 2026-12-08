@@ -14,6 +14,8 @@ import {
   AuthStats,
   AIAnalysisResponse,
   ExplorerResponse,
+  AnalysisRunsResponse,
+  EvidenceIntegrity,
 } from './types';
 
 
@@ -160,6 +162,12 @@ export const api = {
 
   getCaseFile: (sessionId: string): Promise<any> =>
     fetchJson<any>(`${API_BASE}/sessions/${sessionId}/case-file`),
+
+  getAnalysisRuns: (sessionId: string): Promise<AnalysisRunsResponse> =>
+    fetchJson<AnalysisRunsResponse>(API_BASE + '/sessions/' + encodeURIComponent(sessionId) + '/analysis-runs'),
+
+  getEvidenceIntegrity: (sessionId: string): Promise<EvidenceIntegrity> =>
+    fetchJson<EvidenceIntegrity>(API_BASE + '/sessions/' + encodeURIComponent(sessionId) + '/evidence-integrity'),
 
   getAnalysisRoute: (sessionId: string): Promise<any> =>
     fetchJson<any>(`${API_BASE}/sessions/${sessionId}/analysis-route`),

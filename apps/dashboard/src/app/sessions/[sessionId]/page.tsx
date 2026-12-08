@@ -43,6 +43,7 @@ import { FinalAssessment, AIForensicAnalysis, AnalysisRoutingRecord } from '@/li
 
 import { getTechniqueInfo, normalizeMitreId } from '@/lib/mitre';
 import { isSyntheticSession } from '@/lib/sourceClass';
+import { CaseProvenance } from '@/components/CaseProvenance';
 
 // Timeline event union type
 interface TimelineEvent {
@@ -99,6 +100,8 @@ export default function SessionInvestigationPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiCached, setAiCached] = useState(false);
+  // Bumped after each analysis request so the recorded-run history reloads.
+  const [provenanceKey, setProvenanceKey] = useState(0);
 
   const handleAnalyzeWithAI = useCallback(async () => {
     if (!sessionId || aiLoading) return;
@@ -118,6 +121,7 @@ export default function SessionInvestigationPage() {
       setAiAnalysis(null);
     } finally {
       setAiLoading(false);
+      setProvenanceKey((k) => k + 1);
     }
   }, [sessionId, aiLoading]);
 
@@ -461,7 +465,15 @@ export default function SessionInvestigationPage() {
       // visibly; it is never rebuilt client-side with guessed assessment values.
       const canonicalCase = await api.getCaseFile(session.session_id);
       if (!canonicalCase || !canonicalCase.case_id) throw new Error('Case file endpoint returned no case');
-      const blob = new Blob([JSON.stringify(canonicalCase, null, 2)], { type: 'application/json' });
+      // Recorded analysis executions are attached as-is; a failed lookup is recorded, never shown as "no runs".
+      let analysisRuns: any;
+      try {
+        analysisRuns = await api.getAnalysisRuns(session.session_id);
+      } catch (e: any) {
+        analysisRuns = { error: `analysis run history unavailable: ${e?.message || 'request failed'}` };
+      }
+      const exportDoc = { ...canonicalCase, analysis_runs: analysisRuns };
+      const blob = new Blob([JSON.stringify(exportDoc, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -569,10 +581,10 @@ export default function SessionInvestigationPage() {
                 ? "bg-purple-950/40 border-purple-500/40 text-purple-300 cursor-wait"
                 : "bg-gradient-to-r from-purple-950/60 to-cyan-950/60 border-purple-500/50 text-purple-200 hover:border-purple-400 hover:text-white shadow-sm shadow-purple-900/20"
             )}
-            title="Execute server-side Gemini AI forensic interpretation of verified telemetry"
+            title="Request a server-side AI interpretation of this session's recorded telemetry (each request is recorded in the analysis history)"
           >
             <Sparkles className={cn("w-3.5 h-3.5 text-purple-400", aiLoading && "animate-spin")} />
-            <span>{aiLoading ? "ANALYZING VERIFIED EVIDENCE..." : "ANALYZE WITH AI"}</span>
+            <span>{aiLoading ? "ANALYZING RECORDED EVIDENCE..." : "ANALYZE WITH AI"}</span>
           </button>
           <button
             onClick={exportCaseFile}
@@ -753,7 +765,7 @@ export default function SessionInvestigationPage() {
           </p>
           <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-purple-500/20">
             <Shield className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Verified forensic telemetry and deterministic timeline below remain fully available.</span>
+            <span>The recorded telemetry and deterministic timeline below do not depend on AI and remain available.</span>
           </div>
         </div>
       )}
@@ -782,7 +794,7 @@ export default function SessionInvestigationPage() {
                   )}
                 </div>
                 <p className="text-[10px] text-purple-300/80 mt-0.5">
-                  AI interpretation generated from verified CloudDecept telemetry. CloudDecept establishes forensic truth; Gemini interprets that truth.
+                  Model-generated interpretation of the recorded CloudDecept telemetry. It can be wrong or incomplete; the recorded events below are the evidence.
                   {aiAnalysis.model_used && (
                     <span className="ml-1.5 text-[9px] text-purple-400 font-mono">[{aiAnalysis.model_used}]</span>
                   )}
@@ -874,8 +886,8 @@ export default function SessionInvestigationPage() {
           {aiAnalysis.mitre_interpretation && aiAnalysis.mitre_interpretation.length > 0 && (
             <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-2.5">
               <div className="text-[10px] font-bold text-purple-300 uppercase tracking-wider flex items-center justify-between">
-                <span>VERIFIED MITRE ATT&CK TECHNIQUES INTERPRETATION</span>
-                <span className="text-[10px] text-slate-500 font-normal">Contextual analysis of verified CloudDecept mappings</span>
+                <span>MITRE ATT&CK TECHNIQUES — MODEL INTERPRETATION</span>
+                <span className="text-[10px] text-slate-500 font-normal">Model commentary on CloudDecept's rule-based technique mappings</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {aiAnalysis.mitre_interpretation.map((mitre, idx) => (
@@ -901,7 +913,7 @@ export default function SessionInvestigationPage() {
                 <span>OPERATIONAL RISK ASSESSMENT</span>
                 {typeof aiAnalysis.risk_assessment === 'object' && aiAnalysis.risk_assessment?.verified_severity && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950 border border-amber-500/40 text-amber-300">
-                    VERIFIED CLOUDDECEPT SEVERITY: {aiAnalysis.risk_assessment.verified_severity.toUpperCase()}
+                    CLOUDDECEPT RULE SEVERITY: {aiAnalysis.risk_assessment.verified_severity.toUpperCase()}
                   </span>
                 )}
               </div>
@@ -983,6 +995,9 @@ export default function SessionInvestigationPage() {
           </div>
         )}
       </div>
+
+      {/* Analysis history, evidence fingerprint, related sessions */}
+      <CaseProvenance sessionId={session.session_id} ip={ip === 'unknown' ? null : ip} reloadKey={provenanceKey} />
 
       {/* Forensic Tabs */}
       <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2">

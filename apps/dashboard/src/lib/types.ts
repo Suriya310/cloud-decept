@@ -536,3 +536,48 @@ export interface AIAnalysisResponse {
   model_used?: string;
   timestamp: string;
 }
+// Recorded analysis executions (clouddecept.analysis_runs), newest first.
+export interface AnalysisRun {
+  run_id: string;
+  executed_at: string;
+  endpoint: string | null;
+  initial_tier: string | null;
+  final_tier: string | null;
+  final_status: string | null;
+  orchestration_reason: string | null;
+  provider: string | null;
+  model: string | null;
+  fallback_reason: string | null;
+  forensic_evidence_hash: string | null;
+  analysis_context_hash: string | null;
+  validation_version: string | null;
+  attempt_count: number;
+  attempts: any[];
+  final_analysis: any;
+  raw_model_output_bytes: number;
+  latency_ms: number | null;
+}
+
+export interface AnalysisRunsResponse {
+  session_id: string;
+  total_runs: number;
+  returned: number;
+  truncated: boolean;
+  runs: AnalysisRun[];
+  recorded_since: string;
+  note: string;
+}
+
+export interface EvidenceIntegrity {
+  session_id: string;
+  evidence_schema_version: string;
+  analysis_context_version: string;
+  analysis_evidence_version?: string;
+  hash_algorithm: string;
+  forensic_evidence_hash: string | null;
+  analysis_context_hash: string | null;
+  command_count: number;
+  bcs_version?: string;
+  routing_version?: string;
+  interpretation: string;
+}

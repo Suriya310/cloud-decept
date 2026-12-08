@@ -2226,6 +2226,7 @@ async def get_session_case_file(session_id: str):
         "forensic_evidence_hash": forensic_hash,
         "analysis_context_hash": context_hash,
         "evidence_hash": forensic_hash,  # Deprecated alias
+        "interpretation": EVIDENCE_HASH_INTERPRETATION,
     }
 
     return {
@@ -2276,6 +2277,96 @@ async def get_session_analysis_route(session_id: str):
     return case_file.get("analysis_routing")
 
 
+EVIDENCE_HASH_INTERPRETATION = (
+    "SHA-256 fingerprint of the session evidence as CloudDecept assembles it from stored telemetry at request "
+    "time. Matching fingerprints show the evidence set an analysis used has not changed since; a different "
+    "fingerprint means it changed (for example, late-arriving events). It does not prove that the recorded "
+    "events happened, that the telemetry is complete, or that any interpretation of it is correct."
+)
+
+ANALYSIS_RUNS_RECORDED_SINCE = "2026-12-08"
+ANALYSIS_RUNS_MAX = 50
+ANALYSIS_RUNS_NOTE = (
+    "Each row is one recorded analysis execution (clouddecept.analysis_runs), recorded only since "
+    f"{ANALYSIS_RUNS_RECORDED_SINCE}. Earlier analyses exist only as a stored summary without provider, model "
+    "or validation details. final_status FALLBACK_RULE_BASED means the requested model failed and the "
+    "deterministic rule engine produced the result. Hashes fingerprint the evidence set the analysis was "
+    "given; they show whether that set later changed, not that the events are true."
+)
+
+
+def _parse_json_field(raw: Any) -> Any:
+    if raw in (None, ""):
+        return None
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return {"unparsed": str(raw)[:2000]}
+
+
+@app.get("/sessions/{session_id}/analysis-runs")
+async def get_session_analysis_runs(session_id: str):
+    """
+    Read-only history of recorded analysis executions for a session (newest first, up to 50),
+    with provider, model, tier, validation version, fallback reason and evidence hashes.
+    Raw model outputs are not returned (only their size).
+    """
+    if not srccls.is_valid_session_id(session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+    sid = escape_sql_literal(session_id)
+    try:
+        res = await run_ch_query(
+            f"""
+            SELECT run_id, executed_at, endpoint, initial_tier, final_tier, final_status,
+                   orchestration_reason, final_provider, final_model, fallback_reason,
+                   forensic_evidence_hash, analysis_context_hash, validation_version,
+                   attempt_count, attempts, final_analysis, length(raw_model_outputs) AS raw_len,
+                   latency_ms, count() OVER () AS total_runs
+            FROM clouddecept.analysis_runs
+            WHERE session_id = '{sid}'
+            ORDER BY executed_at DESC
+            LIMIT {ANALYSIS_RUNS_MAX}
+            """
+        )
+        rows = list(res.named_results())
+    except Exception as e:
+        logger.warning(f"analysis_runs query failed for {session_id}: {e}")
+        raise HTTPException(status_code=502, detail="Analysis run history unavailable (ClickHouse query failed)")
+
+    runs = []
+    for r in rows:
+        runs.append({
+            "run_id": r.get("run_id"),
+            "executed_at": r.get("executed_at"),
+            "endpoint": r.get("endpoint"),
+            "initial_tier": r.get("initial_tier") or None,
+            "final_tier": r.get("final_tier") or None,
+            "final_status": r.get("final_status") or None,
+            "orchestration_reason": r.get("orchestration_reason") or None,
+            "provider": r.get("final_provider") or None,
+            "model": r.get("final_model") or None,
+            "fallback_reason": r.get("fallback_reason") or None,
+            "forensic_evidence_hash": r.get("forensic_evidence_hash") or None,
+            "analysis_context_hash": r.get("analysis_context_hash") or None,
+            "validation_version": r.get("validation_version") or None,
+            "attempt_count": int(r.get("attempt_count") or 0),
+            "attempts": _parse_json_field(r.get("attempts")) or [],
+            "final_analysis": _parse_json_field(r.get("final_analysis")),
+            "raw_model_output_bytes": int(r.get("raw_len") or 0),
+            "latency_ms": float(r["latency_ms"]) if r.get("latency_ms") is not None else None,
+        })
+    total = int(rows[0]["total_runs"]) if rows else 0
+    return {
+        "session_id": session_id,
+        "total_runs": total,
+        "returned": len(runs),
+        "truncated": total > len(runs),
+        "runs": runs,
+        "recorded_since": ANALYSIS_RUNS_RECORDED_SINCE,
+        "note": ANALYSIS_RUNS_NOTE,
+    }
+
+
 @app.get("/sessions/{session_id}/evidence-integrity")
 @app.get("/api/sessions/{session_id}/evidence-integrity")
 async def get_session_evidence_integrity(session_id: str):
@@ -2302,6 +2393,7 @@ async def get_session_evidence_integrity(session_id: str):
         "command_count": len(cmd_list),
         "bcs_version": case_file.get("scoring_version", "bcs-v1.1"),
         "routing_version": case_file.get("analysis_routing", {}).get("routing_version", "har-v1"),
+        "interpretation": EVIDENCE_HASH_INTERPRETATION,
     }
 
 

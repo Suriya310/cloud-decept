@@ -108,6 +108,7 @@ function barWidth(part: number | null | undefined, whole: number | null | undefi
 
 export default function AnalyticsPage() {
   const {
+    stats: rawStats,
     totalSessions,
     activeSessions,
     totalCommands,
@@ -141,6 +142,12 @@ export default function AnalyticsPage() {
   useEffect(() => {
     fetchConnectionStatus();
   }, [fetchConnectionStatus]);
+
+  // Load stats on mount (previously this page only showed data after the header's
+  // 20s auto-sync, and hardcoded fallback numbers masked the empty state).
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   // Fetch top command executing adversaries (respects timeWindowHours)
   const loadTopAttackers = useCallback(async () => {
@@ -268,13 +275,15 @@ export default function AnalyticsPage() {
 
   // KPIs (Truthful, external-only semantics)
   // null = not returned by the API (rendered as an em dash); never a hardcoded number
-  const kpiAttackers: number | null = uniqueExternalAttackers ?? uniqueAttackers ?? null;
-  const kpiCommandBearing: number | null = commandBearingSessions ?? interactiveSessions ?? null;
-  const kpiCommands: number | null = externalCommands ?? null;
+  // Until /stats has loaded the hook returns 0 placeholders; show em dashes instead of zeros.
+  const statsReady = Boolean(rawStats);
+  const kpiAttackers: number | null = statsReady ? (uniqueExternalAttackers ?? uniqueAttackers ?? null) : null;
+  const kpiCommandBearing: number | null = statsReady ? (commandBearingSessions ?? interactiveSessions ?? null) : null;
+  const kpiCommands: number | null = statsReady ? (externalCommands ?? null) : null;
   const kpiAuthAttempts = authOutcomes?.total_attempts != null ? `${(authOutcomes.total_attempts / 1000000).toFixed(1)}M` : '\u2014';
   const kpiAuthAcceptedEvents = authOutcomes?.accepted_attempts != null ? `${(authOutcomes.accepted_attempts / 1000).toFixed(1)}K` : '\u2014';
-  const kpiAuthAcceptedSessions: number | null = externalAuthSessions ?? null;
-  const funnelBase: number | null = externalSessions ?? null;
+  const kpiAuthAcceptedSessions: number | null = statsReady ? (externalAuthSessions ?? null) : null;
+  const funnelBase: number | null = statsReady ? (externalSessions ?? null) : null;
   const kpiHighRiskIncidents = (statsThreatDist.critical || 0) + (statsThreatDist.high || 0);
 
   // Time window buttons for Top Adversaries
@@ -853,7 +862,7 @@ export default function AnalyticsPage() {
                   ))}
                   <div className="pt-2 border-t border-cyan-500/10 text-[10px] text-slate-400">
                     <span className="text-slate-500">Unassessed background probes:</span>{' '}
-                    <span className="text-slate-300 font-mono">{fmtCount(unassessedSessionsCount)}</span>
+                    <span className="text-slate-300 font-mono">{fmtCount(statsReady ? unassessedSessionsCount : null)}</span>
                     <p className="text-slate-500 mt-0.5">Automated scans lacking interactive shell commands.</p>
                   </div>
                 </div>
@@ -1034,7 +1043,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-cyan-500/30">
                   <span className="text-[10px] text-slate-400 block uppercase">Raw Command Events</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
-                    {fmtCount(dataIntegrity?.total_commands_raw ?? totalCommands)}
+                    {fmtCount(dataIntegrity?.total_commands_raw ?? (statsReady ? totalCommands : null))}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Total clickhouse events</span>
                 </div>
@@ -1066,7 +1075,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-purple-500/40 shadow-neon">
                   <span className="text-[10px] text-purple-300 block uppercase font-bold">External Attacker Cmds</span>
                   <p className="text-xl font-bold text-purple-300 mt-1">
-                    {fmtCount(dataIntegrity?.external_commands ?? externalCommands)}
+                    {fmtCount(dataIntegrity?.external_commands ?? (statsReady ? externalCommands : null))}
                   </p>
                   <span className="text-[10px] text-purple-400 block mt-1">Authoritative Payload</span>
                 </div>
@@ -1140,8 +1149,8 @@ export default function AnalyticsPage() {
               </h4>
               <div className="p-3 rounded bg-slate-900/60 border border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-300">
                 <span className="font-mono">
-                  <strong className="text-cyan-400">{fmtCount(dataIntegrity?.total_sessions_raw ?? totalSessions)}</strong> raw sessions ={' '}
-                  <strong className="text-emerald-400">{fmtCount(dataIntegrity?.external_sessions ?? externalSessions)}</strong> external sessions +{' '}
+                  <strong className="text-cyan-400">{fmtCount(dataIntegrity?.total_sessions_raw ?? (statsReady ? totalSessions : null))}</strong> raw sessions ={' '}
+                  <strong className="text-emerald-400">{fmtCount(dataIntegrity?.external_sessions ?? (statsReady ? externalSessions : null))}</strong> external sessions +{' '}
                   {fmtCount(dataIntegrity?.quarantined_sessions)} quarantined (internal + synthetic + orphan)
                 </span>
                 <span className="text-emerald-400 font-bold flex items-center gap-1">

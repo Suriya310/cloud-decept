@@ -46,7 +46,7 @@ services:
     container_name: clouddecept-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: clouddecept
       POSTGRES_USER: clouddecept
@@ -117,7 +117,7 @@ services:
     stop_grace_period: 60s
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - REDIS_URL=redis://redis:6379
       # Stable consumer identity across container recreation (no orphaned PEL)
@@ -164,7 +164,7 @@ services:
     container_name: clouddecept-api
     restart: unless-stopped
     ports:
-      - "8004:8004"
+      - "127.0.0.1:8004:8004"
     environment:
       - CLICKHOUSE_HOST=clickhouse
       - CLICKHOUSE_PORT=8123
@@ -216,7 +216,7 @@ services:
     container_name: clouddecept-llm-gateway
     restart: unless-stopped
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
       - OPENAI_API_KEY=${OPENAI_API_KEY}
@@ -253,7 +253,7 @@ services:
     container_name: clouddecept-intent
     restart: unless-stopped
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       - LLM_GATEWAY_URL=http://llm-gateway:8003
       - REDIS_URL=redis://redis:6379
@@ -287,7 +287,7 @@ services:
     container_name: clouddecept-adaptive
     restart: unless-stopped
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     environment:
       - LLM_GATEWAY_URL=http://llm-gateway:8003
       - REDIS_URL=redis://redis:6379
@@ -321,7 +321,7 @@ services:
     container_name: clouddecept-threat-intel
     restart: unless-stopped
     ports:
-      - "8005:8005"
+      - "127.0.0.1:8005:8005"
     environment:
       - LLM_GATEWAY_URL=http://llm-gateway:8003
       - REDIS_URL=redis://redis:6379
@@ -522,7 +522,7 @@ services:
     container_name: clouddecept-dashboard
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
       - NEXT_PUBLIC_BACKEND_URL=http://backend-api:8004

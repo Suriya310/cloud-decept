@@ -306,7 +306,7 @@ function AttackersPageContent() {
 
                     <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5">
                       <span>{aCountry}</span>
-                      <span className="text-cyan-300 font-bold">{aSess.toLocaleString()} Sessions</span>
+                      <span className="text-cyan-300 font-bold" title="Excludes sessions whose id marks them as tests (e2e / debug); the profile counts every session.">{aSess.toLocaleString()} Sessions</span>
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1 pt-1 border-t border-cyan-500/10">
@@ -394,7 +394,7 @@ function AttackersPageContent() {
                 {/* Metric Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
-                    <span className="text-[10px] text-slate-400 uppercase block">TOTAL SESSIONS</span>
+                    <span className="text-[10px] text-slate-400 uppercase block" title="Every recorded session from this IP, including any whose id marks them as tests (the roster excludes those).">TOTAL SESSIONS (ALL)</span>
                     <span className="text-base font-bold text-white mt-0.5 block">
                       {effectiveTotalSessions.toLocaleString()}
                     </span>

@@ -465,8 +465,8 @@ export default function OverviewPage() {
                       <Link href={`/attackers/${encodeURIComponent(s.attacker_ip)}`} className="font-bold text-white font-mono hover:text-cyan-300 hover:underline">
                         {s.attacker_ip}
                       </Link>
-                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)} title="From the stored skill level">
-                        {threat.label.toUpperCase()}
+                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)} title="Band from the stored skill level (not the stored severity)">
+                        SKILL {threat.label.toUpperCase()}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10px] text-slate-400">

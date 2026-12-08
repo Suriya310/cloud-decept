@@ -299,7 +299,9 @@ export function GeographicMap({
             </h2>
           </div>
           <p className="text-xs text-slate-400 mt-1 font-mono">
-            {sortedData.length} source countries in this scope · {activeNodes.length} placed on the map · GeoIP estimate, not proof of location
+            {isLoading
+              ? 'Loading source countries…'
+              : `${sortedData.length} source countries in this scope · ${activeNodes.length} placed on the map · GeoIP estimate, not proof of location`}
           </p>
         </div>
 
@@ -655,7 +657,7 @@ export function GeographicMap({
             TOP SOURCE COUNTRIES
           </span>
           <span className="text-[10px] font-mono text-cyan-400/80">
-            {sortedData.length} countries (GeoIP)
+            {isLoading ? 'loading…' : `${sortedData.length} countries (GeoIP)`}
           </span>
         </div>
 

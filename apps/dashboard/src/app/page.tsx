@@ -41,6 +41,7 @@ export default function OverviewPage() {
     stats: storeStats,
     statsHours,
     statsLoading,
+    statsError,
     fetchStats,
     topAttackers,
     fetchTopAttackers,
@@ -125,7 +126,7 @@ export default function OverviewPage() {
     <span className="ml-1 px-1 rounded border border-slate-600 text-[8px] text-slate-400" title="This figure covers all recorded data; it does not follow the selected window.">ALL-TIME</span>
   ) : null;
   const statsFreshness = !stats
-    ? (statsLoading ? `loading ${windowLabel.toLowerCase()} figures…` : '')
+    ? (statsLoading ? `loading ${windowLabel.toLowerCase()} figures…` : statsError ? `figures unavailable: ${statsError}` : '')
     : stats.generated_at
     ? `as of ${formatTimestamp(stats.generated_at)} UTC${stats.cache_age_seconds ? ` (server cache, ${stats.cache_age_seconds}s old)` : ''}`
     : '';
@@ -332,7 +333,7 @@ export default function OverviewPage() {
             {stats?.active_sessions ? (
               <span className="text-emerald-400 font-bold" title={`Sessions open right now per collector state (source: ${stats.active_sessions_source ?? 'unknown'})`}>{stats.active_sessions} OPEN NOW (COLLECTOR)</span>
             ) : stats?.external_sessions != null ? (
-              <span>{stats.external_sessions.toLocaleString()} EXTERNAL</span>
+              <span>{windowed ? `${stats.external_sessions.toLocaleString()} ALL-TIME` : 'EXTERNAL SESSIONS'}</span>
             ) : (
               <span>EXTERNAL SESSIONS</span>
             )}
@@ -355,7 +356,7 @@ export default function OverviewPage() {
               : (stats?.recent_commands != null ? stats.recent_commands.toLocaleString() : "—")}
           </div>
           <div className="text-[9px] text-emerald-300/80 font-semibold mt-0.5 tracking-wider">
-            {stats?.external_commands != null ? `${stats.external_commands.toLocaleString()} ATTRIBUTED` : 'ATTRIBUTED COMMANDS'}
+            {windowed && stats?.external_commands != null ? `${stats.external_commands.toLocaleString()} ALL-TIME` : 'EXTERNAL COMMAND EVENTS'}
           </div>
         </Link>
 
@@ -543,7 +544,7 @@ export default function OverviewPage() {
             <GeographicMap
               data={mapData}
               totalSessions={stats?.recent_sessions || stats?.total_sessions || 1}
-              isLoading={statsLoading}
+              isLoading={!stats && statsLoading}
               onCountrySelect={handleCountrySelect}
             />
           </div>

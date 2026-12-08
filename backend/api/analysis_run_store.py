@@ -78,8 +78,14 @@ def build_analysis_run_row(
     result: Dict[str, Any],
     validation_version: str,
     now: Optional[datetime] = None,
+    forced_tier: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Flatten an OrchestrationResult or AnalysisExecutionResult dict into a row."""
+    """Flatten an OrchestrationResult or AnalysisExecutionResult dict into a row.
+
+    initial_tier always holds the routed (BCS-selected) tier. For a single forced
+    execution, pass forced_tier: the executor's requested_tier is the routed tier,
+    not the forced one, so the attempted tier cannot be read from the result.
+    """
     executed_at = (now or datetime.now(timezone.utc)).replace(tzinfo=None)
     attempts_in = result.get("attempts")
     attempts: List[Dict[str, Any]] = []
@@ -108,26 +114,31 @@ def build_analysis_run_row(
     else:  # single forced-tier execution
         vr = result.get("validation_result") or {}
         vmetrics = vr.get("metrics") or {}
+        rmetrics = result.get("metrics") or {}
+        tried_tier = str(forced_tier or result.get("executed_tier") or result.get("requested_tier") or "").upper()
         attempts.append({
             "attempt_number": 1,
-            "tier": result.get("requested_tier"),
+            "tier": tried_tier,
             "provider": result.get("provider"),
             "model": result.get("model"),
-            "attempted_provider": {"LOCAL_LLM": "ollama", "CLOUD_LLM": "gemini"}.get(
-                str(result.get("requested_tier") or "").upper(), "rule_engine"),
+            "attempted_provider": {"LOCAL_LLM": "ollama", "CLOUD_LLM": "gemini"}.get(tried_tier, "rule_engine"),
             "answered_model": vmetrics.get("model") if vmetrics.get("provider") not in (None, "rule_engine") else None,
             "execution_status": result.get("status"),
             "validation_status": vr.get("validation_status"),
             "reason": result.get("fallback_reason") or "",
-            "latency_ms": (result.get("metrics") or {}).get("latency_ms"),
+            "latency_ms": rmetrics.get("latency_ms"),
+            "provider_fallback_used": bool(rmetrics.get("provider_fallback_used", False)),
+            "retry_count": int(rmetrics.get("retry_count") or 0),
             "fov_validation_status": vr.get("validation_status"),
             "fov_reason": vr.get("reason"),
             "rejected_claims": _rejected_claims(vr),
         })
+        if vr.get("validation_version"):
+            validation_version = str(vr["validation_version"])
         if result.get("raw_model_analysis") is not None:
             raw_outputs.append({
                 "attempt_number": 1,
-                "tier": result.get("requested_tier"),
+                "tier": tried_tier,
                 "model": attempts[0]["answered_model"],
                 "raw_model_analysis": result.get("raw_model_analysis"),
             })

@@ -82,8 +82,10 @@ ORCH_RESULT = {
     ],
 }
 
+# The executor's requested_tier is the ROUTED tier, not the forced one: here the
+# session routes to LOCAL_LLM while CLOUD_LLM was forced (as on the live system).
 FORCED_RESULT = {
-    "session_id": "c7bc3dde2e71", "requested_tier": "CLOUD_LLM", "executed_tier": "RULE_BASED",
+    "session_id": "c7bc3dde2e71", "requested_tier": "LOCAL_LLM", "executed_tier": "RULE_BASED",
     "provider": "rule_engine", "model": "rule_engine", "status": "FALLBACK_RULE_BASED",
     "fallback_reason": "FORENSIC_VALIDATION_REJECTED: ...", "forensic_evidence_hash": "fh2",
     "analysis_context_hash": "ch2", "validated_analysis": {"incident_summary": "fallback"},
@@ -114,13 +116,52 @@ class TestRowBuilding(unittest.TestCase):
         self.assertEqual(row["latency_ms"], 1234.5)
 
     def test_forced_row(self):
-        row = build_analysis_run_row("ai-analysis", "c7bc3dde2e71", FORCED_RESULT, "fov-v1.1", now=self.NOW)
-        self.assertEqual((row["initial_tier"], row["final_tier"]), ("CLOUD_LLM", "RULE_BASED"))
+        row = build_analysis_run_row("ai-analysis", "c7bc3dde2e71", FORCED_RESULT, "fov-v1.1",
+                                     now=self.NOW, forced_tier="CLOUD_LLM")
+        # initial_tier is the routed tier; the tier tried is the forced one
+        self.assertEqual((row["initial_tier"], row["final_tier"]), ("LOCAL_LLM", "RULE_BASED"))
         a = json.loads(row["attempts"])[0]
+        self.assertEqual(a["tier"], "CLOUD_LLM")
         self.assertEqual(a["attempted_provider"], "gemini")
         self.assertEqual(a["answered_model"], "gemini-flash-lite-latest")
         self.assertEqual(a["rejected_claims"][0]["status"], "CONTRADICTED")
-        self.assertEqual(len(json.loads(row["raw_model_outputs"])), 1)
+        raw = json.loads(row["raw_model_outputs"])
+        self.assertEqual(len(raw), 1)
+        self.assertEqual(raw[0]["tier"], "CLOUD_LLM")
+
+    def test_forced_cloud_success_after_model_fallback(self):
+        """Shape of the live 2026-12-08 run: routed LOCAL, forced CLOUD, lite model answered."""
+        live = {
+            "session_id": "7dc9eb4962c5", "requested_tier": "LOCAL_LLM", "executed_tier": "CLOUD_LLM",
+            "provider": "gemini", "model": "gemini-flash-lite-latest", "status": "SUCCESS",
+            "forensic_evidence_hash": "cc64", "analysis_context_hash": "9ae3",
+            "validated_analysis": {"incident_summary": "x"}, "raw_model_analysis": {"claims": []},
+            "validation_result": {"validation_version": "fov-v1.1", "validation_status": "VALID",
+                                  "metrics": {"provider": "gemini", "model": "gemini-flash-lite-latest"}},
+            "metrics": {"latency_ms": 68621.7, "retry_count": 3, "provider_fallback_used": True},
+        }
+        row = build_analysis_run_row("execute:CLOUD_LLM", "7dc9eb4962c5", live, "fov-v1.1", forced_tier="CLOUD_LLM")
+        a = json.loads(row["attempts"])[0]
+        self.assertEqual((a["tier"], a["attempted_provider"], a["provider"]), ("CLOUD_LLM", "gemini", "gemini"))
+        self.assertEqual(a["answered_model"], "gemini-flash-lite-latest")
+        self.assertEqual(a["retry_count"], 3)
+        self.assertTrue(a["provider_fallback_used"])
+        self.assertEqual((row["initial_tier"], row["final_tier"]), ("LOCAL_LLM", "CLOUD_LLM"))
+
+    def test_forced_local_fallback_to_rule_keeps_tried_tier(self):
+        res = dict(FORCED_RESULT, validation_result={"validation_status": "VALID",
+                   "metrics": {"provider": "rule_engine", "model": "rule_engine"}},
+                   raw_model_analysis=None, fallback_reason="LOCAL timeout")
+        a = json.loads(build_analysis_run_row("execute:LOCAL_LLM", "s", res, "v", forced_tier="LOCAL_LLM")["attempts"])[0]
+        self.assertEqual((a["tier"], a["attempted_provider"]), ("LOCAL_LLM", "ollama"))
+        self.assertIsNone(a["answered_model"])
+        self.assertEqual(a["retry_count"], 0)
+        self.assertFalse(a["provider_fallback_used"])
+
+    def test_validation_version_taken_from_result(self):
+        res = dict(FORCED_RESULT, validation_result=dict(REJECTED_VR, validation_version="fov-v1"))
+        row = build_analysis_run_row("execute:CLOUD_LLM", "s", res, "fov-v1.1", forced_tier="CLOUD_LLM")
+        self.assertEqual(row["validation_version"], "fov-v1")
 
     def test_ddl_is_append_only_without_ttl(self):
         self.assertIn("CREATE TABLE IF NOT EXISTS analysis_runs", ANALYSIS_RUNS_DDL)
@@ -187,6 +228,32 @@ class TestEndpointRecordingAndCache(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(values["endpoint"], "orchestrate")
         self.assertEqual(values["session_id"], "7dc9eb4962c5")
         self.assertEqual(values["validation_version"], m.FOV_VERSION)
+
+    async def test_forced_execute_records_forced_tier(self):
+        m = self.m
+        exec_res = MagicMock()
+        exec_res.to_dict.return_value = dict(FORCED_RESULT)  # routed LOCAL_LLM
+        case_file = {"session": {}, "auth_attempts": [], "commands": [], "assessment": {}, "threat_intel": None,
+                     "behavioral_complexity": 4.6, "analysis_routing": {"analysis_tier": "LOCAL_LLM"}}
+        ev = MagicMock()
+        ev.compute_forensic_evidence_hash.return_value = "fh"
+        client = MagicMock()
+        with patch.object(m, "get_session_case_file", new=AsyncMock(return_value=case_file)), \
+             patch.object(m, "build_forensic_fact_block", return_value={}), \
+             patch.object(m, "build_canonical_forensic_evidence", return_value=ev), \
+             patch.object(m, "build_canonical_analysis_context", return_value=MagicMock()), \
+             patch.object(m, "execute_session_analysis", new=AsyncMock(return_value=exec_res)), \
+             patch.object(m, "clickhouse_client", client):
+            await m.execute_session_analysis_endpoint(session_id="c7bc3dde2e71", force_tier="cloud_llm")
+        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        self.assertEqual(values["endpoint"], "execute:CLOUD_LLM")
+        self.assertEqual(values["initial_tier"], "LOCAL_LLM")
+        a = json.loads(values["attempts"])[0]
+        self.assertEqual((a["tier"], a["attempted_provider"]), ("CLOUD_LLM", "gemini"))
+
+    def test_ai_analysis_records_forced_cloud_tier(self):
+        src = open(os.path.join(REPO, "backend", "api", "main.py"), encoding="utf-8").read()
+        self.assertIn('_record_analysis_run("ai-analysis", session_id, res.to_dict(), forced_tier="CLOUD_LLM")', src)
 
     async def test_record_failure_does_not_break_response(self):
         m = self.m

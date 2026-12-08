@@ -2212,10 +2212,12 @@ async def get_gemini_provider_health():
     return health.to_dict()
 
 
-async def _record_analysis_run(endpoint: str, session_id: str, result_dict: dict[str, Any]) -> None:
+async def _record_analysis_run(
+    endpoint: str, session_id: str, result_dict: dict[str, Any], forced_tier: Optional[str] = None
+) -> None:
     """Best-effort append of one analysis run to ClickHouse analysis_runs."""
     try:
-        row = build_analysis_run_row(endpoint, session_id, result_dict, FOV_VERSION)
+        row = build_analysis_run_row(endpoint, session_id, result_dict, FOV_VERSION, forced_tier=forced_tier)
         await asyncio.to_thread(persist_analysis_run, clickhouse_client, row)
     except Exception as e:  # never affect the API response
         logger.error(f"Could not build analysis run record for {session_id} ({endpoint}): {e}")
@@ -2286,7 +2288,9 @@ async def execute_session_analysis_endpoint(
                 analysis_context=analysis_context,
             )
             result_dict = res.to_dict()
-            await _record_analysis_run(f"execute:{str(force_tier).upper()}", session_id, result_dict)
+            await _record_analysis_run(
+                f"execute:{str(force_tier).upper()}", session_id, result_dict, forced_tier=str(force_tier).upper()
+            )
             return result_dict
         else:
             orch_res = await orchestrate_session_analysis(
@@ -2581,7 +2585,7 @@ async def analyze_session_ai(session_id: str):
                 canonical_evidence=canonical_evidence,
                 analysis_context=analysis_context,
             )
-            await _record_analysis_run("ai-analysis", session_id, res.to_dict())
+            await _record_analysis_run("ai-analysis", session_id, res.to_dict(), forced_tier="CLOUD_LLM")
             analysis_dict = res.validated_analysis or res.analysis
             if not analysis_dict:
                 raise ValueError(f"Analysis execution produced no output: {res.fallback_reason or res.note}")

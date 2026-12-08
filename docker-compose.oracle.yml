@@ -436,14 +436,21 @@ services:
       dockerfile: backend/log-forwarder/Dockerfile
     container_name: clouddecept-log-forwarder
     restart: unless-stopped
+    stop_grace_period: 20s
     environment:
       - COWRIE_LOG_PATH=/cowrie/var/log/cowrie/cowrie.json
       - EVENT_COLLECTOR_URL=http://event-collector:8000
       - BATCH_SIZE=10
       - BATCH_TIMEOUT=1.0
+      # Delivery state (Finding E): committed read position + dead letters
+      - FORWARDER_STATE_PATH=/state/position.json
+      - FORWARDER_DEAD_LETTER_PATH=/state/dead_letter.jsonl
+      - FORWARDER_MAX_EVENT_ATTEMPTS=20
+      - FORWARDER_MAX_BUFFER_EVENTS=10000
       - FORWARDER_SOURCE=cowrie_ssh
     volumes:
       - cowrie_logs:/cowrie/var/log/cowrie:ro
+      - log_forwarder_state:/state
     depends_on:
       event-collector:
         condition: service_healthy
@@ -553,6 +560,7 @@ volumes:
   ollama_data:
   cowrie_tty:
   cowrie_dl:
+  log_forwarder_state:
   cowrie_logs:
 
 networks:

@@ -28,7 +28,7 @@ DEFAULT_OLLAMA_TEMPERATURE = 0.2
 # Ollama daemon applies its own default (2048 tokens on 0.5.x) and silently
 # truncates longer prompts, dropping the system instructions at the start.
 DEFAULT_OLLAMA_NUM_CTX = 8192
-DEFAULT_OLLAMA_NUM_PREDICT = 768
+DEFAULT_OLLAMA_NUM_PREDICT = 1536  # full analysis JSON measured > 750 tokens
 # Conservative chars-per-token ratio for the pre-flight size check (measured
 # ~2.6-2.9 on real analysis prompts with the Qwen tokenizer).
 PROMPT_CHARS_PER_TOKEN_ESTIMATE = 2.4
@@ -36,6 +36,10 @@ PROMPT_CHARS_PER_TOKEN_ESTIMATE = 2.4
 
 class OllamaContextOverflowError(ValueError):
     """The prompt (plus reserved output) does not fit the configured context."""
+
+
+class OllamaOutputLimitError(ValueError):
+    """Generation stopped at num_predict, so the JSON output is incomplete."""
 
 
 @dataclass(frozen=True)
@@ -244,6 +248,14 @@ class OllamaProvider:
                     raise OllamaContextOverflowError(
                         f"Ollama context exhausted (prompt_eval_count={prompt_tokens}, "
                         f"eval_count={output_tokens}, num_ctx={self.config.num_ctx}); output discarded"
+                    )
+                # Output cap reached: the JSON was cut mid-object; say so
+                # explicitly instead of surfacing a generic JSON decode error.
+                if raw_json.get("done_reason") == "length" or output_tokens >= self.config.num_predict:
+                    raise OllamaOutputLimitError(
+                        f"Ollama output reached num_predict={self.config.num_predict} "
+                        f"(eval_count={output_tokens}, done_reason={raw_json.get('done_reason')}); "
+                        "output incomplete and discarded"
                     )
 
                 response_text = raw_json.get("response", "").strip()

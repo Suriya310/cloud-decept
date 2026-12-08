@@ -18,6 +18,7 @@ from backend.api.llm_providers.ollama_provider import (  # noqa: E402
     DEFAULT_OLLAMA_NUM_PREDICT,
     OllamaConfig,
     OllamaContextOverflowError,
+    OllamaOutputLimitError,
     OllamaProvider,
 )
 
@@ -105,6 +106,27 @@ class TestOllamaGenerateGuards(unittest.TestCase):
 
     def test_overflow_is_value_error_for_executor_fallback(self):
         self.assertTrue(issubclass(OllamaContextOverflowError, ValueError))
+        self.assertTrue(issubclass(OllamaOutputLimitError, ValueError))
+
+    def test_output_cap_reported_explicitly(self):
+        # Truncated JSON (as seen live) must raise the output-limit error, not a decode error
+        payload = {"response": '{"a": 1, ', "prompt_eval_count": 500, "eval_count": 256, "done_reason": "length"}
+        with patch("urllib.request.urlopen", return_value=_resp(payload)):
+            with self.assertRaises(OllamaOutputLimitError) as ctx:
+                self.provider.generate_json_sync("sys", "user")
+        self.assertIn("num_predict=256", str(ctx.exception))
+
+    def test_done_reason_length_alone_triggers_output_cap(self):
+        payload = {"response": '{"a": 1}', "prompt_eval_count": 500, "eval_count": 100, "done_reason": "length"}
+        with patch("urllib.request.urlopen", return_value=_resp(payload)):
+            with self.assertRaises(OllamaOutputLimitError):
+                self.provider.generate_json_sync("sys", "user")
+
+    def test_normal_stop_accepted(self):
+        payload = {"response": '{"a": 1}', "prompt_eval_count": 500, "eval_count": 100, "done_reason": "stop"}
+        with patch("urllib.request.urlopen", return_value=_resp(payload)):
+            data, _ = self.provider.generate_json_sync("sys", "user")
+        self.assertEqual(data, {"a": 1})
 
 
 if __name__ == "__main__":

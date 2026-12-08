@@ -154,9 +154,9 @@ services:
       - OLLAMA_BASE_URL=http://ollama:11434
       # Local tier on a 2-vCPU VM needs minutes per analysis; context sized
       # so real prompts (2-5k tokens) are not truncated by the daemon.
-      - OLLAMA_TIMEOUT_SECONDS=600
+      - OLLAMA_TIMEOUT_SECONDS=900
       - OLLAMA_NUM_CTX=8192
-      - OLLAMA_NUM_PREDICT=768
+      - OLLAMA_NUM_PREDICT=1536
     depends_on:
 
       clickhouse:

@@ -420,8 +420,8 @@ export default function AnalyticsPage() {
                 {fmtCount(kpiCommandBearing)}
               </p>
               <div className="mt-2 pt-2 border-t border-amber-500/10 flex items-center justify-between text-[11px] font-mono text-amber-300">
-                <span className="text-slate-400 text-[10px]">Command Ingress</span>
-                <span className="text-amber-400 font-bold text-[10px]">168 Hist + 110 New</span>
+                <span className="text-slate-400 text-[10px]">≥1 recorded command event</span>
+                <span className="text-amber-400 font-bold text-[10px]">EXTERNAL</span>
               </div>
             </div>
           </Link>
@@ -459,7 +459,7 @@ export default function AnalyticsPage() {
               </p>
               <div className="mt-2 pt-2 border-t border-emerald-500/10 flex items-center justify-between text-[11px] font-mono text-emerald-300">
                 <span className="text-slate-400 text-[10px]">≥1 Accepted Credential</span>
-                <span className="text-emerald-400 font-bold text-[10px]">userdb.txt MATCHED</span>
+                <span className="text-emerald-400 font-bold text-[10px]">AUTH SUCCESS EVENT</span>
               </div>
             </div>
           </Link>

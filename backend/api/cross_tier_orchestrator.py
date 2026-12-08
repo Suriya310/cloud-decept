@@ -246,6 +246,8 @@ class TierAttempt:
         None when no model output was obtained (timeout, HTTP error, skip).
         """
         attempted = self.attempted_provider()
+        if attempted == "rule_engine":
+            return None  # deterministic tier: no generative model answered
         if self.provider == attempted and self.model and self.model != "rule_engine":
             return self.model
         metrics = (self.validation_result or {}).get("metrics") or {}
@@ -520,9 +522,10 @@ async def orchestrate_session_analysis(
             provider="rule_engine",
             model="rule_engine",
             execution_status="FALLBACK_RULE_BASED",
-            validation_status="VALID",
+            validation_status=rule_envelope.validation_status,
             reason=stale_reason,
             latency_ms=round((time.perf_counter() - start_total_time) * 1000, 2),
+            validation_result=rule_envelope.to_dict(),
             error=stale_reason,
         )
         attempts.append(attempt_obj)
@@ -542,7 +545,7 @@ async def orchestrate_session_analysis(
             "deescalation_used": False,
             "total_orchestration_latency_ms": total_latency_ms,
             "per_attempt_latency": [attempt_obj.latency_ms],
-            "validation_statuses": ["VALID"],
+            "validation_statuses": [attempt_obj.validation_status],
             "failure_reason_codes": [stale_reason],
             "provider_models": ["rule_engine"],
             "provider_fallback_usage": [False],
@@ -594,9 +597,10 @@ async def orchestrate_session_analysis(
             provider="rule_engine",
             model="rule_engine",
             execution_status="FALLBACK_RULE_BASED",
-            validation_status="VALID",
+            validation_status=rule_envelope.validation_status,
             reason=OrchestrationReason.SECRET_VALIDATION_FAILED.value,
             latency_ms=round((time.perf_counter() - start_total_time) * 1000, 2),
+            validation_result=rule_envelope.to_dict(),
             error=str(sec_err),
         )
         attempts.append(attempt_obj)
@@ -616,7 +620,7 @@ async def orchestrate_session_analysis(
             "deescalation_used": False,
             "total_orchestration_latency_ms": total_latency_ms,
             "per_attempt_latency": [attempt_obj.latency_ms],
-            "validation_statuses": ["VALID"],
+            "validation_statuses": [attempt_obj.validation_status],
             "failure_reason_codes": [OrchestrationReason.SECRET_VALIDATION_FAILED.value],
             "provider_models": ["rule_engine"],
             "provider_fallback_usage": [False],
@@ -657,15 +661,17 @@ async def orchestrate_session_analysis(
             force_tier="RULE_BASED",
         )
         t_latency = round((time.perf_counter() - t_start) * 1000, 2)
+        rule_vr = rule_res.validation_result or {}
         attempt_obj = TierAttempt(
             attempt_number=1,
             tier="RULE_BASED",
             provider="rule_engine",
             model="rule_engine",
-            execution_status="SUCCESS",
-            validation_status="VALID",
+            execution_status=rule_res.status,
+            validation_status=rule_vr.get("validation_status"),
             reason=OrchestrationReason.ACCEPTED.value,
             latency_ms=t_latency,
+            validation_result=rule_res.validation_result,
         )
         attempts.append(attempt_obj)
 
@@ -684,7 +690,7 @@ async def orchestrate_session_analysis(
             "deescalation_used": False,
             "total_orchestration_latency_ms": total_latency_ms,
             "per_attempt_latency": [t_latency],
-            "validation_statuses": ["VALID"],
+            "validation_statuses": [attempt_obj.validation_status],
             "failure_reason_codes": [],
             "provider_models": ["rule_engine"],
             "provider_fallback_usage": [False],
@@ -1017,9 +1023,10 @@ async def orchestrate_session_analysis(
             provider="rule_engine",
             model="rule_engine",
             execution_status="FALLBACK_RULE_BASED",
-            validation_status="VALID",
+            validation_status=(terminal_rule_res.validation_result or {}).get("validation_status"),
             reason=orch_reason,
             latency_ms=t_lat,
+            validation_result=terminal_rule_res.validation_result,
         ))
 
     total_latency_ms = round((time.perf_counter() - start_total_time) * 1000, 2)

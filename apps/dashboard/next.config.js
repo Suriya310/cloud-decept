@@ -2,6 +2,12 @@
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  experimental: {
+    // /api/backend/*/ai-analysis waits on Gemini retries and the fallback model
+    // (worst case ~364 s at GEMINI_TIMEOUT_SECONDS=60). Next defaults to 30 s, which
+    // dropped successful analyses as HTTP 500. See tests/test_dashboard_proxy_timeout.py.
+    proxyTimeout: 420000,
+  },
   async rewrites() {
     return [
       {

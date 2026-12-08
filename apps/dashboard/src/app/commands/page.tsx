@@ -192,7 +192,8 @@ function GlobalCommandsContent() {
         (cmd.intent?.toLowerCase() ?? '').includes(q);
 
       const matchesIntent = selectedIntent === 'all' || cmd.intent === selectedIntent;
-      const isSuccess = cmd.exit_code === 0 || cmd.success;
+      // exit_code is the value reported by the honeypot's command emulator, not proof of real execution
+      const isSuccess = cmd.exit_code === 0;
       const matchesStatus =
         selectedStatus === 'all' ||
         (selectedStatus === 'success' && isSuccess) ||
@@ -228,8 +229,8 @@ function GlobalCommandsContent() {
       c.source_class ?? '',
       c.session_id ?? '',
       c.command ?? '',
-      c.exit_code ?? 0,
-      c.duration_ms ?? 0,
+      c.exit_code ?? '',
+      c.duration_ms ?? '',
       normalizeIntent(c.intent).label,
       (c.output ?? '').replace(/\n/g, ' ').replace(/"/g, '""'),
     ]);
@@ -578,12 +579,12 @@ function GlobalCommandsContent() {
                       )}
 
                       {isSuccess ? (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
-                          0 OK
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-300 bg-slate-900 border border-slate-700" title="Exit code reported by the honeypot emulator">
+                          EXIT 0
                         </span>
                       ) : (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-500/30">
-                          {ev.exit_code ?? 'ERR'}
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-amber-300 bg-slate-900 border border-amber-500/30" title="Exit code reported by the honeypot emulator">
+                          EXIT {ev.exit_code ?? 'n/r'}
                         </span>
                       )}
 
@@ -678,9 +679,9 @@ function GlobalCommandsContent() {
               }}
               className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
-              <option value="all">All Execution Results</option>
-              <option value="success">Exit Code 0 (Success)</option>
-              <option value="failed">Non-Zero Exit Code (Failed)</option>
+              <option value="all">All emulator exit codes</option>
+              <option value="success">Emulator exit code 0</option>
+              <option value="failed">Emulator exit code non-zero</option>
             </select>
 
             {/* Synthetic filter toggle */}
@@ -721,7 +722,7 @@ function GlobalCommandsContent() {
                 const cmdKey = cmd.event_id || `${cmd.session_id}-${idx}`;
                 const isExpanded = expandedCommands.has(cmdKey);
                 const intentInfo = normalizeIntent(cmd.intent);
-                const isSuccess = cmd.exit_code === 0 || cmd.success;
+                const isSuccess = cmd.exit_code === 0;
                 const hasValidSession = cmd.session_id && cmd.session_id.trim() !== '';
 
                 return (
@@ -791,12 +792,12 @@ function GlobalCommandsContent() {
                         </span>
 
                         {isSuccess ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
-                            0 OK
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-300 bg-slate-900 border border-slate-700" title="Exit code reported by the honeypot emulator">
+                            EXIT 0
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-500/30">
-                            {cmd.exit_code ?? 'ERR'}
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-amber-300 bg-slate-900 border border-amber-500/30" title="Exit code reported by the honeypot emulator">
+                            EXIT {cmd.exit_code ?? 'n/r'}
                           </span>
                         )}
 

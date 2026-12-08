@@ -188,18 +188,18 @@ export default function AdaptationsPage() {
     return list.map((s) => {
       const decision = determineDeceptionDecision(
         s.intent || '',
-        s.skill_level || s.threat_score || 0,
+        s.skill_level ?? 0,
         s.command_count || s.commands_executed || 0
       );
-      const threat = evaluateThreat(s.threat_score ?? s.skill_level ?? 0);
+      const threat = evaluateThreat(s.skill_level ?? null);
       const intentInfo = normalizeIntent(s.intent, s.command_count || s.commands_executed || 0);
 
       // Consistent threat tier label and rationale
-      const isUnassessed = (s.skill_level ?? 0) === 0 && (s.threat_score ?? 0) === 0;
+      const isUnassessed = s.skill_level == null || s.skill_level === 0;
       const threatLabel = isUnassessed ? 'UNCLASSIFIED' : threat.label.toUpperCase();
       const threatTierText = isUnassessed
-        ? 'UNCLASSIFIED (0/10 - Raw Telemetry)'
-        : `${threatLabel} (${s.skill_level ?? 1}/10)`;
+        ? 'UNCLASSIFIED (not scored)'
+        : `${threatLabel} (${s.skill_level}/10)`;
 
       return {
         session_id: s.session_id,
@@ -251,7 +251,7 @@ export default function AdaptationsPage() {
     });
   }, [decisionsList, searchQuery, activeTab, filterStrategy]);
 
-  const totalSessionsCount = stats?.total_sessions || decisionsList.length;
+  const totalSessionsCount = stats?.total_sessions ?? decisionsList.length;
 
   return (
     <div className="space-y-6 font-mono pb-12">
@@ -260,10 +260,15 @@ export default function AdaptationsPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
             <Zap className="w-5 h-5 text-cyan-400" />
-            <span>ADAPTIVE DECEPTION COMMAND & DECISION LOGS</span>
+            <span>ADAPTIVE DECEPTION POLICY PREVIEW</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Policy decisions, fallback handling, and deception action rationale ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
+            What the dashboard&apos;s policy table would select for each recent session ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
+          </p>
+          <p className="text-[11px] text-amber-300 mt-1.5 max-w-3xl">
+            PREVIEW ONLY &mdash; NOT A RECORD OF APPLIED ACTIONS. Every entry below is computed in the browser from the
+            session&apos;s stored intent and skill level. No persisted deception-decision log exists yet, so nothing here
+            shows that a decoy, delay or containment was actually applied to any session.
           </p>
         </div>
 
@@ -356,10 +361,10 @@ export default function AdaptationsPage() {
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-1">
           <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
             <Cpu className="w-4 h-4 text-cyan-400" />
-            <span>SESSION ADAPTIVE DECISION &amp; POLICY AUDIT LOGS</span>
+            <span>PER-SESSION POLICY PREVIEW (COMPUTED, NOT APPLIED)</span>
           </h2>
           <span className="text-[10px] text-slate-400">
-            Dynamic adaptations evaluated per session vs. baseline fallback telemetry
+            Strategy the policy table would select; not evidence of an applied action
           </span>
         </div>
         {/* Quick Filter Tabs */}
@@ -373,7 +378,7 @@ export default function AdaptationsPage() {
                 : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
-            ALL DECISIONS ({counts.all})
+            ALL PREVIEWED ({counts.all})
           </button>
           <button
             onClick={() => setActiveTab('active')}
@@ -384,7 +389,7 @@ export default function AdaptationsPage() {
                 : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
-            ACTIVE DECEPTION ({counts.active})
+            WOULD SELECT DYNAMIC ({counts.active})
           </button>
           <button
             onClick={() => setActiveTab('fallback')}
@@ -430,7 +435,7 @@ export default function AdaptationsPage() {
               className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
               <option value="all">All Strategies</option>
-              <option value="active">Active Decoy Responses Only</option>
+              <option value="active">Would select a dynamic strategy</option>
               <option value="fallback">Fallback Baseline Policies</option>
               <option value="credential_decoy">Credential Decoy Strategy</option>
               <option value="system_emulation">System Emulation Strategy</option>
@@ -518,16 +523,16 @@ export default function AdaptationsPage() {
                   </div>
 
                   <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.action}>
-                    <span className="text-[9px] text-slate-500 uppercase block">5. POLICY ACTION</span>
+                    <span className="text-[9px] text-slate-500 uppercase block">5. ACTION THE POLICY WOULD TAKE</span>
                     <span className="font-bold text-purple-300 mt-1 block text-[11px] leading-snug break-words">
                       {d.action}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
-                    <span className="text-[9px] text-slate-500 uppercase block">6. RESULT</span>
-                    <span className="font-bold text-emerald-400 mt-1 block text-[11px] leading-snug break-words">
-                      {d.result}
+                    <span className="text-[9px] text-slate-500 uppercase block">6. APPLIED?</span>
+                    <span className="font-bold text-slate-400 mt-1 block text-[11px] leading-snug break-words">
+                      No applied-action record
                     </span>
                   </div>
                 </div>

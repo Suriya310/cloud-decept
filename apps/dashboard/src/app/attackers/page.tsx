@@ -155,7 +155,7 @@ function AttackersPageContent() {
   }, [sessions, selectedIp]);
 
   const countryName = getCountryName(attackerDetail?.country || selectedAttacker?.country);
-  const effectiveSkillLevel = attackerDetail?.max_skill_level ?? selectedAttacker?.max_skill_level ?? 2;
+  const effectiveSkillLevel = attackerDetail?.max_skill_level ?? selectedAttacker?.max_skill_level ?? null;
   const threat = evaluateThreat(effectiveSkillLevel);
   const primaryIntent = normalizeIntent(attackerDetail?.primary_intent || selectedAttacker?.primary_intent);
   const effectiveTotalSessions =
@@ -288,7 +288,7 @@ function AttackersPageContent() {
             ) : (
               filteredAttackers.map((a) => {
                 const isSelected = selectedIp === a.attacker_ip;
-                const aThreat = evaluateThreat(a.max_skill_level ?? 2);
+                const aThreat = evaluateThreat(a.max_skill_level ?? null);
                 const aCountry = getCountryName(a.country);
                 const aCmds = a.total_commands ?? 0;
                 const aSess = a.total_sessions || a.sessions || a.unique_sessions || 0;
@@ -429,7 +429,7 @@ function AttackersPageContent() {
                   <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 uppercase block">THREAT TIER</span>
                     <span className={cn('text-xs font-bold mt-1 inline-block px-1.5 py-0.5 rounded border', threat.badgeClass)}>
-                      {threat.label.toUpperCase()} ({effectiveSkillLevel}/10)
+                      {threat.label.toUpperCase()} ({effectiveSkillLevel == null ? "skill not scored" : `${effectiveSkillLevel}/10`})
                     </span>
                   </div>
                 </div>

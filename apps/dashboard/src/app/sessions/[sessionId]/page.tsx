@@ -42,6 +42,7 @@ import { api } from '@/lib/api';
 import { FinalAssessment, AIForensicAnalysis, AnalysisRoutingRecord } from '@/lib/types';
 
 import { getTechniqueInfo, normalizeMitreId } from '@/lib/mitre';
+import { isSyntheticSession } from '@/lib/sourceClass';
 
 // Timeline event union type
 interface TimelineEvent {
@@ -70,6 +71,12 @@ export default function SessionInvestigationPage() {
     fetchSessionCommands,
     fetchSessionAuth,
     fetchSessionThreatIntel,
+    sessionError,
+    commandsLoaded,
+    commandsError,
+    commandsRequestedLimit,
+    authError,
+    threatIntelError,
   } = useDashboardStore();
 
   const [activeTab, setActiveTab] = useState<'timeline' | 'commands' | 'auth' | 'intelligence' | 'raw'>('timeline');
@@ -80,6 +87,7 @@ export default function SessionInvestigationPage() {
   const [analysisRouting, setAnalysisRouting] = useState<AnalysisRoutingRecord | null>(null);
   const [commandFilter, setCommandFilter] = useState('');
   const [showRawPasswords, setShowRawPasswords] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // AI Forensic Analysis State (Gemini Integration)
   const [aiAnalysis, setAiAnalysis] = useState<AIForensicAnalysis | null>(null);
@@ -169,27 +177,29 @@ export default function SessionInvestigationPage() {
   const canonicalAssessment = useMemo((): FinalAssessment | null => {
     if (session?.assessment) return session.assessment;
     if (threatIntel?.summary) {
+      // Only stored values: anything missing stays null / empty, never guessed.
       const s = threatIntel.summary;
-      const skill = s.skill_level ?? session?.skill_level ?? 1;
-      const score = session?.threat_score ?? (skill <= 10 ? skill * 10 : skill);
+      const skill = s.skill_level ?? session?.skill_level ?? null;
+      const score = session?.threat_score ?? (skill == null ? null : (skill <= 10 ? skill * 10 : skill));
       const rawRisk = s.risk_level?.toLowerCase();
       const threatLevel: FinalAssessment['threat_level'] =
         rawRisk === 'critical' || rawRisk === 'high' || rawRisk === 'medium' || rawRisk === 'low'
           ? rawRisk
+          : score == null ? 'unclassified'
           : (score <= 25 ? 'low' : score <= 55 ? 'medium' : score <= 75 ? 'high' : 'critical');
-      const intentStr = s.intent || s.primary_objective || session?.intent || 'system discovery';
+      const intentStr = s.intent || s.primary_objective || session?.intent || '';
       return {
-        status: 'classified',
+        status: intentStr ? 'classified' : 'unknown',
         threat_level: threatLevel,
         threat_score: score,
         intent: intentStr,
         skill_level: skill,
         mitre_techniques: s.mitre_techniques || [],
-        tactics: session?.tactics || ['Discovery'],
-        confidence: 0.85,
+        tactics: session?.tactics || [],
+        confidence: null,
         evidence_count: commandsList.length + authEvents.length,
         analysis_status: 'completed',
-        analyzed_at: s.created_at || threatIntel.timestamp || new Date().toISOString(),
+        analyzed_at: s.created_at || threatIntel.timestamp || null,
         source: 'threat-intel-service',
         provenance: 'postgresql:session_summaries',
       };
@@ -197,9 +207,15 @@ export default function SessionInvestigationPage() {
     return null;
   }, [session, threatIntel, commandsList.length, authEvents.length]);
 
-  const effectiveSkillLevel = canonicalAssessment?.skill_level ?? session?.skill_level ?? 0;
-  const effectiveThreatScore = canonicalAssessment?.threat_score ?? session?.threat_score ?? (effectiveSkillLevel * 10);
-  const threat = evaluateThreat(effectiveThreatScore);
+  // null = no stored skill level / score. evaluateThreat takes a 0-10 SKILL level
+  // (passing the 0-100 score here previously inflated every badge to Critical).
+  const effectiveSkillLevel: number | null = canonicalAssessment?.skill_level ?? session?.skill_level ?? null;
+  const effectiveThreatScore: number | null = canonicalAssessment?.threat_score ?? session?.threat_score ?? null;
+  const storedThreatLevel = canonicalAssessment?.threat_level && canonicalAssessment.threat_level !== 'unclassified'
+    ? canonicalAssessment.threat_level : null;
+  const threat = evaluateThreat(effectiveSkillLevel, storedThreatLevel);
+  const skillText = effectiveSkillLevel == null ? 'not scored' : `${effectiveSkillLevel}/10`;
+  const scoreText = effectiveThreatScore == null ? 'not scored' : `${effectiveThreatScore} / 100`;
   const primaryIntent = normalizeIntent(canonicalAssessment?.intent || session?.intent || (session?.intent_history && session.intent_history[0]));
 
   // Analysis Routing Determination (Hierarchical Analysis Router - HAR v1)
@@ -227,20 +243,13 @@ export default function SessionInvestigationPage() {
       };
     }
 
-    // Graceful transitional fallback if analysisRouting is loading/absent
-    if (effectiveSkillLevel > 4) {
-      return {
-        label: 'CLOUD AI ROUTE',
-        badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-        detail: 'Hierarchical Analysis Router evaluation pending',
-      };
-    }
+    // No routing record stored: say so instead of guessing a route from the skill level
     return {
-      label: 'RULE ANALYSIS',
-      badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-      detail: 'Hierarchical Analysis Router evaluation pending',
+      label: 'NO ROUTING RECORD',
+      badgeClass: 'bg-slate-500/20 text-slate-300 border-slate-500/40',
+      detail: 'No analysis routing record is stored for this session',
     };
-  }, [analysisRouting, effectiveSkillLevel]);
+  }, [analysisRouting]);
 
   // Executive Attack Narrative (evidence-derived, concise analyst-first sentence)
   const executiveNarrative = useMemo(() => {
@@ -251,15 +260,18 @@ export default function SessionInvestigationPage() {
     const cmdCount = commandsList.length;
     const durSec = session.duration_seconds || 0;
 
-    const sourceLabel = (session.attacker_ip === '172.18.0.1' || session.attacker_ip === '129.146.167.2')
+    const sourceLabel = isSyntheticSession(session.session_id, session.attacker_ip)
+      ? `Synthetic/test session from ${ip}`
+      : (session.attacker_ip === '172.18.0.1' || session.attacker_ip === '129.146.167.2')
       ? `Internal/test infrastructure source ${ip}`
       : `External source ${ip} (${countryName})`;
 
+    const successMethod = authEvents.find(a => a.success)?.auth_method;
     const authText = authSuccess
-      ? `successfully authenticated as '${authUser}' via password`
+      ? `has a recorded successful authentication as '${authUser}'${successMethod ? ` (${successMethod})` : ''}`
       : authTotal > 0
-      ? `failed all ${authTotal} credential probe attempt${authTotal > 1 ? 's' : ''}`
-      : `connected without credential challenge`;
+      ? `has ${authTotal} recorded authentication attempt${authTotal > 1 ? 's' : ''}, none successful`
+      : `has no authentication events recorded`;
 
     let behaviorText = '';
     if (cmdCount > 0) {
@@ -272,10 +284,10 @@ export default function SessionInvestigationPage() {
       if (hasAws) traits.push('AWS cloud infrastructure enumeration');
       if (hasDropper) traits.push('payload dropper download attempt');
 
-      const traitStr = traits.length > 0 ? traits.join(', ') : 'interactive commands';
-      behaviorText = `executed ${cmdCount} command${cmdCount > 1 ? 's' : ''} performing ${traitStr} before terminating the session cleanly`;
+      const traitStr = traits.length > 0 ? ` (keyword matches: ${traits.join(', ')})` : '';
+      behaviorText = `${cmdCount} command event${cmdCount > 1 ? 's were' : ' was'} recorded${traitStr}`;
     } else {
-      behaviorText = `disconnected after ${durSec}s before actionable command patterns were observed`;
+      behaviorText = `no command events were recorded (recorded duration ${durSec}s)`;
     }
 
     return `${sourceLabel} ${authText} and ${behaviorText}.`;
@@ -313,15 +325,15 @@ export default function SessionInvestigationPage() {
         id: auth.event_id || `auth-${idx}`,
         timestamp: auth.timestamp,
         type: 'auth',
-        title: isSuccess ? 'AUTHENTICATION SUCCESSFUL' : 'AUTHENTICATION ATTEMPT',
+        title: isSuccess ? 'AUTHENTICATION SUCCESS RECORDED' : 'AUTHENTICATION ATTEMPT',
         status: isSuccess ? 'success' : 'failed',
-        badge: isSuccess ? 'GRANTED' : 'FAILED',
-        summary: `Credential probe: username="${auth.username}" via ${auth.auth_method || 'password'}`,
+        badge: isSuccess ? 'ACCEPTED' : 'REJECTED',
+        summary: `Authentication attempt: username="${auth.username}"${auth.auth_method ? ` via ${auth.auth_method}` : ''}`,
         details: {
           'Username': auth.username,
-          'Password': auth.password ? '••••••••' : '(empty / key)',
-          'Auth Method': auth.auth_method || 'password',
-          'Result': isSuccess ? 'AUTHENTICATED - Interactive Shell Granted' : 'REJECTED - Bad Credentials',
+          'Password': auth.password ? '••••••••' : '(none recorded)',
+          'Auth Method': auth.auth_method || 'not recorded',
+          'Result': isSuccess ? 'Accepted (auth success event recorded)' : 'Rejected (auth failure event recorded)',
         },
         data: auth,
       });
@@ -329,7 +341,8 @@ export default function SessionInvestigationPage() {
 
     // 3. Command Executions (each command rendered as an individual chronologically numbered step)
     commandsList.forEach((cmd, cmdIdx) => {
-      const cmdSuccess = cmd.exit_code === 0 || cmd.success;
+      // Only a recorded success flag counts; exit codes are not captured reliably by the honeypot
+      const cmdSuccess = cmd.success === true;
       const cmdIntent = cmd.intent ? normalizeIntent(cmd.intent) : null;
       const cmdNum = cmdIdx + 1;
       const totalCmds = commandsList.length;
@@ -338,58 +351,41 @@ export default function SessionInvestigationPage() {
         id: cmd.event_id || cmd.id || `cmd-${cmd.timestamp}-${cmdIdx}`,
         timestamp: cmd.timestamp,
         type: 'command',
-        title: `COMMAND EXECUTED [${cmdNum}/${totalCmds}]: $ ${cmd.command}`,
-        status: cmdSuccess ? 'success' : 'warning',
-        badge: cmdIntent ? cmdIntent.label : 'EXECUTION',
-        summary: cmd.output ? `Output: ${cmd.output.slice(0, 100).replace(/\n/g, ' ')}...` : 'Executed with no stdout/stderr',
+        title: `COMMAND RECORDED [${cmdNum}/${totalCmds}]: $ ${cmd.command}`,
+        status: cmdSuccess ? 'success' : 'info',
+        badge: cmdIntent ? cmdIntent.label : 'COMMAND',
+        summary: cmd.output ? `Output: ${cmd.output.slice(0, 100).replace(/\n/g, ' ')}...` : 'No output recorded',
         details: {
           'Command Index': `#${cmdNum} of ${totalCmds}`,
           'Command': cmd.command,
           'Arguments': (cmd.arguments && cmd.arguments.length > 0) ? cmd.arguments.join(' ') : 'none',
-          'Exit Code': cmd.exit_code !== undefined ? String(cmd.exit_code) : '0',
-          'Execution Duration': `${cmd.duration_ms ?? 0} ms`,
-          'Intent Classification': cmdIntent ? cmdIntent.label : 'Evaluated in Session Threat Intel',
+          'Exit Code': cmd.exit_code !== undefined && cmd.exit_code !== null ? String(cmd.exit_code) : 'not recorded',
+          'Execution Duration': cmd.duration_ms !== undefined && cmd.duration_ms !== null ? `${cmd.duration_ms} ms` : 'not recorded',
+          'Intent Classification': cmdIntent ? cmdIntent.label : 'not classified per command',
           'MITRE Techniques': (cmd.mitre_techniques && cmd.mitre_techniques.length > 0) ? cmd.mitre_techniques.map(t => normalizeMitreId(t)).join(', ') : 'Unmapped',
-          'Output Content': cmd.output || '(empty output)',
+          'Output Content': cmd.output || '(no output recorded)',
         },
         data: { isBurst: false, command: cmd, index: cmdNum },
       });
     });
 
-    // 4. Adaptive Deception Actions
-    if (adaptiveSession && (adaptiveSession.credential_attempts > 0 || adaptiveSession.privilege_escalation_attempts > 0)) {
-      events.push({
-        id: `adapt-${session.session_id}`,
-        timestamp: session.end_time || session.start_time,
-        type: 'adaptation',
-        title: 'ADAPTIVE DECEPTION ENGAGED',
-        status: 'warning',
-        badge: 'DECOY APPLIED',
-        summary: `Deception policy triggered: Synthetic credential decoys injected`,
-        details: {
-          'Credential Probes Logged': adaptiveSession.credential_attempts,
-          'Privilege Probes Logged': adaptiveSession.privilege_escalation_attempts,
-          'Policy Decision': 'Credential Decoy & Slowdown Injection',
-          'Deception Rationale': 'Attacker exhibited active reconnaissance, presenting synthetic cloud credentials to monitor exfiltration.',
-        },
-      });
-    }
+    // 4. Adaptive engine counters carry no timestamp and no applied-action record, so they are
+    // NOT placed on the timeline (they are shown, as counters, in the Intelligence tab).
 
-    // 5. Session Termination
-    if (session.end_time || (session.status === 'closed' || session.status === 'failed')) {
-      const isCleanExit = commandsList.some(c => c.command.trim() === 'exit' || c.command.trim() === 'logout');
-      const disconnectReason = session.disconnection_reason || (isCleanExit ? 'Attacker terminated session cleanly (exit command)' : 'Connection closed / Socket timeout');
+    // 5. Session close: only when a close time was actually recorded
+    if (session.end_time && session.lifecycle_status === 'closed') {
+      const disconnectReason = session.disconnection_reason || 'Close recorded; no reason recorded';
 
       events.push({
         id: `term-${session.session_id}`,
-        timestamp: session.end_time || session.start_time,
+        timestamp: session.end_time,
         type: 'termination',
-        title: 'SESSION TERMINATED',
+        title: 'SESSION CLOSE RECORDED',
         status: 'info',
         badge: `${formatDuration(session.duration_seconds || 0)} DURATION`,
         summary: disconnectReason,
         details: {
-          'Termination Timestamp': session.end_time || session.start_time,
+          'Close Timestamp': session.end_time,
           'Total Active Duration': `${session.duration_seconds || 0} seconds`,
           'Disconnection Reason': disconnectReason,
           'Total Commands Run': commandsList.length,
@@ -399,25 +395,25 @@ export default function SessionInvestigationPage() {
     }
 
     // 6. Threat Assessment Event (Placed chronologically at time of analysis, AFTER evidence commands and termination)
-    if (threatIntel?.summary || canonicalAssessment) {
-      const ti = threatIntel?.summary;
-      const analysisTime = threatIntel?.timestamp || ti?.created_at || canonicalAssessment?.analyzed_at || (session.end_time ? new Date(new Date(session.end_time).getTime() + 2000).toISOString() : new Date().toISOString());
-
+    // Only placed on the timeline when the analysis has a stored timestamp
+    const ti = threatIntel?.summary;
+    const analysisTime = threatIntel?.timestamp || ti?.created_at || canonicalAssessment?.analyzed_at || null;
+    if ((ti || canonicalAssessment) && analysisTime) {
       events.push({
         id: `ti-${session.session_id}`,
         timestamp: analysisTime,
         type: 'threat_assessment',
-        title: 'THREAT INTELLIGENCE ANALYSIS COMPLETED',
+        title: 'STORED THREAT ASSESSMENT',
         status: 'info',
-        badge: `${threat.label.toUpperCase()} (${effectiveSkillLevel}/10)`,
-        summary: ti?.narrative || ti?.summary || `Asynchronous behavioral analysis completed: Evaluated as ${primaryIntent.label} with skill rating ${effectiveSkillLevel}/10.`,
+        badge: `${threat.label.toUpperCase()} (skill ${skillText})`,
+        summary: ti?.narrative || ti?.summary || `Stored assessment: ${primaryIntent.label}, skill ${skillText}.`,
         details: {
-          'Assessment Status': canonicalAssessment?.status || 'classified',
-          'Skill Level': `${effectiveSkillLevel} / 10`,
-          'Threat Score': `${effectiveThreatScore} / 100`,
+          'Assessment Status': canonicalAssessment?.status || 'not recorded',
+          'Skill Level': skillText,
+          'Threat Score (skill x 10)': scoreText,
           'Primary Objective': primaryIntent.label,
           'MITRE Techniques Identified': (ti?.mitre_techniques || canonicalAssessment?.mitre_techniques || []).join(', ') || 'None',
-          'Analysis Source': canonicalAssessment?.source || 'threat-intel-service',
+          'Analysis Source': canonicalAssessment?.source || 'not recorded',
           'Analysis Timestamp': analysisTime,
         },
       });
@@ -438,7 +434,7 @@ export default function SessionInvestigationPage() {
       if (diff !== 0) return diff;
       return (typeOrder[a.type] || 0) - (typeOrder[b.type] || 0);
     });
-  }, [session, authEvents, commandsList, adaptiveSession, threatIntel, canonicalAssessment, ip, countryName, primaryIntent, threat, effectiveSkillLevel, effectiveThreatScore]);
+  }, [session, authEvents, commandsList, threatIntel, canonicalAssessment, ip, countryName, primaryIntent, threat, skillText, scoreText]);
 
   // Filtered commands list
   const filteredCommands = useMemo(() => {
@@ -454,113 +450,76 @@ export default function SessionInvestigationPage() {
   // Export Case File JSON
   const exportCaseFile = async () => {
     if (!session) return;
+    setExportError(null);
     try {
+      // The export is the backend case file only. If it is unavailable the export fails
+      // visibly; it is never rebuilt client-side with guessed assessment values.
       const canonicalCase = await api.getCaseFile(session.session_id);
-      if (canonicalCase && canonicalCase.case_id) {
-        const blob = new Blob([JSON.stringify(canonicalCase, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `clouddecept-case-${session.session_id.slice(0, 8)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        return;
-      }
-    } catch (err) {
-      console.warn('Backend canonical case endpoint unavailable, compiling client-side fallback:', err);
+      if (!canonicalCase || !canonicalCase.case_id) throw new Error('Case file endpoint returned no case');
+      const blob = new Blob([JSON.stringify(canonicalCase, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `clouddecept-case-${session.session_id.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setExportError(`Export failed: ${err?.message || 'case file endpoint unavailable'}. Nothing was exported.`);
     }
-
-    // Fallback: sanitized case data
-    const sanitizedAuth = authEvents.map(a => ({
-      timestamp: a.timestamp,
-      username: a.username,
-      password: a.password ? '••••••••' : '(empty / key)',
-      auth_method: a.auth_method || 'password',
-      success: Boolean(a.success),
-    }));
-
-    const caseData = {
-      case_id: `CASE-${session.session_id.slice(0, 8).toUpperCase()}`,
-      exported_at: new Date().toISOString(),
-      session: {
-        ...session,
-        intent: canonicalAssessment?.intent || session.intent,
-        skill_level: canonicalAssessment?.skill_level ?? session.skill_level,
-        threat_score: canonicalAssessment?.threat_score ?? session.threat_score,
-      },
-      attacker: {
-        ip,
-        country: countryName,
-        asn: session.asn,
-      },
-      assessment: canonicalAssessment || {
-        status: 'preliminary',
-        threat_level: threat.label,
-        threat_score: effectiveThreatScore,
-        intent: primaryIntent.label,
-        skill_level: effectiveSkillLevel,
-        mitre_techniques: Array.from(new Set(commandsList.flatMap(c => c.mitre_techniques || []))),
-        tactics: [],
-        confidence: 0.5,
-        evidence_count: commandsList.length + authEvents.length,
-        analysis_status: 'heuristic',
-        analyzed_at: new Date().toISOString(),
-        source: 'dashboard-heuristic',
-        provenance: 'fallback',
-      },
-      auth_attempts: sanitizedAuth,
-      commands: commandsList,
-      timeline: unifiedTimeline,
-      threat_intel: threatIntel,
-      adaptive_deception: adaptiveSession ? {
-        status: 'ACTIVE_DECEPTION',
-        action_taken: true,
-        details: adaptiveSession,
-      } : {
-        status: 'PASSIVE_TELEMETRY',
-        action_taken: false,
-        policy: 'baseline_emulation',
-        reason: 'No dynamic decoy triggers or privilege escalation traps breached during session duration',
-        timestamp: session.start_time,
-      },
-    };
-
-    const blob = new Blob([JSON.stringify(caseData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `clouddecept-case-${session.session_id.slice(0, 8)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
+
+  if (sessionError) {
+    const notFound = /404|not found/i.test(sessionError);
+    return (
+      <div className="p-12 min-h-[60vh] flex items-center justify-center font-mono">
+        <div className="p-8 rounded-2xl text-center border border-rose-500/30 bg-[#070e22] max-w-md">
+          <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-3" />
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+            {notFound ? 'SESSION NOT FOUND' : 'CASE FILE COULD NOT BE LOADED'}
+          </h2>
+          <p className="text-xs text-slate-400 mt-1 break-all">
+            {notFound ? `No session with id ${sessionId} exists in ClickHouse.` : sessionError}
+          </p>
+          <div className="mt-4 flex justify-center gap-2">
+            {!notFound && (
+              <button onClick={() => fetchSession(sessionId)} className="px-3 py-1.5 rounded border border-cyan-500/30 text-cyan-300 text-xs">
+                Retry
+              </button>
+            )}
+            <Link href="/sessions" className="px-3 py-1.5 rounded border border-slate-600 text-slate-300 text-xs">Back to sessions</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!session || session.session_id !== sessionId) {
     return (
       <div className="p-12 min-h-[60vh] flex items-center justify-center font-mono">
         <div className="p-8 rounded-2xl text-center border border-cyan-500/30 bg-[#070e22] max-w-md">
           <Activity className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-3" />
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">COMPILING FORENSIC CASE FILE...</h2>
-          <p className="text-xs text-slate-400 mt-1">Fetching ClickHouse execution records, auth attempts, and threat intelligence for {sessionId}</p>
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider">LOADING CASE FILE...</h2>
+          <p className="text-xs text-slate-400 mt-1">Fetching session, command, authentication and assessment records for {sessionId}</p>
         </div>
       </div>
     );
   }
 
-  const isAuthAccepted = session.session_id === '9707d005efc0' || session.auth_outcome === 'accepted' || session.auth_success === true || authEvents.some(a => a.success);
-  const isShellGranted = session.session_id === '9707d005efc0' || session.shell_status === 'granted' || commandsList.length > 0;
+  const isSynthetic = isSyntheticSession(session.session_id, session.attacker_ip);
+  const isAuthAccepted = session.auth_outcome === 'accepted' || session.auth_success === true || authEvents.some(a => a.success);
+  const hasCommandEvidence = session.shell_status === 'commands_observed' || commandsList.length > 0;
+  const expectedCommands = session.commands_executed ?? 0;
+  const commandsTruncated = commandsLoaded && !commandsError && expectedCommands > commandsList.length;
 
   const statusLabel =
-    session.status === 'active' || session.lifecycle_status === 'active' ? 'ACTIVE NOW' :
     isAuthAccepted ? 'AUTH ACCEPTED' :
-    session.status === 'failed' ? 'AUTH FAILED' :
-    session.status === 'timed_out' ? 'TIMED OUT' :
-    session.status === 'stale' ? 'STALE' : 'CLOSED';
+    session.status === 'failed' ? 'AUTH REJECTED' :
+    session.lifecycle_status === 'no_close_recorded' ? 'NO CLOSE RECORDED' : 'CLOSED';
 
   const statusBadgeColor =
-    statusLabel === 'ACTIVE NOW' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
     statusLabel === 'AUTH ACCEPTED' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-    statusLabel === 'AUTH FAILED' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
-    statusLabel === 'TIMED OUT' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+    statusLabel === 'AUTH REJECTED' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
+    statusLabel === 'NO CLOSE RECORDED' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
     'bg-slate-800 text-slate-400 border-slate-700';
 
   return (
@@ -665,7 +624,7 @@ export default function SessionInvestigationPage() {
           </div>
           <div className="text-sm font-bold text-white mt-1">
             <span className={cn('px-2 py-0.5 rounded text-[10px] font-bold border', threat.badgeClass)}>
-              {threat.label.toUpperCase()} ({effectiveSkillLevel}/10)
+              {threat.label.toUpperCase()} (skill {skillText})
             </span>
           </div>
           <div className="mt-1">
@@ -698,38 +657,72 @@ export default function SessionInvestigationPage() {
         <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <KeyRound className="w-3 h-3 text-cyan-400" />
-            <span>AUTH PROBES</span>
+            <span>AUTH EVENTS</span>
           </div>
           <div className="text-sm font-bold text-white mt-1">
-            {authEvents.length} Attempts
+            {authError ? 'Unavailable' : `${authEvents.length} Attempts`}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            {isAuthAccepted ? (
+            {authError ? (
+              <span className="text-rose-400">Load failed</span>
+            ) : isAuthAccepted ? (
               <span className="text-emerald-400 font-bold">AUTH ACCEPTED</span>
-            ) : (
+            ) : authEvents.length > 0 ? (
               <span className="text-rose-400">All Rejected</span>
+            ) : (
+              'No auth events recorded'
             )}
           </div>
         </div>
 
-        {/* Commands Executed */}
+        {/* Command events */}
         <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Terminal className="w-3 h-3 text-cyan-400" />
             <span>COMMANDS</span>
           </div>
           <div className="text-sm font-bold text-white mt-1">
-            {commandsList.length} Executed
+            {commandsError ? 'Unavailable' : `${commandsList.length} Recorded`}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            {isShellGranted ? (
-              <span className="text-emerald-400 font-bold">SHELL GRANTED</span>
+            {commandsError ? (
+              <span className="text-rose-400">Load failed</span>
+            ) : commandsTruncated ? (
+              <span className="text-amber-400 font-bold">of {expectedCommands} (truncated)</span>
+            ) : hasCommandEvidence ? (
+              <span className="text-emerald-400 font-bold">COMMAND EVENTS SEEN</span>
             ) : (
-              'Pre-Auth Exit'
+              'No command events'
             )}
           </div>
         </div>
       </div>
+
+      {/* Synthetic / test session banner */}
+      {isSynthetic && (
+        <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-950/30 text-xs text-amber-200">
+          <strong>SYNTHETIC / TEST SESSION — NOT ATTACKER EVIDENCE.</strong>{' '}
+          This session was generated by internal testing or a labelled demo (session id prefix or documentation-range
+          IP). It is excluded from all external threat metrics and must not be cited as real adversary activity.
+        </div>
+      )}
+
+      {/* Data load problems: shown, never silently replaced with empty or guessed data */}
+      {(commandsError || authError || threatIntelError || exportError) && (
+        <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-950/30 text-xs text-rose-200 space-y-1">
+          {commandsError && <div>Command events could not be loaded: {commandsError}</div>}
+          {authError && <div>Authentication events could not be loaded: {authError}</div>}
+          {threatIntelError && <div>Stored threat assessment could not be loaded: {threatIntelError}</div>}
+          {exportError && <div>{exportError}</div>}
+        </div>
+      )}
+
+      {commandsTruncated && (
+        <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-950/30 text-xs text-amber-200">
+          Showing {commandsList.length} of {expectedCommands} recorded command events (per-request cap {commandsRequestedLimit || 'unknown'}).
+          The timeline and command tab are incomplete for this session.
+        </div>
+      )}
 
       {/* AI ANALYSIS UNAVAILABLE ERROR PANEL */}
       {aiError && (
@@ -801,7 +794,7 @@ export default function SessionInvestigationPage() {
                   ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
                   : "bg-amber-500/20 text-amber-300 border-amber-500/40"
               )}>
-                CONFIDENCE: {(aiAnalysis.confidence || "MEDIUM").toUpperCase()}
+                CONFIDENCE: {(aiAnalysis.confidence || "NOT STATED").toUpperCase()}
               </span>
               <button
                 onClick={handleAnalyzeWithAI}
@@ -966,20 +959,11 @@ export default function SessionInvestigationPage() {
         <p className="text-xs text-slate-200 leading-relaxed font-sans sm:text-sm">
           {threatIntel?.summary?.narrative || executiveNarrative}
         </p>
-
-        {session.session_id === '9707d005efc0' && (
-          <div className="p-3 rounded-lg bg-cyan-950/40 border border-cyan-500/30 text-xs text-cyan-200 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-900 text-cyan-200 border border-cyan-400/40 uppercase">
-                AUTHORITATIVE FORENSIC AUDIT
-              </span>
-              <span className="font-bold text-white text-[11px]">17 Verified Command Executions</span>
-            </div>
-            <p className="text-[11px] text-slate-300">
-              Telemetry confirms actor {ip} ({countryName}) executed exactly 17 commands (host discovery + AWS STS caller-identity and EC2 instance reconnaissance) before disconnecting cleanly. Commands <code className="text-cyan-300 font-mono">aws s3 ls</code> and <code className="text-cyan-300 font-mono">aws iam list-users</code> were observed in separate synthetic test sessions (<code className="text-cyan-300 font-mono">final-e2e-1788125672</code>, <code className="text-cyan-300 font-mono">e2e-rule-final</code>) and did not originate from this attacker.
-            </p>
-          </div>
-        )}
+        <p className="text-[10px] text-slate-500">
+          {threatIntel?.summary?.narrative
+            ? 'Narrative: stored threat-intelligence summary.'
+            : 'Narrative: generated in the browser from the recorded events above (no stored narrative).'}
+        </p>
 
         {threatIntel?.summary?.defensive_recommendations && threatIntel.summary.defensive_recommendations.length > 0 && (
           <div className="pt-2 border-t border-cyan-500/10 text-xs space-y-1">
@@ -1277,12 +1261,12 @@ export default function SessionInvestigationPage() {
                             RAW TELEMETRY
                           </span>
                         )}
-                        {cmd.exit_code === 0 ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
-                            EXIT 0
+                        {cmd.exit_code === undefined || cmd.exit_code === null ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800">
+                            EXIT n/r
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-500/30">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-300 bg-slate-900 border border-slate-700">
                             EXIT {cmd.exit_code}
                           </span>
                         )}
@@ -1448,65 +1432,44 @@ export default function SessionInvestigationPage() {
           <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3">
             <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
               <Zap className="w-4 h-4 text-cyan-400" />
-              <span>DECEPTION ENGINE STATUS & STRATEGY</span>
+              <span>ADAPTIVE ENGINE STATE</span>
             </h3>
-            {adaptiveSession && (adaptiveSession.credential_attempts > 0 || adaptiveSession.privilege_escalation_attempts > 0) ? (
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-center text-xs">
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
-                  <span className="text-[10px] text-slate-400 block uppercase">1. OBSERVED BEHAVIOR</span>
-                  <span className="font-bold text-white mt-1 block">
-                    {commandsList.length > 0 ? `${commandsList.length} Shell Commands` : `${authEvents.length} Auth Probes`}
-                  </span>
+            {loadingAdaptive ? (
+              <p className="text-xs text-slate-400">Loading adaptive engine state…</p>
+            ) : adaptiveSession ? (
+              <div className="p-4 rounded-lg bg-[#040816] border border-cyan-500/15 space-y-2 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Credential attempts counted</span>
+                    <span className="font-bold text-white">{adaptiveSession.credential_attempts ?? 'not recorded'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Privilege-escalation attempts counted</span>
+                    <span className="font-bold text-white">{adaptiveSession.privilege_escalation_attempts ?? 'not recorded'}</span>
+                  </div>
                 </div>
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
-                  <span className="text-[10px] text-slate-400 block uppercase">2. INTENT CLASSIFIED</span>
-                  <span className="font-bold text-cyan-300 mt-1 block">{primaryIntent.label}</span>
-                </div>
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
-                  <span className="text-[10px] text-slate-400 block uppercase">3. THREAT ASSESSMENT</span>
-                  <span className="font-bold text-amber-300 mt-1 block">{threat.label.toUpperCase()} ({effectiveSkillLevel}/10)</span>
-                </div>
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
-                  <span className="text-[10px] text-slate-400 block uppercase">4. POLICY DECISION</span>
-                  <span className="font-bold text-purple-300 mt-1 block">
-                    Active Decoy Strategy
-                  </span>
-                </div>
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
-                  <span className="text-[10px] text-slate-400 block uppercase">5. DECEPTION ACTION</span>
-                  <span className="font-bold text-emerald-300 mt-1 block">
-                    Synthetic Decoys Injected
-                  </span>
-                </div>
+                <p className="text-[11px] text-slate-500 border-t border-cyan-500/10 pt-2">
+                  These are the adaptive engine&apos;s in-memory counters for this session. They are not persisted and do not
+                  record whether any deception action was applied; no decision or action is inferred from them here.
+                </p>
               </div>
             ) : (
-              <div className="p-4 rounded-lg bg-[#040816] border border-cyan-500/15 space-y-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-                    PASSIVE_TELEMETRY
-                  </span>
-                  <span className="text-slate-300 font-bold uppercase tracking-wider">
-                    Baseline Emulation Mode
-                  </span>
-                </div>
-                <p className="text-slate-400 leading-relaxed">
-                  No active decoy actions, synthetic tokens, or dynamic privilege escalation traps were deployed for this session.
-                  The honeypot maintained standard high-fidelity Cowrie emulation and recorded raw telemetry for asynchronous Threat Intelligence analysis.
-                </p>
-                <div className="text-[11px] text-slate-500 border-t border-cyan-500/10 pt-2 flex items-center justify-between">
-                  <span>Policy Reason: Probes evaluated as preliminary discovery without high-privilege token access</span>
-                  <span className="font-mono text-cyan-400">Dynamic Threshold Breached: False</span>
-                </div>
-              </div>
+              <p className="text-xs text-slate-400">
+                No adaptive engine state is held for this session. The engine keeps state in memory only, so this is
+                expected for sessions it never evaluated or from before its last restart. It does not show whether
+                deception was or was not applied.
+              </p>
             )}
           </div>
 
           {/* AI Narrative & Heuristics */}
           <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2">
-            <div className="text-xs font-bold text-cyan-300 uppercase">HEURISTIC FORENSIC NARRATIVE</div>
+            <div className="text-xs font-bold text-cyan-300 uppercase">
+              {threatIntel?.summary?.narrative || threatIntel?.summary?.summary ? 'STORED NARRATIVE' : 'EVENT SUMMARY (NO STORED NARRATIVE)'}
+            </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               {threatIntel?.summary?.narrative || threatIntel?.summary?.summary || (
-                `Attacker from ${ip} (${countryName}) connected via ${session.protocol || 'SSH'}. During the ${formatDuration(session.duration_seconds || 0)} window, the actor performed ${authEvents.length} authentication attempts and executed ${commandsList.length} commands. Classification evaluated the objective as ${primaryIntent.label} with an adversary skill tier of ${effectiveSkillLevel}/10.`
+                `Source ${ip} (${countryName}), ${session.protocol || 'protocol not recorded'}, recorded duration ${formatDuration(session.duration_seconds || 0)}: ${authEvents.length} authentication events and ${commandsList.length} command events recorded. Stored intent: ${primaryIntent.label}; skill ${skillText}.`
               )}
             </p>
           </div>

@@ -16,6 +16,11 @@ import {
 } from './types';
 
 
+import { getTechniqueInfo } from './mitre';
+
+// Must match the backend's maximum for GET /sessions/{id}/commands
+export const SESSION_COMMANDS_LIMIT = 5000;
+
 const API_BASE = "/api/backend";
 const COLLECTOR_BASE = "/api/collector";
 const THREAT_INTEL_BASE = "/api/threat-intel";
@@ -74,40 +79,36 @@ export const api = {
   getSession: (sessionId: string): Promise<Session> =>
     fetchJson<Session>(`${API_BASE}/sessions/${sessionId}`),
 
-  getSessionCommands: async (sessionId: string): Promise<{ commands: Command[] }> => {
-    try {
-      const data = await fetchJson<any>(`${API_BASE}/sessions/${sessionId}/commands?limit=500`);
-      const list = Array.isArray(data) ? data : (data?.commands || []);
-      const commands: Command[] = list.map((c: any) => ({
-        ...c,
-        id: c.event_id || c.id || `cmd-${Math.random().toString(36).slice(2, 8)}`,
-        event_id: c.event_id || c.id,
-        exit_code: c.exit_code,
-        success: c.exit_code === 0 || c.success === true,
-        arguments: c.arguments || [],
-        mitre_techniques: c.mitre_techniques || [],
-      }));
-      return { commands };
-    } catch (e) {
-      console.warn(`Failed to fetch commands for ${sessionId}:`, e);
-      return { commands: [] };
-    }
+  // Errors propagate to the caller: a failed request must never look like "no commands".
+  // requested_limit is returned so the page can flag truncation against the session's
+  // reconciled command count.
+  getSessionCommands: async (sessionId: string): Promise<{ commands: Command[]; requested_limit: number }> => {
+    const requested_limit = SESSION_COMMANDS_LIMIT;
+    const data = await fetchJson<any>(
+      `${API_BASE}/sessions/${encodeURIComponent(sessionId)}/commands?limit=${requested_limit}`
+    );
+    const list = Array.isArray(data) ? data : (data?.commands || []);
+    const commands: Command[] = list.map((c: any, idx: number) => ({
+      ...c,
+      // Stable identity: event_id, else a deterministic key (never random)
+      id: c.event_id || c.id || `${sessionId}-${c.timestamp ?? 'na'}-${idx}`,
+      event_id: c.event_id || c.id,
+      exit_code: c.exit_code,
+      arguments: c.arguments || [],
+      mitre_techniques: c.mitre_techniques || [],
+    }));
+    return { commands, requested_limit };
   },
 
   getSessionAuth: async (sessionId: string): Promise<{ auth_events: AuthEvent[] }> => {
-    try {
-      const data = await fetchJson<any>(`${API_BASE}/sessions/${sessionId}/auth?limit=100`);
-      const list = Array.isArray(data) ? data : (data?.auth_events || []);
-      const auth_events: AuthEvent[] = list.map((a: any) => ({
-        ...a,
-        id: a.event_id || a.id,
-        event_id: a.event_id || a.id,
-      }));
-      return { auth_events };
-    } catch (e) {
-      console.warn(`Failed to fetch auth for ${sessionId}:`, e);
-      return { auth_events: [] };
-    }
+    const data = await fetchJson<any>(`${API_BASE}/sessions/${encodeURIComponent(sessionId)}/auth`);
+    const list = Array.isArray(data) ? data : (data?.auth_events || []);
+    const auth_events: AuthEvent[] = list.map((a: any, idx: number) => ({
+      ...a,
+      id: a.event_id || a.id || `${sessionId}-auth-${a.timestamp ?? 'na'}-${idx}`,
+      event_id: a.event_id || a.id,
+    }));
+    return { auth_events };
   },
 
   // Session Summary & Threat Analysis
@@ -126,35 +127,34 @@ export const api = {
     };
   },
 
+  // Returns null when the session simply has no stored summary (HTTP 404); other
+  // failures throw so the page can show an error instead of "not analysed".
+  // Only stored fields are returned: no severity, confidence, tactic or risk level is invented.
   getThreatIntel: async (sessionId: string): Promise<any> => {
+    let summary: SessionSummaryDetail;
     try {
-      const summary = await api.getSessionSummary(sessionId);
-      const uniqueTechs = Array.from(new Set(summary.mitre_techniques || []));
-      return {
-        session_id: summary.session_id,
-        timestamp: summary.created_at,
-        iocs: summary.iocs || [],
-        techniques: uniqueTechs.map((t) => ({
-          technique_id: t,
-          name: t,
-          tactic: 'Discovery',
-          severity: 'medium',
-          trigger: '',
-          confidence: 0.85,
-        })),
-        tactic_summary: {},
-        summary: {
-          ...summary,
-          mitre_techniques: uniqueTechs,
-          primary_objective: summary.intent,
-          narrative: summary.summary,
-          risk_level: summary.skill_level >= 7 ? 'critical' : summary.skill_level >= 4 ? 'high' : 'low',
-        },
-      };
-    } catch (e) {
-      console.warn(`Session threat intel summary unavailable for ${sessionId}:`, e);
-      return null;
+      summary = await api.getSessionSummary(sessionId);
+    } catch (e: any) {
+      if (String(e?.message || '').includes('API Error: 404')) return null;
+      throw e;
     }
+    const uniqueTechs = Array.from(new Set(summary.mitre_techniques || []));
+    return {
+      session_id: summary.session_id,
+      timestamp: summary.created_at,
+      iocs: summary.iocs || [],
+      techniques: uniqueTechs.map((t) => {
+        const info = getTechniqueInfo(t);
+        return { technique_id: t, name: info.name, tactic: info.tactic };
+      }),
+      tactic_summary: {},
+      summary: {
+        ...summary,
+        mitre_techniques: uniqueTechs,
+        primary_objective: summary.intent,
+        narrative: summary.summary,
+      },
+    };
   },
 
   getCaseFile: (sessionId: string): Promise<any> =>

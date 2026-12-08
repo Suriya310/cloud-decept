@@ -148,16 +148,16 @@ export function getTechniqueInfo(id: string): TaxonomyTechnique {
   if (TAXONOMY_REGISTRY[normId]) {
     return TAXONOMY_REGISTRY[normId];
   }
-  // Fallback heuristic detection
+  // Not in the local catalog: report the ID as recorded and do NOT guess a tactic.
   const isCustom = normId.startsWith('CUSTOM-');
   return {
     id: normId,
     name: normId,
-    tactic: 'Discovery',
+    tactic: 'Not in local catalog',
     isCustom,
-    closestOfficial: isCustom ? 'T1059 (Execution) / T1082 (Discovery)' : undefined,
+    closestOfficial: undefined,
     description: isCustom
-      ? 'Custom CloudDecept behavioral taxonomy identifier recorded by the research telemetry pipeline.'
-      : 'Technique classified under MITRE ATT&CK framework.',
+      ? 'Custom CloudDecept research taxonomy identifier recorded by the telemetry pipeline (no official ATT&CK mapping).'
+      : 'Technique ID recorded by the pipeline; name and tactic are not in the dashboard\'s local catalog.',
   };
 }

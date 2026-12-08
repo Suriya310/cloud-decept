@@ -89,67 +89,43 @@ export function transformSession(s: any): Session {
       commands_executed: 0,
       lifecycle_status: 'closed',
       auth_outcome: 'unknown',
-      shell_status: 'not_granted',
+      shell_status: 'no_commands',
       status: 'closed',
     } as Session;
   }
 
-  const startTimeMs = s.start_time ? new Date(s.start_time).getTime() : Date.now();
-  const nowMs = Date.now();
-  const ageSeconds = Math.max(0, Math.floor((nowMs - startTimeMs) / 1000));
-
-  const hasExplicitEnd = Boolean(
-    s.end_time &&
-    !String(s.end_time).startsWith('1970') &&
-    s.end_time !== s.start_time &&
-    (s.duration_seconds > 0 || (s.duration && s.duration > 0) || s.disconnection_reason)
-  );
-
   const cmdCount = Number(s.commands_executed ?? s.command_count ?? 0);
   const credsCount = Number(s.credentials_tried ?? s.auth_attempts ?? 0);
 
-  // 1. Session Lifecycle Status (transport/socket connection lifecycle)
-  let lifecycle_status: 'active' | 'closed' | 'timed_out' | 'stale' = 'closed';
-  if (s.lifecycle_status === 'active' || s.status === 'active' || (!hasExplicitEnd && ageSeconds < 300)) {
-    lifecycle_status = 'active';
-  } else if (!hasExplicitEnd && ageSeconds < 3600) {
-    lifecycle_status = 'timed_out';
-  } else if (!hasExplicitEnd && ageSeconds >= 3600) {
-    lifecycle_status = 'stale';
-  } else {
-    lifecycle_status = 'closed';
-  }
+  // 1. Session lifecycle: evidence only. 'closed' = a close was recorded;
+  // 'no_close_recorded' = the session is still open OR its close event is missing.
+  // Telemetry cannot tell those apart, so the UI never claims a session is live.
+  const backendNoClose = s.lifecycle_status === 'no_close_recorded' || s.lifecycle_status === 'active';
+  const hasRecordedEnd = Boolean(s.end_time && !String(s.end_time).startsWith('1970'));
+  const lifecycle_status: 'closed' | 'no_close_recorded' =
+    s.lifecycle_status === 'closed' ? 'closed' :
+    (backendNoClose || !hasRecordedEnd) ? 'no_close_recorded' : 'closed';
 
-  // 2. Shell Status (interactive shell granted only if commands were executed)
-  const shell_status: 'granted' | 'not_granted' = cmdCount > 0 ? 'granted' : 'not_granted';
+  // 2. Command evidence (observed command events; not a claim that a shell was "granted")
+  const shell_status: 'commands_observed' | 'no_commands' = cmdCount > 0 ? 'commands_observed' : 'no_commands';
 
-  // 3. Authentication Outcome (strictly separate from lifecycle status & shell execution)
-  let auth_outcome: 'accepted' | 'rejected' | 'incomplete' | 'unknown' = 'unknown';
+  // 3. Authentication Outcome (strictly separate from lifecycle status & command evidence)
+  let auth_outcome: 'accepted' | 'rejected' | 'no_success_recorded' | 'unknown' = 'unknown';
   const hasExplicitAuthSuccess = s.auth_success === true || s.auth_outcome === 'accepted';
   if (hasExplicitAuthSuccess) {
     auth_outcome = 'accepted';
   } else if (cmdCount > 0) {
-    // Commands exist AND auth success telemetry is missing/unrecorded
-    auth_outcome = 'incomplete';
+    // Commands exist but no auth success event was recorded; do not infer one
+    auth_outcome = 'no_success_recorded';
   } else if (s.auth_success === false || s.auth_outcome === 'rejected' || credsCount > 0) {
     auth_outcome = 'rejected';
   } else {
     auth_outcome = 'unknown';
   }
 
-  // 4. Legacy status: if shell was granted, it can NEVER be 'failed'
-  let status: 'active' | 'closed' | 'failed' | 'timed_out' | 'stale' = 'closed';
-  if (lifecycle_status === 'active') {
-    status = 'active';
-  } else if (shell_status === 'not_granted' && auth_outcome === 'rejected') {
-    status = 'failed';
-  } else if (lifecycle_status === 'timed_out') {
-    status = 'timed_out';
-  } else if (lifecycle_status === 'stale') {
-    status = 'stale';
-  } else {
-    status = 'closed';
-  }
+  // 4. Combined display status: 'failed' only when auth was rejected and no commands were observed
+  const status: 'closed' | 'failed' | 'no_close_recorded' =
+    (shell_status === 'no_commands' && auth_outcome === 'rejected') ? 'failed' : lifecycle_status;
 
   return {
     ...s,
@@ -164,8 +140,8 @@ export function transformSession(s: any): Session {
     status,
     auth_success: hasExplicitAuthSuccess,
     intent_history: s.intent ? [s.intent] : (s.intent_history || []),
-    skill_level: typeof s.skill_level === 'number' ? s.skill_level : 0,
-    threat_score: typeof s.skill_level === 'number' ? s.skill_level : 0,
+    skill_level: typeof s.skill_level === 'number' ? s.skill_level : undefined,
+    threat_score: typeof s.threat_score === 'number' ? s.threat_score : undefined,
     tactics: s.tactics || [],
   };
 }
@@ -179,8 +155,15 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   // State
   sessions: [],
   selectedSession: null,
+  sessionError: null,
   commands: [],
+  commandsLoaded: false,
+  commandsError: null,
+  commandsRequestedLimit: 0,
   sessionAuth: [],
+  authLoaded: false,
+  authError: null,
+  threatIntelError: null,
   globalCommands: [],
   globalCommandsLoading: false,
   globalAuth: [],
@@ -257,42 +240,47 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   },
 
   fetchSession: async (sessionId) => {
+    // Clear the previous case first so its evidence can never show under another session ID
+    set({ selectedSession: null, sessionError: null });
     try {
       const session = await api.getSession(sessionId);
       set({ selectedSession: transformSession(session) });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to fetch session:', error);
-      set({ selectedSession: null });
+      set({ selectedSession: null, sessionError: error?.message || 'Failed to load session' });
     }
   },
 
   fetchSessionCommands: async (sessionId) => {
+    set({ commands: [], commandsLoaded: false, commandsError: null });
     try {
       const data = await api.getSessionCommands(sessionId);
-      set({ commands: data.commands || [] });
-    } catch (error) {
+      set({ commands: data.commands || [], commandsLoaded: true, commandsRequestedLimit: data.requested_limit });
+    } catch (error: any) {
       console.error('Failed to fetch commands:', error);
-      set({ commands: [] });
+      set({ commands: [], commandsLoaded: true, commandsError: error?.message || 'Failed to load command events' });
     }
   },
 
   fetchSessionAuth: async (sessionId) => {
+    set({ sessionAuth: [], authLoaded: false, authError: null });
     try {
       const data = await api.getSessionAuth(sessionId);
-      set({ sessionAuth: data.auth_events || [] });
-    } catch (error) {
+      set({ sessionAuth: data.auth_events || [], authLoaded: true });
+    } catch (error: any) {
       console.error('Failed to fetch auth:', error);
-      set({ sessionAuth: [] });
+      set({ sessionAuth: [], authLoaded: true, authError: error?.message || 'Failed to load authentication events' });
     }
   },
 
   fetchSessionThreatIntel: async (sessionId) => {
+    set({ threatIntel: null, threatIntelError: null });
     try {
       const data = await api.getThreatIntel(sessionId);
       set({ threatIntel: data });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to fetch threat intel:', error);
-      set({ threatIntel: null });
+      set({ threatIntel: null, threatIntelError: error?.message || 'Failed to load threat intelligence summary' });
     }
   },
 

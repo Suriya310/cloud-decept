@@ -401,11 +401,11 @@ class FinalAssessment(BaseModel):
     status: str = "not_analyzed"  # classified, insufficient_evidence, unknown, not_analyzed
     intent: str = ""
     threat_level: str = "unclassified"  # low, medium, high, critical, unclassified
-    threat_score: int = 0
-    skill_level: int = 0
+    threat_score: Optional[int] = None  # None = no stored skill level to derive from
+    skill_level: Optional[int] = None
     mitre_techniques: list[str] = []
     tactics: list[str] = []
-    confidence: float = 0.0
+    confidence: Optional[float] = None  # None = no calibrated confidence recorded (never a hardcoded guess)
     evidence_count: int = 0
     analysis_status: str = "pending"  # completed, insufficient_evidence, pending
     analyzed_at: Optional[datetime] = None
@@ -427,7 +427,7 @@ class SessionSummary(BaseModel):
     files_transferred: int = 0
     credentials_tried: int = 0
     intent: str = ""
-    skill_level: int = 0
+    skill_level: Optional[int] = 0  # None when no skill level was stored
     threat_score: Optional[int] = 0
     auth_success: Optional[bool] = None
     auth_outcome: Optional[str] = None
@@ -617,7 +617,7 @@ class SessionSummaryDetail(BaseModel):
     skill_level: int
     mitre_techniques: list[str]
     iocs: list[dict]
-    created_at: datetime
+    created_at: Optional[datetime] = None
 
 
 class QuarantinedSessionsBreakdown(BaseModel):
@@ -1400,11 +1400,11 @@ async def list_sessions(
         auth_s = sess_dict.get("auth_success")
         creds_c = sess_dict.get("credentials_tried", 0)
 
-        sess_dict["shell_status"] = "granted" if cmd_c > 0 else "not_granted"
+        sess_dict["shell_status"] = "commands_observed" if cmd_c > 0 else "no_commands"  # evidence label, not an access claim
         if auth_s is True:
             sess_dict["auth_outcome"] = "accepted"
         elif cmd_c > 0 and auth_s is not True:
-            sess_dict["auth_outcome"] = "incomplete"
+            sess_dict["auth_outcome"] = "no_success_recorded"  # commands seen, no auth success event recorded
         elif auth_s is False or creds_c > 0:
             sess_dict["auth_outcome"] = "rejected"
         else:
@@ -1418,7 +1418,7 @@ async def list_sessions(
         )
         if is_active:
             sess_dict["end_time"] = None
-            sess_dict["lifecycle_status"] = "active"
+            sess_dict["lifecycle_status"] = "no_close_recorded"  # open OR close event missing; never claimed live
         else:
             sess_dict["lifecycle_status"] = "closed"
         sess_dict.pop("disconnection_reason", None)
@@ -1428,6 +1428,9 @@ async def list_sessions(
 
 
 _SEVERITY_RANK_NAMES = {4: "critical", 3: "high", 2: "medium", 1: "low"}
+
+# Max command events returned for one session (largest observed session: 600 events, 2026-12-08)
+SESSION_COMMANDS_MAX = 5000
 
 EXPLORER_NOTES = {
     "command_count": "Distinct command events recorded in clouddecept.commands for the session.",
@@ -1649,14 +1652,18 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
 
     if summary_row:
         raw_intent = summary_row[2] or sess_dict.get("intent") or ""
-        raw_skill = int(summary_row[3] or sess_dict.get("skill_level") or 1)
+        # A missing skill level stays None; it is never defaulted to a score.
+        raw_skill_val = summary_row[3] if summary_row[3] is not None else sess_dict.get("skill_level")
+        raw_skill = int(raw_skill_val) if raw_skill_val is not None else None
         tech_list = list(dict.fromkeys((summary_row[4] or []) + threat_techs))
         analyzed_at = summary_row[6]
+        # threat_score is a fixed derivation (skill x 10), only when a skill level is stored
+        t_score = None if raw_skill is None else (raw_skill * 10 if raw_skill <= 10 else raw_skill)
 
         # Check if classified
         if raw_intent and raw_intent.lower() not in ["", "unknown", "unclassified", "not classified"]:
-            t_score = raw_skill * 10 if raw_skill <= 10 else raw_skill
-            threat_level = "low" if t_score <= 25 else "medium" if t_score <= 55 else "high" if t_score <= 75 else "critical"
+            threat_level = "unclassified" if t_score is None else (
+                "low" if t_score <= 25 else "medium" if t_score <= 55 else "high" if t_score <= 75 else "critical")
             return FinalAssessment(
                 status="classified",
                 intent=raw_intent,
@@ -1664,8 +1671,8 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
                 threat_score=t_score,
                 skill_level=raw_skill,
                 mitre_techniques=tech_list,
-                tactics=threat_tactics or ["Discovery"],
-                confidence=0.85,
+                tactics=threat_tactics,
+                confidence=None,  # no calibrated confidence is stored for this assessment
                 evidence_count=evidence_count,
                 analysis_status="completed",
                 analyzed_at=analyzed_at,
@@ -1673,7 +1680,6 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
                 provenance="Threat Intelligence Assessment",
             )
         elif raw_intent.lower() == "unknown":
-            t_score = raw_skill * 10 if raw_skill <= 10 else raw_skill
             return FinalAssessment(
                 status="unknown",
                 intent="unknown",
@@ -1682,7 +1688,7 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
                 skill_level=raw_skill,
                 mitre_techniques=tech_list,
                 tactics=threat_tactics,
-                confidence=0.2,
+                confidence=None,
                 evidence_count=evidence_count,
                 analysis_status="completed",
                 analyzed_at=analyzed_at,
@@ -1692,18 +1698,20 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
 
     # If no summary row exists in postgres
     sess_intent = sess_dict.get("intent") or ""
-    sess_skill = int(sess_dict.get("skill_level") or 0)
+    # ClickHouse skill_level 0 is the column default (not scored), so it is treated as missing
+    _raw_sess_skill = int(sess_dict.get("skill_level") or 0)
+    sess_skill = _raw_sess_skill if _raw_sess_skill > 0 else None
 
     if evidence_count == 0 and not sess_intent:
         return FinalAssessment(
             status="insufficient_evidence",
             intent="insufficient_evidence",
             threat_level="unclassified",
-            threat_score=0,
-            skill_level=0,
+            threat_score=None,
+            skill_level=None,
             mitre_techniques=[],
             tactics=[],
-            confidence=0.0,
+            confidence=None,
             evidence_count=0,
             analysis_status="insufficient_evidence",
             analyzed_at=None,
@@ -1712,8 +1720,9 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
         )
 
     if sess_intent and sess_intent.lower() not in ["", "unknown", "unclassified", "not classified"]:
-        t_score = sess_skill * 10 if sess_skill <= 10 else sess_skill
-        threat_level = "low" if t_score <= 25 else "medium" if t_score <= 55 else "high" if t_score <= 75 else "critical"
+        t_score = None if sess_skill is None else (sess_skill * 10 if sess_skill <= 10 else sess_skill)
+        threat_level = "unclassified" if t_score is None else (
+            "low" if t_score <= 25 else "medium" if t_score <= 55 else "high" if t_score <= 75 else "critical")
         return FinalAssessment(
             status="classified",
             intent=sess_intent,
@@ -1722,7 +1731,7 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
             skill_level=sess_skill,
             mitre_techniques=threat_techs,
             tactics=threat_tactics,
-            confidence=0.75,
+            confidence=None,
             evidence_count=evidence_count,
             analysis_status="completed",
             analyzed_at=None,
@@ -1735,11 +1744,11 @@ async def get_canonical_assessment_for_session(session_id: str, sess_dict: dict)
         status="not_analyzed",
         intent="not_analyzed",
         threat_level="unclassified",
-        threat_score=0,
-        skill_level=0,
+        threat_score=None,
+        skill_level=None,
         mitre_techniques=[],
         tactics=[],
-        confidence=0.0,
+        confidence=None,
         evidence_count=evidence_count,
         analysis_status="pending",
         analyzed_at=None,
@@ -1833,11 +1842,11 @@ async def get_session(session_id: str):
     auth_s = sess_dict.get("auth_success")
     creds_c = sess_dict.get("credentials_tried", 0)
 
-    sess_dict["shell_status"] = "granted" if cmd_c > 0 else "not_granted"
+    sess_dict["shell_status"] = "commands_observed" if cmd_c > 0 else "no_commands"  # evidence label, not an access claim
     if auth_s is True:
         sess_dict["auth_outcome"] = "accepted"
     elif cmd_c > 0 and auth_s is not True:
-        sess_dict["auth_outcome"] = "incomplete"
+        sess_dict["auth_outcome"] = "no_success_recorded"  # commands seen, no auth success event recorded
     elif auth_s is False or creds_c > 0:
         sess_dict["auth_outcome"] = "rejected"
     else:
@@ -1850,7 +1859,7 @@ async def get_session(session_id: str):
         not sess_dict.get("disconnection_reason")
     ):
         sess_dict["end_time"] = None
-        sess_dict["lifecycle_status"] = "active"
+        sess_dict["lifecycle_status"] = "no_close_recorded"  # open OR close event missing; never claimed live
     else:
         sess_dict["lifecycle_status"] = "closed"
     sess_dict.pop("disconnection_reason", None)
@@ -1884,17 +1893,17 @@ async def get_session_case_file(session_id: str):
         a_dict["password"] = "••••••••" if a_dict.get("password") else ""
         masked_auth.append(a_dict)
 
-    # 3. Fetch commands
-    cmd_rows = await get_session_commands(session_id, limit=500)
+    # 3. Fetch commands (up to the endpoint maximum; truncation is reported below)
+    cmd_rows = await get_session_commands(session_id, limit=SESSION_COMMANDS_MAX)
     cmds_data = [c.model_dump(mode="json") for c in cmd_rows]
 
-    # 4. Fetch or generate session summary & threat intel
+    # 4. Read the STORED session summary (read-only; exporting a case never generates one)
     summary_data = None
     try:
-        summary_obj = await get_session_summary(session_id)
+        summary_obj = await read_session_summary(session_id)
         summary_data = summary_obj.model_dump(mode="json")
     except Exception as e:
-        logger.debug(f"Case file summary fetch note: {e}")
+        logger.debug(f"Case file summary read note: {e}")
 
     # 5. Canonical assessment
     assessment = session_res.assessment or await get_canonical_assessment_for_session(session_id, session_data)
@@ -1937,8 +1946,8 @@ async def get_session_case_file(session_id: str):
                         else:
                             t_id = raw_id
                             t_name = r[1] or t_id
-                            t_tactic = r[2] or "Discovery"
-                            t_sev = r[3] or "medium"
+                            t_tactic = r[2] or None  # not recorded; never guessed
+                            t_sev = r[3] or None
 
                         if t_id and t_id not in seen_tech_ids:
                             seen_tech_ids.add(t_id)
@@ -1948,7 +1957,7 @@ async def get_session_case_file(session_id: str):
                                 "tactic": t_tactic,
                                 "severity": t_sev,
                                 "trigger": r[4] or "",
-                                "confidence": float(r[5] or 0.85),
+                                "confidence": float(r[5]) if r[5] is not None else None,
                             })
             finally:
                 postgres_pool.putconn(conn)
@@ -1970,7 +1979,7 @@ async def get_session_case_file(session_id: str):
             else:
                 t = raw_t
                 t_name = raw_t
-                t_tactic = "Discovery"
+                t_tactic = None  # summary stores ids only
 
             if t and t not in seen_tech_ids:
                 seen_tech_ids.add(t)
@@ -1978,19 +1987,20 @@ async def get_session_case_file(session_id: str):
                     "technique_id": t,
                     "name": t_name,
                     "tactic": t_tactic,
-                    "severity": "medium",
+                    "severity": None,
                     "trigger": "",
-                    "confidence": 0.85,
+                    "confidence": None,
                 })
 
     # 8. Adaptive Deception State - explicit honest state
+    # No persisted deception-decision record exists, so neither "applied" nor "not applied" can be claimed.
     adaptive_state = {
-        "status": "PASSIVE_TELEMETRY",
-        "state": "PASSIVE_TELEMETRY",
-        "action_taken": False,
-        "decision": "No deception action taken",
-        "reason": "No dynamic decoy triggers or privilege escalation traps breached during session duration. Emulated environment was sustained passively without synthetic decoy injection.",
-        "strategy": "none",
+        "status": "NOT_RECORDED",
+        "state": "NOT_RECORDED",
+        "action_taken": None,
+        "decision": None,
+        "reason": "No persisted deception-decision record exists for this session; whether any adaptation was applied is unknown.",
+        "strategy": None,
     }
 
     # 9. Unified Chronological Attack Timeline
@@ -2010,7 +2020,6 @@ async def get_session_case_file(session_id: str):
                 "Attacker IP": attacker_info["ip"],
                 "Country": attacker_info["country"],
                 "Protocol": session_data.get("protocol", "ssh"),
-                "Initial Status": "Connected",
             }
         })
 
@@ -2021,22 +2030,23 @@ async def get_session_case_file(session_id: str):
             "id": a.get("event_id") or f"auth-{idx}",
             "timestamp": a.get("timestamp"),
             "type": "auth",
-            "title": "AUTHENTICATION SUCCESSFUL" if is_succ else "AUTHENTICATION ATTEMPT",
+            "title": "AUTHENTICATION SUCCESS RECORDED" if is_succ else "AUTHENTICATION ATTEMPT",
             "status": "success" if is_succ else "failed",
-            "badge": "GRANTED" if is_succ else "FAILED",
-            "summary": f"Credential probe: username=\"{a.get('username')}\" via {a.get('auth_method', 'password')}",
+            "badge": "ACCEPTED" if is_succ else "REJECTED",
+            "summary": f"Authentication attempt: username=\"{a.get('username')}\"" + (f" via {a.get('auth_method')}" if a.get('auth_method') else ""),
             "details": {
                 "Username": a.get("username"),
-                "Password": "••••••••" if a.get("password") else "(empty / key)",
-                "Auth Method": a.get("auth_method", "password"),
-                "Result": "AUTHENTICATED - Interactive Shell Granted" if is_succ else "REJECTED - Bad Credentials",
+                "Password": "••••••••" if a.get("password") else "(none recorded)",
+                "Auth Method": a.get("auth_method") or "not recorded",
+                "Result": "Accepted (auth success event recorded)" if is_succ else "Rejected (auth failure event recorded)",
             },
             "data": a,
         })
 
     # 9.3 Command executions
     for idx, c in enumerate(cmds_data):
-        c_succ = c.get("exit_code") == 0 or c.get("success") is True
+        # exit_code is the honeypot emulator's reported value; not proof of real execution
+        c_succ = c.get("exit_code") == 0
         c_cmd = c.get("command", "")
         is_exit = c_cmd.strip() in ("exit", "logout")
         c_badge = "SESSION CONTROL" if is_exit else (c.get("intent") or "RAW TELEMETRY")
@@ -2044,33 +2054,33 @@ async def get_session_case_file(session_id: str):
             "id": c.get("event_id") or f"cmd-{idx}",
             "timestamp": c.get("timestamp"),
             "type": "command",
-            "title": f"COMMAND EXECUTED: $ {c_cmd}",
-            "status": "success" if c_succ else "warning",
+            "title": f"COMMAND RECORDED: $ {c_cmd}",
+            "status": "success" if c_succ else "info",
             "badge": c_badge,
-            "summary": f"Output: {c.get('output', '')[:80]}..." if c.get("output") else "Executed with no stdout/stderr",
+            "summary": f"Output: {c.get('output', '')[:80]}..." if c.get("output") else "No output recorded",
             "details": {
                 "Command": c_cmd,
                 "Arguments": " ".join(c.get("arguments", [])) if c.get("arguments") else "none",
-                "Exit Code": str(c.get("exit_code", 0)),
-                "Execution Duration": f"{c.get('duration_ms', 0)} ms",
+                "Exit Code (emulator)": str(c["exit_code"]) if c.get("exit_code") is not None else "not recorded",
+                "Execution Duration": f"{c['duration_ms']} ms" if c.get("duration_ms") is not None else "not recorded",
                 "Command-Level Analysis": "RAW TELEMETRY (Session-level behavioral classification available)",
-                "Session-Level Assessment": assessment_data.get("intent", "unclassified"),
-                "Output Content": c.get("output") or "(empty output)",
+                "Session-Level Assessment": assessment_data.get("intent") or "not classified",
+                "Output Content": c.get("output") or "(no output recorded)",
             },
             "data": c,
         })
 
     # 9.4 Session Termination
-    if session_data.get("end_time") or session_data.get("status") in ("closed", "failed"):
-        term_time = session_data.get("end_time") or session_data.get("start_time")
+    # Only when a close was actually recorded; no termination reason is invented
+    if session_data.get("end_time") and session_data.get("lifecycle_status") == "closed":
+        term_time = session_data.get("end_time")
         dur_sec = session_data.get("duration_seconds", 0)
-        is_clean_exit = any(c.get("command", "").strip() in ("exit", "logout") for c in cmds_data)
-        disconnect_reason = "Attacker terminated session cleanly (exit command)" if is_clean_exit else "Connection closed / Socket timeout"
+        disconnect_reason = "Close recorded; no disconnect reason recorded"
         timeline_events.append({
             "id": f"term-{session_id}",
             "timestamp": term_time,
             "type": "termination",
-            "title": "SESSION TERMINATED",
+            "title": "SESSION CLOSE RECORDED",
             "status": "info",
             "badge": f"{dur_sec}s DURATION",
             "summary": disconnect_reason,
@@ -2084,22 +2094,23 @@ async def get_session_case_file(session_id: str):
         })
 
     # 9.5 Threat Intelligence Analysis Completed (AT ACTUAL ANALYSIS TIMESTAMP)
-    if summary_data:
-        analysis_ts = summary_data.get("created_at") or session_data.get("end_time") or session_data.get("start_time")
-        ti_intent = assessment_data.get("intent") or summary_data.get("intent") or "system discovery"
-        ti_skill = assessment_data.get("skill_level") or summary_data.get("skill_level") or 1
-        ti_threat = assessment_data.get("threat_level", "low").upper()
+    # Only placed on the timeline at the stored analysis time; nothing defaulted
+    if summary_data and summary_data.get("created_at"):
+        analysis_ts = summary_data.get("created_at")
+        ti_intent = assessment_data.get("intent") or summary_data.get("intent") or "not classified"
+        ti_skill = assessment_data.get("skill_level") or summary_data.get("skill_level")
+        ti_threat = (assessment_data.get("threat_level") or "unclassified").upper()
         tech_str = ", ".join(m["technique_id"] for m in mitre_techniques) if mitre_techniques else "None"
         timeline_events.append({
             "id": f"ti-{session_id}",
             "timestamp": analysis_ts,
             "type": "threat_assessment",
-            "title": "THREAT INTELLIGENCE ANALYSIS COMPLETED",
+            "title": "STORED THREAT ASSESSMENT",
             "status": "info",
             "badge": f"{ti_threat} RISK",
-            "summary": summary_data.get("summary") or f"Attacker attempting {ti_intent}",
+            "summary": summary_data.get("summary") or f"Stored assessment: {ti_intent}",
             "details": {
-                "Adversary Skill Level": f"{ti_skill} / 10 (Threat Intelligence Assessment)",
+                "Adversary Skill Level": f"{ti_skill} / 10 (stored assessment)" if ti_skill else "not scored",
                 "Primary Objective": ti_intent,
                 "MITRE Techniques Identified": tech_str,
                 "IOCs Extracted": "None" if not summary_data.get("iocs") else ", ".join(str(i) for i in summary_data.get("iocs", [])),
@@ -3034,7 +3045,7 @@ async def list_auth_attempts(
 @app.get("/sessions/{session_id}/commands", response_model=list[CommandResponse])
 async def get_session_commands(
     session_id: str,
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=5000),
 ):
     """Get all commands for a session (deduplicated by event_id)"""
     try:
@@ -3075,8 +3086,55 @@ async def get_session_auth(session_id: str):
 
 
 @app.get("/sessions/{session_id}/summary", response_model=SessionSummaryDetail)
+async def read_session_summary(session_id: str):
+    """
+    Read the STORED session summary. Read-only: returns 404 when none is stored.
+
+    Before G3 (dashboard overhaul) this GET generated and persisted a new summary
+    (session_summaries + threat_intelligence) whenever none existed, so merely
+    opening a case page created assessment records. Generation is now an explicit
+    POST to the same path. Missing stored values are returned as empty/zero/null,
+    never replaced with defaults or the current time.
+    """
+    if not postgres_pool:
+        raise HTTPException(status_code=503, detail="Summary store (PostgreSQL) unavailable")
+
+    def _read():
+        conn = postgres_pool.getconn()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT session_id, summary, intent, skill_level,
+                              mitre_techniques, iocs, created_at
+                       FROM session_summaries WHERE session_id = %s""",
+                    (session_id,)
+                )
+                return cur.fetchone()
+        finally:
+            postgres_pool.putconn(conn)
+
+    try:
+        row = await asyncio.to_thread(_read)
+    except Exception as e:
+        logger.warning(f"Summary read failed for {session_id}: {e}")
+        raise HTTPException(status_code=503, detail="Summary store (PostgreSQL) query failed")
+    if not row:
+        raise HTTPException(status_code=404, detail="No stored summary for this session")
+    return SessionSummaryDetail(
+        session_id=row[0],
+        summary=row[1] or "",
+        intent=row[2] or "",
+        skill_level=int(row[3] or 0),
+        mitre_techniques=list(dict.fromkeys(row[4] or [])),
+        iocs=row[5] or [],
+        created_at=row[6],
+    )
+
+
+@app.post("/sessions/{session_id}/summary", response_model=SessionSummaryDetail)
 async def get_session_summary(session_id: str):
-    """Get AI-generated session summary from PostgreSQL, falling back to Threat Intel service on demand"""
+    """Explicit action: return the stored summary, or generate one via the Threat Intel
+    service and persist it (session_summaries + threat_intelligence)."""
     conn = postgres_pool.getconn()
     try:
         with conn.cursor() as cur:

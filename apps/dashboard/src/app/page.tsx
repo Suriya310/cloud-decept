@@ -143,7 +143,8 @@ export default function OverviewPage() {
     return uniqueCandidates
       .filter((s) => {
         const cmdCount = s.command_count || s.commands_executed || 0;
-        const threatScore = s.threat_score ?? (s.skill_level ? s.skill_level * 10 : 0);
+        // threat_score is skill x 10; a missing skill level stays 0 here (not qualifying), never guessed
+        const threatScore = s.threat_score ?? (s.skill_level != null ? s.skill_level * 10 : 0);
         // Minimum legitimate qualification:
         // A. Actual command execution (cmdCount > 0)
         // OR
@@ -155,10 +156,10 @@ export default function OverviewPage() {
       .sort((a, b) => {
         const cmdsA = a.command_count || a.commands_executed || 0;
         const cmdsB = b.command_count || b.commands_executed || 0;
-        if (cmdsB !== cmdsA) return cmdsB - cmdsA; // 1. Most commands first (Story A ranks #1)
+        if (cmdsB !== cmdsA) return cmdsB - cmdsA; // 1. Most commands first
 
-        const threatA = a.threat_score ?? (a.skill_level ? a.skill_level * 10 : 0);
-        const threatB = b.threat_score ?? (b.skill_level ? b.skill_level * 10 : 0);
+        const threatA = a.threat_score ?? (a.skill_level != null ? a.skill_level * 10 : 0);
+        const threatB = b.threat_score ?? (b.skill_level != null ? b.skill_level * 10 : 0);
         if (threatB !== threatA) return threatB - threatA; // 2. Highest threat score
 
         const timeA = new Date(a.start_time).getTime();
@@ -303,14 +304,6 @@ export default function OverviewPage() {
             <span>Interactive Sessions (With Commands)</span>
             <ChevronRight className="w-3 h-3" />
           </Link>
-          <Link
-            href="/sessions/9707d005efc0"
-            className="px-2.5 py-1 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-500/30 text-purple-300 font-bold flex items-center gap-1 transition-all"
-            title="Demonstration: Actor 175.207.59.187 executing 17 discovery commands"
-          >
-            <span>Story A Case File</span>
-            <ExternalLink className="w-3 h-3" />
-          </Link>
         </div>
       </div>
 
@@ -348,12 +341,12 @@ export default function OverviewPage() {
           </div>
           <div className="text-xl font-bold text-white mt-1">
             {timeWindowHours >= 87600
-              ? (stats?.external_sessions != null ? stats.external_sessions.toLocaleString() : (stats?.total_sessions ? (stats.total_sessions - (stats.quarantined_sessions?.total ?? 71)).toLocaleString() : '—'))
+              ? (stats?.external_sessions != null ? stats.external_sessions.toLocaleString() : (stats?.total_sessions ? (stats.quarantined_sessions?.total != null ? (stats.total_sessions - stats.quarantined_sessions.total).toLocaleString() : '—') : '—'))
               : (stats?.recent_sessions ?? 0).toLocaleString()}
           </div>
           <div className="text-[9px] text-slate-400 mt-0.5 tracking-wider">
             {stats?.active_sessions ? (
-              <span className="text-emerald-400 font-bold">{stats.active_sessions} ACTIVE NOW</span>
+              <span className="text-emerald-400 font-bold" title={`Open sessions per collector state (source: ${stats.active_sessions_source ?? 'unknown'})`}>{stats.active_sessions} OPEN (COLLECTOR)</span>
             ) : stats?.external_sessions != null ? (
               <span>{stats.external_sessions.toLocaleString()} EXTERNAL</span>
             ) : (
@@ -469,7 +462,8 @@ export default function OverviewPage() {
               const ip = s.src_ip || s.attacker_ip || 'unknown';
               const country = getCountryName(s.src_country || s.country);
               const cmdCount = s.command_count || s.commands_executed || 0;
-              const threat = evaluateThreat(s.threat_score ?? (s.skill_level ? s.skill_level * 10 : 20));
+              // evaluateThreat takes a 0-10 skill level; missing skill => Unclassified
+              const threat = evaluateThreat(s.skill_level ?? null);
               const intent = normalizeIntent(s.intent);
 
               return (
@@ -491,7 +485,7 @@ export default function OverviewPage() {
                     <div className="p-2 rounded bg-[#040816] border border-cyan-500/15 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">COMMANDS:</span>
-                        <span className="font-bold text-emerald-400">{cmdCount} Executed</span>
+                        <span className="font-bold text-emerald-400">{cmdCount} Recorded</span>
                       </div>
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">INTENT:</span>
@@ -501,18 +495,18 @@ export default function OverviewPage() {
                         <span className="text-slate-500 text-[10px]">AUTH:</span>
                         <span className={cn(
                           "font-semibold",
-                          cmdCount > 0 || s.auth_success === true
+                          s.auth_success === true
                             ? "text-emerald-300"
                             : s.status === 'failed' || s.auth_success === false
                             ? "text-rose-400"
                             : "text-slate-400"
                         )}>
-                          {cmdCount > 0
-                            ? (s.username ? `${s.username} (shell)` : 'SHELL GRANTED')
-                            : s.auth_success === true
+                          {s.auth_success === true
                             ? (s.username ? `${s.username} (accepted)` : 'AUTH ACCEPTED')
                             : s.status === 'failed' || s.auth_success === false
                             ? 'AUTH REJECTED'
+                            : cmdCount > 0
+                            ? 'NO SUCCESS RECORDED'
                             : 'AUTH UNKNOWN'}
                         </span>
                       </div>
@@ -661,7 +655,7 @@ export default function OverviewPage() {
               </div>
             ) : (
               prioritizedAttackers.map((att) => {
-                const threat = evaluateThreat(att.max_skill_level ?? 2);
+                const threat = evaluateThreat(att.max_skill_level ?? null);
                 const country = getCountryName(att.country);
                 const totalCmds = att.total_commands ?? 0;
                 const totalSess = att.total_sessions || att.sessions || att.unique_sessions || 0;
@@ -820,22 +814,18 @@ export default function OverviewPage() {
             <tbody className="divide-y divide-cyan-500/10 font-mono">
               {(sessions || []).slice(0, 8).map((s) => {
                 const ip = s.src_ip || s.attacker_ip || 'unknown';
-                const threat = evaluateThreat(s.threat_score ?? (s.skill_level ? s.skill_level * 10 : 10));
+                const threat = evaluateThreat(s.skill_level ?? null);
                 const intent = normalizeIntent(s.intent);
                 const cmdCount = s.command_count || s.commands_executed || 0;
 
                 const statusPill =
-                  s.status === 'active' ? (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse">
-                      ACTIVE
-                    </span>
-                  ) : s.status === 'failed' ? (
+                  s.status === 'failed' ? (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
                       AUTH FAIL
                     </span>
-                  ) : s.status === 'timed_out' ? (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                      TIMED OUT
+                  ) : s.status === 'no_close_recorded' ? (
+                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30" title="Still open, or the close event is missing">
+                      NO CLOSE REC.
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">

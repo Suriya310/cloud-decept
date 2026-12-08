@@ -277,7 +277,7 @@ export default function ThreatIntelligencePage() {
           ) : (
             highRiskSessions.map((s) => {
               const ip = s.src_ip || s.attacker_ip || 'unknown';
-              const threat = evaluateThreat(s.threat_score ?? (s.skill_level ? s.skill_level * 10 : 20));
+              const threat = evaluateThreat(s.skill_level ?? null);
               const intent = normalizeIntent(s.intent);
               const cmdCount = s.command_count || s.commands_executed || 0;
 

@@ -24,22 +24,32 @@ export interface Session {
   intent_history?: string[];
   threat_score?: number;
   tactics?: string[];
-  lifecycle_status?: 'active' | 'closed' | 'timed_out' | 'stale';
-  auth_outcome?: 'accepted' | 'rejected' | 'incomplete' | 'unknown';
-  shell_status?: 'granted' | 'not_granted';
-  status?: 'active' | 'closed' | 'failed' | 'timed_out' | 'stale';
+  // closed = a close was recorded; no_close_recorded = still open or close event missing
+  // (telemetry cannot distinguish the two, so nothing is ever labelled "live").
+  lifecycle_status?: 'closed' | 'no_close_recorded';
+  // Evidence-based labels only:
+  //  accepted            = at least one auth success event recorded
+  //  rejected            = auth attempts recorded, none successful
+  //  no_success_recorded = commands observed but no auth success event recorded
+  //  unknown             = no auth evidence
+  auth_outcome?: 'accepted' | 'rejected' | 'no_success_recorded' | 'unknown';
+  // Whether command events exist for the session. This is NOT a claim about
+  // shell access having been "granted"; it only reports observed command events.
+  shell_status?: 'commands_observed' | 'no_commands';
+  status?: 'closed' | 'failed' | 'no_close_recorded';
   assessment?: FinalAssessment;
 }
 
+// Fields are null when the stored record does not contain them; never filled with guesses.
 export interface FinalAssessment {
   status: 'classified' | 'insufficient_evidence' | 'unknown' | 'not_analyzed';
   intent: string;
   threat_level: 'low' | 'medium' | 'high' | 'critical' | 'unclassified';
-  threat_score: number;
-  skill_level: number;
+  threat_score?: number | null;
+  skill_level?: number | null;
   mitre_techniques: string[];
   tactics: string[];
-  confidence: number;
+  confidence?: number | null;
   evidence_count: number;
   analysis_status: 'completed' | 'insufficient_evidence' | 'pending';
   analyzed_at?: string | null;
@@ -118,6 +128,8 @@ export interface Command {
   output?: string;
   exit_code?: number;
   duration_ms?: number;
+  // NOTE: never derive "success" from exit_code; the honeypot emulates a shell and
+  // exit code 0 does not prove a command executed on a real system.
   success?: boolean;
   intent?: string;
   intent_confidence?: number;
@@ -376,6 +388,7 @@ export interface Stats {
 
   // Active sessions
   active_sessions: number;
+  active_sessions_source?: string;
 
   // Aggregated data for charts
   top_intents: { intent: string; count: number }[];
@@ -396,8 +409,16 @@ export interface RealTimeEvent {
 export interface DashboardState {
   sessions: Session[];
   selectedSession: Session | null;
+  // Per-case load state: a failed fetch must be shown as an error, never as "no evidence"
+  sessionError: string | null;
   commands: Command[];
+  commandsLoaded: boolean;
+  commandsError: string | null;
+  commandsRequestedLimit: number;
   sessionAuth: AuthEvent[];
+  authLoaded: boolean;
+  authError: string | null;
+  threatIntelError: string | null;
   threatIntel: ThreatIntelligenceEvent | null;
   threatIntelItems: ThreatIntelItem[];
   mitreTechniques: MitreTechniqueCount[];

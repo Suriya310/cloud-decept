@@ -503,7 +503,7 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(case_file["assessment"]["threat_level"], "low")
         self.assertEqual(case_file["assessment"]["threat_score"], 10)
         self.assertEqual(case_file["assessment"]["skill_level"], 1)
-        self.assertEqual(case_file["assessment"]["confidence"], 0.85)
+        self.assertIsNone(case_file["assessment"]["confidence"])  # G3: no hardcoded confidence
         self.assertEqual(case_file["assessment"]["mitre_techniques"], ["T1033", "T1082", "T1083", "T1087.001"])
 
         # 4. Threat Intel block & IOC Semantics
@@ -517,11 +517,11 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(case_file["threat_intel"]["iocs"], [])
         self.assertEqual(ti["mitre_techniques"], ["T1033", "T1082", "T1083", "T1087.001"])
 
-        # 5. Adaptive Deception (Honest passive status)
-        self.assertEqual(case_file["adaptive_deception"]["state"], "PASSIVE_TELEMETRY")
-        self.assertEqual(case_file["adaptive_deception"]["status"], "PASSIVE_TELEMETRY")
-        self.assertFalse(case_file["adaptive_deception"]["action_taken"])
-        self.assertIn("No dynamic decoy triggers", case_file["adaptive_deception"]["reason"])
+        # 5. Adaptive Deception: no persisted decision record, so neither applied nor not-applied is claimed (G3)
+        self.assertEqual(case_file["adaptive_deception"]["state"], "NOT_RECORDED")
+        self.assertEqual(case_file["adaptive_deception"]["status"], "NOT_RECORDED")
+        self.assertIsNone(case_file["adaptive_deception"]["action_taken"])
+        self.assertIn("No persisted deception-decision record", case_file["adaptive_deception"]["reason"])
 
         # 6. Credential Masking
         self.assertEqual(len(case_file["auth_attempts"]), 1)
@@ -532,14 +532,14 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         timeline = case_file["timeline"]
         expected_events = [
             ("connection", t_start, "CONNECTION ESTABLISHED"),
-            ("auth", t_auth, "AUTHENTICATION SUCCESSFUL"),
-            ("command", t_cmds, "COMMAND EXECUTED: $ whoami"),
-            ("command", t_cmds, "COMMAND EXECUTED: $ uname -a"),
-            ("command", t_cmds, "COMMAND EXECUTED: $ pwd"),
-            ("command", t_cmds, "COMMAND EXECUTED: $ id"),
-            ("command", t_exit, "COMMAND EXECUTED: $ exit"),
-            ("termination", t_end, "SESSION TERMINATED"),
-            ("threat_assessment", t_analysis, "THREAT INTELLIGENCE ANALYSIS COMPLETED"),
+            ("auth", t_auth, "AUTHENTICATION SUCCESS RECORDED"),
+            ("command", t_cmds, "COMMAND RECORDED: $ whoami"),
+            ("command", t_cmds, "COMMAND RECORDED: $ uname -a"),
+            ("command", t_cmds, "COMMAND RECORDED: $ pwd"),
+            ("command", t_cmds, "COMMAND RECORDED: $ id"),
+            ("command", t_exit, "COMMAND RECORDED: $ exit"),
+            ("termination", t_end, "SESSION CLOSE RECORDED"),
+            ("threat_assessment", t_analysis, "STORED THREAT ASSESSMENT"),
         ]
 
         self.assertEqual(len(timeline), len(expected_events))
@@ -1964,11 +1964,11 @@ class TestBackendApiFixes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(sessions), 1)
         s = sessions[0]
         self.assertEqual(s.commands_executed, 37)
-        self.assertEqual(s.shell_status, "granted")
+        self.assertEqual(s.shell_status, "commands_observed")
         # auth_success MUST NOT be True
         self.assertFalse(s.auth_success)
-        # auth_outcome MUST be 'incomplete' rather than 'accepted'
-        self.assertEqual(s.auth_outcome, "incomplete")
+        # auth_outcome MUST be 'no_success_recorded' rather than 'accepted'
+        self.assertEqual(s.auth_outcome, "no_success_recorded")
 
     def test_final_audit_accepted_auth_preset_excludes_auth_unknown_and_incomplete(self):
         """FINAL AUDIT: Accepted Auth preset requires explicit accepted auth, excluding incomplete/unknown telemetry."""

@@ -35,7 +35,7 @@ function SessionsPageContent() {
 
   const { sessions, sessionsLoading, fetchSessions, timeWindowHours } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState(urlSearch || urlIp);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed' | 'timed_out' | 'stale'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'closed' | 'no_close_recorded'>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'commands' | 'auth_success' | 'high_threat'>(
     urlFilter === 'commands' || urlHasCmds ? 'commands' : urlFilter === 'auth_success' ? 'auth_success' : 'all'
   );
@@ -85,9 +85,7 @@ function SessionsPageContent() {
 
       const matchesStatus =
         statusFilter === 'all' ||
-        s.lifecycle_status === statusFilter ||
-        (s.status === statusFilter && statusFilter !== 'closed') ||
-        (statusFilter === 'closed' && (s.lifecycle_status === 'closed' || s.status === 'closed' || s.status === 'failed'));
+        s.lifecycle_status === statusFilter;
 
       const matchesIntent = intentFilter === 'all' || s.intent === intentFilter;
       const matchesCountry = countryFilter === 'all' || s.country === countryFilter || s.src_country === countryFilter;
@@ -95,7 +93,8 @@ function SessionsPageContent() {
         quickFilter === 'all' ||
         (quickFilter === 'commands' && cmdCount > 0) ||
         (quickFilter === 'auth_success' && isAuthAccepted) ||
-        (quickFilter === 'high_threat' && (s.threat_score ?? s.skill_level ?? 0) >= 40);
+        // unchanged threshold: threat score (skill x 10) >= 40; unscored sessions never match
+        (quickFilter === 'high_threat' && (s.threat_score ?? (s.skill_level != null ? s.skill_level * 10 : -1)) >= 40);
 
       return matchesSearch && matchesStatus && matchesIntent && matchesCountry && matchesQuick;
     });
@@ -118,7 +117,7 @@ function SessionsPageContent() {
       'Commands',
       'Auth Attempts',
       'Auth Outcome',
-      'Shell Status',
+      'Command Evidence',
       'Intent',
       'Threat Score',
       'Lifecycle Status',
@@ -126,15 +125,15 @@ function SessionsPageContent() {
     const rows = filteredSessions.map((s) => {
       const cmdCount = s.command_count || s.commands_executed || 0;
       const isAuthAccepted = s.auth_outcome === 'accepted' || s.auth_success === true;
-      const isAuthIncomplete = !isAuthAccepted && (s.auth_outcome === 'incomplete' || (cmdCount > 0 && s.auth_success !== true));
+      const isAuthIncomplete = !isAuthAccepted && (s.auth_outcome === 'no_success_recorded' || (cmdCount > 0 && s.auth_success !== true));
       const authOutcome = isAuthAccepted
         ? 'ACCEPTED'
         : isAuthIncomplete
-        ? 'INCOMPLETE'
+        ? 'NO SUCCESS RECORDED'
         : s.auth_outcome === 'rejected' || s.auth_success === false
         ? 'REJECTED'
         : 'UNKNOWN';
-      const shellStatus = cmdCount > 0 ? 'GRANTED' : 'NOT GRANTED';
+      const shellStatus = cmdCount > 0 ? 'COMMANDS OBSERVED' : 'NO COMMANDS';
       return [
         s.session_id,
         s.src_ip || s.attacker_ip || '',
@@ -147,8 +146,8 @@ function SessionsPageContent() {
         authOutcome,
         shellStatus,
         normalizeIntent(s.intent, cmdCount).label,
-        s.threat_score ?? s.skill_level ?? 0,
-        s.lifecycle_status || s.status || 'closed',
+        s.threat_score ?? (s.skill_level != null ? s.skill_level * 10 : ''),
+        s.lifecycle_status || '',
       ];
     });
 
@@ -280,10 +279,8 @@ function SessionsPageContent() {
           className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
         >
           <option value="all">All Session Lifecycles</option>
-          <option value="active">Active / Connected Now</option>
-          <option value="closed">Closed</option>
-          <option value="timed_out">Timed Out (&lt; 1h)</option>
-          <option value="stale">Stale (&gt; 1h)</option>
+          <option value="closed">Close recorded</option>
+          <option value="no_close_recorded">No close recorded (open or close missing)</option>
         </select>
 
         {/* Intent Filter */}
@@ -320,7 +317,7 @@ function SessionsPageContent() {
               <tr>
                 <th className="py-3 px-4">LIFECYCLE</th>
                 <th className="py-3 px-4">AUTH</th>
-                <th className="py-3 px-4">SHELL</th>
+                <th className="py-3 px-4" title="Whether command events were recorded">CMDS SEEN</th>
                 <th className="py-3 px-4">SESSION ID</th>
                 <th className="py-3 px-4">ATTACKER IP</th>
                 <th className="py-3 px-4">ORIGIN</th>
@@ -350,26 +347,18 @@ function SessionsPageContent() {
                 paginatedSessions.map((s) => {
                   const ip = s.src_ip || s.attacker_ip || 'unknown';
                   const countryName = getCountryName(s.src_country || s.country);
-                  const threat = evaluateThreat(s.threat_score ?? s.skill_level);
+                  const threat = evaluateThreat(s.skill_level ?? null);
                   const cmdCount = s.command_count || s.commands_executed || 0;
                   const intent = normalizeIntent(s.intent, cmdCount);
 
                   const isAuthAccepted = s.auth_outcome === 'accepted' || s.auth_success === true;
-                  const isAuthIncomplete = !isAuthAccepted && (s.auth_outcome === 'incomplete' || (cmdCount > 0 && s.auth_success !== true));
+                  const isAuthIncomplete = !isAuthAccepted && (s.auth_outcome === 'no_success_recorded' || (cmdCount > 0 && s.auth_success !== true));
                   const isAuthRejected = !isAuthAccepted && !isAuthIncomplete && (s.auth_outcome === 'rejected' || s.auth_success === false);
 
                   const lifecyclePill =
-                    s.lifecycle_status === 'active' || s.status === 'active' ? (
-                      <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse">
-                        ACTIVE NOW
-                      </span>
-                    ) : s.lifecycle_status === 'timed_out' || s.status === 'timed_out' ? (
-                      <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        TIMED OUT
-                      </span>
-                    ) : s.lifecycle_status === 'stale' || s.status === 'stale' ? (
-                      <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-400 border border-slate-700">
-                        STALE
+                    s.lifecycle_status === 'no_close_recorded' ? (
+                      <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30" title="Still open, or the close event is missing">
+                        NO CLOSE REC.
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
@@ -384,9 +373,9 @@ function SessionsPageContent() {
                   ) : isAuthIncomplete ? (
                     <span
                       className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      title="Commands executed without accepted auth telemetry"
+                      title="Command events exist but no auth success event was recorded"
                     >
-                      INCOMPLETE
+                      NO SUCCESS REC.
                     </span>
                   ) : isAuthRejected ? (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
@@ -400,11 +389,11 @@ function SessionsPageContent() {
 
                   const shellPill = cmdCount > 0 ? (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      GRANTED
+                      COMMANDS
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-900 text-slate-500 border border-slate-800">
-                      NOT GRANTED
+                      NONE
                     </span>
                   );
 

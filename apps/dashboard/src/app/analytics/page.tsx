@@ -93,6 +93,19 @@ const CustomTooltip = ({ active, payload, label, unit = 'events' }: any) => {
   return null;
 };
 
+// Missing values render as an em dash; real zeros render as 0. No hardcoded fallback numbers.
+function fmtCount(v: number | null | undefined): string {
+  return typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString() : '\u2014';
+}
+function pctOf(part: number | null | undefined, whole: number | null | undefined): string {
+  if (typeof part !== 'number' || typeof whole !== 'number' || whole <= 0) return '\u2014';
+  return `${((part / whole) * 100).toFixed(2)}%`;
+}
+function barWidth(part: number | null | undefined, whole: number | null | undefined): string {
+  if (typeof part !== 'number' || typeof whole !== 'number' || whole <= 0) return '0%';
+  return `${Math.max(1, Math.min(100, (part / whole) * 100))}%`;
+}
+
 export default function AnalyticsPage() {
   const {
     totalSessions,
@@ -254,12 +267,14 @@ export default function AnalyticsPage() {
   }, [threatData]);
 
   // KPIs (Truthful, external-only semantics)
-  const kpiAttackers = uniqueExternalAttackers || uniqueAttackers || 2118;
-  const kpiCommandBearing = commandBearingSessions || interactiveSessions || 278;
-  const kpiCommands = externalCommands || 488;
-  const kpiAuthAttempts = authOutcomes?.total_attempts ? `${(authOutcomes.total_attempts / 1000000).toFixed(1)}M` : '52.3M';
-  const kpiAuthAcceptedEvents = authOutcomes?.accepted_attempts ? `${(authOutcomes.accepted_attempts / 1000).toFixed(1)}K` : '173.0K';
-  const kpiAuthAcceptedSessions = externalAuthSessions || 575;
+  // null = not returned by the API (rendered as an em dash); never a hardcoded number
+  const kpiAttackers: number | null = uniqueExternalAttackers ?? uniqueAttackers ?? null;
+  const kpiCommandBearing: number | null = commandBearingSessions ?? interactiveSessions ?? null;
+  const kpiCommands: number | null = externalCommands ?? null;
+  const kpiAuthAttempts = authOutcomes?.total_attempts != null ? `${(authOutcomes.total_attempts / 1000000).toFixed(1)}M` : '\u2014';
+  const kpiAuthAcceptedEvents = authOutcomes?.accepted_attempts != null ? `${(authOutcomes.accepted_attempts / 1000).toFixed(1)}K` : '\u2014';
+  const kpiAuthAcceptedSessions: number | null = externalAuthSessions ?? null;
+  const funnelBase: number | null = externalSessions ?? null;
   const kpiHighRiskIncidents = (statsThreatDist.critical || 0) + (statsThreatDist.high || 0);
 
   // Time window buttons for Top Adversaries
@@ -374,7 +389,7 @@ export default function AnalyticsPage() {
                 <Users className="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" />
               </div>
               <p className="text-2xl sm:text-3xl font-mono font-bold text-rose-300 mt-2">
-                {kpiAttackers.toLocaleString()}
+                {fmtCount(kpiAttackers)}
               </p>
               <div className="mt-2 pt-2 border-t border-rose-500/10 flex items-center justify-between text-[11px] font-mono text-rose-300">
                 <span className="text-slate-400 text-[10px]">Routable IPs</span>
@@ -393,7 +408,7 @@ export default function AnalyticsPage() {
                 <Activity className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
               </div>
               <p className="text-2xl sm:text-3xl font-mono font-bold text-amber-300 mt-2">
-                {kpiCommandBearing.toLocaleString()}
+                {fmtCount(kpiCommandBearing)}
               </p>
               <div className="mt-2 pt-2 border-t border-amber-500/10 flex items-center justify-between text-[11px] font-mono text-amber-300">
                 <span className="text-slate-400 text-[10px]">Command Ingress</span>
@@ -412,7 +427,7 @@ export default function AnalyticsPage() {
                 <Terminal className="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" />
               </div>
               <p className="text-2xl sm:text-3xl font-mono font-bold text-purple-300 mt-2">
-                {kpiCommands.toLocaleString()}
+                {fmtCount(kpiCommands)}
               </p>
               <div className="mt-2 pt-2 border-t border-purple-500/10 flex items-center justify-between text-[11px] font-mono text-purple-300">
                 <span className="text-slate-400 text-[10px]">Attributed Payloads</span>
@@ -431,7 +446,7 @@ export default function AnalyticsPage() {
                 <KeyRound className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
               </div>
               <p className="text-2xl sm:text-3xl font-mono font-bold text-emerald-300 mt-2">
-                {kpiAuthAcceptedSessions.toLocaleString()}
+                {fmtCount(kpiAuthAcceptedSessions)}
               </p>
               <div className="mt-2 pt-2 border-t border-emerald-500/10 flex items-center justify-between text-[11px] font-mono text-emerald-300">
                 <span className="text-slate-400 text-[10px]">≥1 Accepted Credential</span>
@@ -661,7 +676,7 @@ export default function AnalyticsPage() {
             <div className="space-y-1">
               <div className="flex justify-between items-center text-[11px]">
                 <span className="text-slate-400">1. External Ingress Sessions</span>
-                <span className="text-cyan-300 font-bold">{(externalSessions || totalSessions || 100996).toLocaleString()} sessions probed</span>
+                <span className="text-cyan-300 font-bold">{fmtCount(funnelBase)} sessions</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
                 <div className="bg-cyan-500 h-2.5 rounded-full w-full" />
@@ -673,36 +688,33 @@ export default function AnalyticsPage() {
             <div className="space-y-1">
               <div className="flex justify-between items-center text-[11px]">
                 <span className="text-slate-400">2. Sessions With ≥1 Accepted Credential</span>
-                <span className="text-emerald-300 font-bold">{kpiAuthAcceptedSessions.toLocaleString()} sessions granted access (0.57%)</span>
+                <span className="text-emerald-300 font-bold">{fmtCount(kpiAuthAcceptedSessions)} sessions ({pctOf(kpiAuthAcceptedSessions, funnelBase)} of external)</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                <div className="bg-emerald-500 h-2.5 rounded-full w-[65%]" />
+                <div className="bg-emerald-500 h-2.5 rounded-full" style={{ width: barWidth(kpiAuthAcceptedSessions, funnelBase) }} />
               </div>
-              <p className="text-[10px] text-slate-500">Credentials matching the 25 configured honeypot login pairs in userdb.txt (arbitrary passwords rejected)</p>
+              <p className="text-[10px] text-slate-500">External sessions with at least one recorded auth success event</p>
             </div>
 
             {/* Step 3: Command-Bearing Sessions */}
             <div className="space-y-1">
               <div className="flex justify-between items-center text-[11px]">
                 <span className="text-slate-400">3. Command-Bearing Sessions</span>
-                <span className="text-amber-300 font-bold">{kpiCommandBearing.toLocaleString()} sessions (48.3% post-auth conversion)</span>
+                <span className="text-amber-300 font-bold">{fmtCount(kpiCommandBearing)} sessions ({pctOf(kpiCommandBearing, funnelBase)} of external)</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                <div className="bg-amber-500 h-2.5 rounded-full w-[35%]" />
+                <div className="bg-amber-500 h-2.5 rounded-full" style={{ width: barWidth(kpiCommandBearing, funnelBase) }} />
               </div>
-              <p className="text-[10px] text-slate-500">Adversaries advancing from authentication to executing commands (168 historical + 110 live ingress)</p>
+              <p className="text-[10px] text-slate-500">External sessions with at least one recorded command event (not necessarily a subset of step 2: some have commands but no recorded auth success)</p>
             </div>
 
             {/* Step 4: Attributed External Commands */}
             <div className="space-y-1">
               <div className="flex justify-between items-center text-[11px]">
                 <span className="text-slate-400">4. Attributed External Commands</span>
-                <span className="text-purple-300 font-bold">{kpiCommands.toLocaleString()} commands executed (1.76 cmds/session)</span>
+                <span className="text-purple-300 font-bold">{fmtCount(kpiCommands)} command events{kpiCommands != null && kpiCommandBearing ? ` (${(kpiCommands / kpiCommandBearing).toFixed(2)} per command-bearing session)` : ''}</span>
               </div>
-              <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                <div className="bg-purple-500 h-2.5 rounded-full w-[15%]" />
-              </div>
-              <p className="text-[10px] text-slate-500">Deduplicated attacker shell payloads, discovery scripts, and reconnaissance tools</p>
+              <p className="text-[10px] text-slate-500">Deduplicated (uniqExact event_id) command events from external sessions</p>
             </div>
           </div>
         </div>
@@ -841,7 +853,7 @@ export default function AnalyticsPage() {
                   ))}
                   <div className="pt-2 border-t border-cyan-500/10 text-[10px] text-slate-400">
                     <span className="text-slate-500">Unassessed background probes:</span>{' '}
-                    <span className="text-slate-300 font-mono">{(unassessedSessionsCount || 100998).toLocaleString()}</span>
+                    <span className="text-slate-300 font-mono">{fmtCount(unassessedSessionsCount)}</span>
                     <p className="text-slate-500 mt-0.5">Automated scans lacking interactive shell commands.</p>
                   </div>
                 </div>
@@ -933,7 +945,7 @@ export default function AnalyticsPage() {
                         </span>
                       </td>
                       <td className="p-3 text-slate-300 font-semibold">
-                        {(att.sessions || att.total_sessions || 0).toLocaleString()}
+                        {fmtCount(att.sessions ?? att.total_sessions)}
                       </td>
                       <td className="p-3">
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-950/80 text-purple-300 border border-purple-500/30">
@@ -1022,7 +1034,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-cyan-500/30">
                   <span className="text-[10px] text-slate-400 block uppercase">Raw Command Events</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
-                    {(dataIntegrity?.total_commands_raw || totalCommands || 194790).toLocaleString()}
+                    {fmtCount(dataIntegrity?.total_commands_raw ?? totalCommands)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Total clickhouse events</span>
                 </div>
@@ -1030,7 +1042,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-slate-700">
                   <span className="text-[10px] text-slate-400 block uppercase">Orphan Ingestion</span>
                   <p className="text-xl font-bold text-slate-300 mt-1">
-                    {(dataIntegrity?.orphan_commands || 137952).toLocaleString()}
+                    {fmtCount(dataIntegrity?.orphan_commands)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Pre-session / unmapped</span>
                 </div>
@@ -1038,7 +1050,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-blue-500/30">
                   <span className="text-[10px] text-slate-400 block uppercase">Synthetic CI/CD Tests</span>
                   <p className="text-xl font-bold text-blue-400 mt-1">
-                    {(dataIntegrity?.synthetic_commands || 55980).toLocaleString()}
+                    {fmtCount(dataIntegrity?.synthetic_commands)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">e2e / test harness</span>
                 </div>
@@ -1046,7 +1058,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-amber-500/30">
                   <span className="text-[10px] text-slate-400 block uppercase">Internal Infrastructure</span>
                   <p className="text-xl font-bold text-amber-400 mt-1">
-                    {(dataIntegrity?.internal_commands || 370).toLocaleString()}
+                    {fmtCount(dataIntegrity?.internal_commands)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Health checks & gateways</span>
                 </div>
@@ -1054,7 +1066,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-purple-500/40 shadow-neon">
                   <span className="text-[10px] text-purple-300 block uppercase font-bold">External Attacker Cmds</span>
                   <p className="text-xl font-bold text-purple-300 mt-1">
-                    {(dataIntegrity?.external_commands || externalCommands || 488).toLocaleString()}
+                    {fmtCount(dataIntegrity?.external_commands ?? externalCommands)}
                   </p>
                   <span className="text-[10px] text-purple-400 block mt-1">Authoritative Payload</span>
                 </div>
@@ -1063,11 +1075,11 @@ export default function AnalyticsPage() {
               {/* Command Mathematical Proof Bar */}
               <div className="mt-3 p-3 rounded bg-slate-900/60 border border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-300">
                 <span className="font-mono">
-                  <strong className="text-cyan-400">{(dataIntegrity?.total_commands_raw || 194790).toLocaleString()}</strong> ={' '}
-                  {(dataIntegrity?.orphan_commands || 137952).toLocaleString()} (orphan) +{' '}
-                  {(dataIntegrity?.synthetic_commands || 55980).toLocaleString()} (synthetic) +{' '}
-                  {(dataIntegrity?.internal_commands || 370).toLocaleString()} (internal) +{' '}
-                  <strong className="text-purple-400">{(dataIntegrity?.external_commands || 488).toLocaleString()}</strong> (external)
+                  <strong className="text-cyan-400">{fmtCount(dataIntegrity?.total_commands_raw)}</strong> ={' '}
+                  {fmtCount(dataIntegrity?.orphan_commands)} (orphan) +{' '}
+                  {fmtCount(dataIntegrity?.synthetic_commands)} (synthetic) +{' '}
+                  {fmtCount(dataIntegrity?.internal_commands)} (internal) +{' '}
+                  <strong className="text-purple-400">{fmtCount(dataIntegrity?.external_commands)}</strong> (external)
                 </span>
                 <span className="text-emerald-400 font-bold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" /> EXACT ZERO-DRIFT MATCH
@@ -1085,7 +1097,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-cyan-500/30">
                   <span className="text-[10px] text-slate-400 block uppercase">Raw Auth Ingestion Rows</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
-                    {(dataIntegrity?.total_auth_attempts_raw || 272009624).toLocaleString()}
+                    {fmtCount(dataIntegrity?.total_auth_attempts_raw)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Physical table rows in ClickHouse</span>
                 </div>
@@ -1093,7 +1105,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-slate-700">
                   <span className="text-[10px] text-slate-400 block uppercase">Orphan / Synthetic Auth Rows</span>
                   <p className="text-xl font-bold text-slate-300 mt-1">
-                    {(dataIntegrity?.orphan_auth_attempts || 219681326).toLocaleString()}
+                    {fmtCount(dataIntegrity?.orphan_auth_attempts)}
                   </p>
                   <span className="text-[10px] text-slate-500 block mt-1">Test loops & pre-session drops</span>
                 </div>
@@ -1101,7 +1113,7 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-[#050a18]/80 border border-emerald-500/40 shadow-neon">
                   <span className="text-[10px] text-emerald-300 block uppercase font-bold">External Auth Telemetry</span>
                   <p className="text-xl font-bold text-emerald-300 mt-1">
-                    {(dataIntegrity?.external_auth_attempts || 52328298).toLocaleString()}
+                    {fmtCount(dataIntegrity?.external_auth_attempts)}
                   </p>
                   <span className="text-[10px] text-emerald-400 block mt-1">Raw Ingestion Rows (ClickHouse)</span>
                 </div>
@@ -1110,9 +1122,9 @@ export default function AnalyticsPage() {
               {/* Auth Proof Bar */}
               <div className="mt-3 p-3 rounded bg-slate-900/60 border border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-300">
                 <span className="font-mono">
-                  <strong className="text-cyan-400">{(dataIntegrity?.total_auth_attempts_raw || 272009624).toLocaleString()}</strong> raw auth rows ={' '}
-                  {(dataIntegrity?.orphan_auth_attempts || 219681326).toLocaleString()} (orphan/test) +{' '}
-                  <strong className="text-emerald-400">{(dataIntegrity?.external_auth_attempts || 52328298).toLocaleString()}</strong> (external telemetry rows)
+                  <strong className="text-cyan-400">{fmtCount(dataIntegrity?.total_auth_attempts_raw)}</strong> raw auth rows ={' '}
+                  {fmtCount(dataIntegrity?.orphan_auth_attempts)} (orphan/test) +{' '}
+                  <strong className="text-emerald-400">{fmtCount(dataIntegrity?.external_auth_attempts)}</strong> (external telemetry rows)
                 </span>
                 <span className="text-emerald-400 font-bold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" /> RECONCILED
@@ -1128,9 +1140,9 @@ export default function AnalyticsPage() {
               </h4>
               <div className="p-3 rounded bg-slate-900/60 border border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-300">
                 <span className="font-mono">
-                  <strong className="text-cyan-400">{(dataIntegrity?.total_sessions_raw || totalSessions || 101069).toLocaleString()}</strong> raw sessions ={' '}
-                  <strong className="text-emerald-400">{(dataIntegrity?.external_sessions || externalSessions || 100996).toLocaleString()}</strong> external sessions +{' '}
-                  {(dataIntegrity?.quarantined_sessions || 73).toLocaleString()} quarantined (45 internal + 27 synthetic + 1 orphan)
+                  <strong className="text-cyan-400">{fmtCount(dataIntegrity?.total_sessions_raw ?? totalSessions)}</strong> raw sessions ={' '}
+                  <strong className="text-emerald-400">{fmtCount(dataIntegrity?.external_sessions ?? externalSessions)}</strong> external sessions +{' '}
+                  {fmtCount(dataIntegrity?.quarantined_sessions)} quarantined (internal + synthetic + orphan)
                 </span>
                 <span className="text-emerald-400 font-bold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" /> 100% RECONCILED
@@ -1139,7 +1151,7 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="p-3 rounded bg-cyan-950/20 border border-cyan-500/20 text-[11px] text-slate-400 leading-relaxed">
-              <strong className="text-cyan-300">Forensic Architectural Note:</strong> CloudDecept strictly distinguishes raw database event telemetry from attributable adversary activity. Ingestion artifacts, synthetic smoke tests, and internal keepalive pings are permanently quarantined from operational threat metrics. Additionally, because the event collector assigned random UUID event IDs during ingestion rather than deriving immutable content hashes from raw Cowrie log lines, the 52.3M external auth telemetry rows represent physical table records that include historical replay and collector retry duplicates; the primary dashboard therefore relies on authoritatively deduplicated session-level metrics (575 authenticated sessions, 278 command-bearing sessions) for incident response and threat posture analysis.
+              <strong className="text-cyan-300">Forensic Architectural Note:</strong> CloudDecept strictly distinguishes raw database event telemetry from attributable adversary activity. Ingestion artifacts, synthetic smoke tests, and internal keepalive pings are permanently quarantined from operational threat metrics. Additionally, because the event collector assigned random UUID event IDs during ingestion rather than deriving immutable content hashes from raw Cowrie log lines, raw auth rows can include collector retry duplicates; dashboard counts therefore use deduplicated (uniqExact event_id) and session-level metrics, as shown in the KPIs above.
             </div>
           </div>
         )}

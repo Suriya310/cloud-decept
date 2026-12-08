@@ -474,6 +474,8 @@ export interface DashboardState {
   topAttackers: TopAttacker[];
   stats: Stats | null;
   statsLoading: boolean;
+  // The time window (hours) the current `stats` were computed for.
+  statsHours: number | null;
   statsError: string | null;
   sessionsLoading: boolean;
   sessionsError: string | null;

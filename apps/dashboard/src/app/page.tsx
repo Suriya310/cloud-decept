@@ -38,7 +38,8 @@ import { ExplorerItem, HighValueResponse } from '@/lib/types';
 export default function OverviewPage() {
   const router = useRouter();
   const {
-    stats,
+    stats: storeStats,
+    statsHours,
     statsLoading,
     fetchStats,
     topAttackers,
@@ -55,6 +56,10 @@ export default function OverviewPage() {
   } = useDashboardStore();
 
   const [livePaused, setLivePaused] = useState(false);
+  // Figures are shown only for the window they were computed for; while another window's
+  // figures are in the store, the cards show a loading state rather than mislabelled numbers.
+  const stats = storeStats && statsHours === timeWindowHours ? storeStats : null;
+
   const [highValue, setHighValue] = useState<HighValueResponse | null>(null);
   const [highValueError, setHighValueError] = useState<string | null>(null);
   const [recent, setRecent] = useState<{ items: ExplorerItem[]; total: number } | null>(null);
@@ -119,7 +124,9 @@ export default function OverviewPage() {
   const allTimeTag = windowed ? (
     <span className="ml-1 px-1 rounded border border-slate-600 text-[8px] text-slate-400" title="This figure covers all recorded data; it does not follow the selected window.">ALL-TIME</span>
   ) : null;
-  const statsFreshness = stats?.generated_at
+  const statsFreshness = !stats
+    ? (statsLoading ? `loading ${windowLabel.toLowerCase()} figures…` : '')
+    : stats.generated_at
     ? `as of ${formatTimestamp(stats.generated_at)} UTC${stats.cache_age_seconds ? ` (server cache, ${stats.cache_age_seconds}s old)` : ''}`
     : '';
 
@@ -297,8 +304,8 @@ export default function OverviewPage() {
           </div>
           <div className="text-xl font-bold text-white mt-1">
             {timeWindowHours >= 87600
-              ? (stats?.unique_attackers ?? 0).toLocaleString()
-              : (stats?.recent_unique_attackers ?? 0).toLocaleString()}
+              ? (stats?.unique_attackers != null ? stats.unique_attackers.toLocaleString() : "—")
+              : (stats?.recent_unique_attackers != null ? stats.recent_unique_attackers.toLocaleString() : "—")}
           </div>
           <div className="text-[9px] text-cyan-300 font-semibold mt-0.5 tracking-wider flex items-center gap-1">
             <span>UNIQUE SOURCES</span>
@@ -319,7 +326,7 @@ export default function OverviewPage() {
           <div className="text-xl font-bold text-white mt-1">
             {timeWindowHours >= 87600
               ? (stats?.external_sessions != null ? stats.external_sessions.toLocaleString() : (stats?.total_sessions ? (stats.quarantined_sessions?.total != null ? (stats.total_sessions - stats.quarantined_sessions.total).toLocaleString() : '—') : '—'))
-              : (stats?.recent_sessions ?? 0).toLocaleString()}
+              : (stats?.recent_sessions != null ? stats.recent_sessions.toLocaleString() : "—")}
           </div>
           <div className="text-[9px] text-slate-400 mt-0.5 tracking-wider">
             {stats?.active_sessions ? (
@@ -345,7 +352,7 @@ export default function OverviewPage() {
           <div className="text-xl font-bold text-emerald-400 mt-1">
             {timeWindowHours >= 87600
               ? (stats?.external_commands != null ? stats.external_commands.toLocaleString() : '—')
-              : (stats?.recent_commands ?? 0).toLocaleString()}
+              : (stats?.recent_commands != null ? stats.recent_commands.toLocaleString() : "—")}
           </div>
           <div className="text-[9px] text-emerald-300/80 font-semibold mt-0.5 tracking-wider">
             {stats?.external_commands != null ? `${stats.external_commands.toLocaleString()} ATTRIBUTED` : 'ATTRIBUTED COMMANDS'}
@@ -383,7 +390,7 @@ export default function OverviewPage() {
             <Shield className="w-3 h-3 text-purple-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-xl font-bold text-purple-300 mt-1">
-            {analyzedSessionsCount.toLocaleString()}
+            {stats ? analyzedSessionsCount.toLocaleString() : "—"}
           </div>
           <div className="text-[9px] text-purple-400/80 font-semibold mt-0.5 tracking-wider">
             STORED ASSESSMENTS

@@ -149,7 +149,9 @@ export function transformSession(s: any): Session {
   };
 }
 
-let statsFetchPromise: Promise<any> | null = null;
+// In-flight /stats request per window; only the most recently requested window may update the store.
+let statsFetch: { hours: number; promise: Promise<any> } | null = null;
+let statsRequestedHours: number | null = null;
 
 let eventBuffer: RealTimeEvent[] = [];
 let batchTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -181,6 +183,7 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   topCommands: [],
   topAttackers: [],
   stats: null,
+  statsHours: null,
   statsLoading: false,
   statsError: null,
   sessionsLoading: false,
@@ -354,38 +357,25 @@ export const useDashboardStore = create<DashboardState & DashboardActions>((set,
   },
 
   fetchStats: async (hours: number = 24) => {
-    if (typeof window !== 'undefined') {
-
-
-    }
-    // If a fetch is already in flight, return the shared promise
-    if (statsFetchPromise) {
-      return statsFetchPromise;
-    }
+    statsRequestedHours = hours;
+    if (statsFetch && statsFetch.hours === hours) return statsFetch.promise;
     set({ statsLoading: true, statsError: null });
-    statsFetchPromise = (async () => {
+    const promise = (async () => {
       try {
         const rawData = await api.getStats(hours);
-        if (typeof window !== 'undefined') {
-
-        }
         const data = (rawData as any)?.stats || (rawData as any)?.data || rawData;
-        if (typeof window !== 'undefined') {
-
-        }
-        set({ stats: data, statsLoading: false, statsError: null });
-        if (typeof window !== 'undefined') {
-
-        }
+        // A slower answer for a window the user has since left must not replace the current one.
+        if (statsRequestedHours === hours) set({ stats: data, statsHours: hours, statsLoading: false, statsError: null });
         return data;
       } catch (error: any) {
         console.error('[CloudDecept] STATS FETCH ERROR:', error);
-        set({ statsLoading: false, statsError: error?.message || 'Failed to load statistics' });
+        if (statsRequestedHours === hours) set({ statsLoading: false, statsError: error?.message || 'Failed to load statistics' });
       } finally {
-        statsFetchPromise = null;
+        if (statsFetch?.promise === promise) statsFetch = null;
       }
     })();
-    return statsFetchPromise;
+    statsFetch = { hours, promise };
+    return promise;
   },
 
   fetchAllTimeStats: async () => {

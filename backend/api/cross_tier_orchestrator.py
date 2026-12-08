@@ -233,12 +233,34 @@ class TierAttempt:
     validation_result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
 
+    def attempted_provider(self) -> str:
+        """Provider this tier attempt targeted (independent of any rule fallback)."""
+        return {"LOCAL_LLM": "ollama", "CLOUD_LLM": "gemini"}.get(self.tier, "rule_engine")
+
+    def answered_model(self) -> Optional[str]:
+        """Model whose output was actually produced/validated in this attempt.
+
+        provider/model describe the *executed* result, which is the rule engine
+        when a generative attempt failed or was rejected; this keeps the
+        generative model that answered visible (e.g. gemini-flash-lite-latest).
+        None when no model output was obtained (timeout, HTTP error, skip).
+        """
+        attempted = self.attempted_provider()
+        if self.provider == attempted and self.model and self.model != "rule_engine":
+            return self.model
+        metrics = (self.validation_result or {}).get("metrics") or {}
+        if metrics.get("provider") == attempted and metrics.get("model"):
+            return metrics.get("model")
+        return None
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "attempt_number": self.attempt_number,
             "tier": self.tier,
             "provider": self.provider,
             "model": self.model,
+            "attempted_provider": self.attempted_provider(),
+            "answered_model": self.answered_model(),
             "execution_status": self.execution_status,
             "validation_status": self.validation_status,
             "reason": self.reason,

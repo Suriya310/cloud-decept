@@ -439,7 +439,7 @@ class TestPhase9B1Readiness(unittest.TestCase):
         self.assertEqual(EVIDENCE_SCHEMA_VERSION, "cfe-v1.1")
         self.assertEqual(ANALYSIS_CONTEXT_VERSION, "acx-v1.1")
         self.assertEqual(ANALYSIS_EVIDENCE_VERSION, "aev-v1.1")
-        self.assertEqual(VALIDATION_VERSION, "fov-v1")
+        self.assertEqual(VALIDATION_VERSION, "fov-v1.1")
         self.assertEqual(ORCHESTRATION_VERSION, "cto-v1")
         self.assertEqual(DECEPTION_POLICY_VERSION, "dde-v1")
 

@@ -32,6 +32,8 @@ try:
         analyze_session_with_gemini,
     )
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
+    from backend.api.analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    from backend.api.forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from backend.api.llm_providers.ollama_provider import OllamaProvider
     from backend.api.llm_providers.gemini_provider import GeminiProvider
     from backend.api.evidence_integrity import (
@@ -64,6 +66,8 @@ except ImportError:
         analyze_session_with_gemini,
     )
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
+    from analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    from forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
     from llm_providers.ollama_provider import OllamaProvider
     from llm_providers.gemini_provider import GeminiProvider
     from evidence_integrity import (
@@ -230,6 +234,8 @@ async def init_schemas():
         ) ENGINE = MergeTree() ORDER BY (timestamp, session_id)
         PARTITION BY toYYYYMM(timestamp)
         """,
+        # Append-only record of analysis runs (orchestrate/execute/ai-analysis), no TTL.
+        ANALYSIS_RUNS_DDL,
     ]
 
     for table_sql in ch_tables:
@@ -237,10 +243,10 @@ async def init_schemas():
 
     # Verify ClickHouse tables exist
     result = clickhouse_client.query(
-        "SELECT name FROM system.tables WHERE database = currentDatabase() AND name IN ('sessions','commands','auth_attempts','cloud_api_requests')"
+        "SELECT name FROM system.tables WHERE database = currentDatabase() AND name IN ('sessions','commands','auth_attempts','cloud_api_requests','analysis_runs')"
     )
     created_tables = {row[0] for row in result.result_rows}
-    expected_tables = {"sessions", "commands", "auth_attempts", "cloud_api_requests"}
+    expected_tables = {"sessions", "commands", "auth_attempts", "cloud_api_requests", "analysis_runs"}
     missing = expected_tables - created_tables
     if missing:
         raise RuntimeError(f"ClickHouse tables missing after creation: {missing}")
@@ -2206,6 +2212,15 @@ async def get_gemini_provider_health():
     return health.to_dict()
 
 
+async def _record_analysis_run(endpoint: str, session_id: str, result_dict: dict[str, Any]) -> None:
+    """Best-effort append of one analysis run to ClickHouse analysis_runs."""
+    try:
+        row = build_analysis_run_row(endpoint, session_id, result_dict, FOV_VERSION)
+        await asyncio.to_thread(persist_analysis_run, clickhouse_client, row)
+    except Exception as e:  # never affect the API response
+        logger.error(f"Could not build analysis run record for {session_id} ({endpoint}): {e}")
+
+
 @app.post("/sessions/{session_id}/analysis/execute")
 @app.post("/api/sessions/{session_id}/analysis/execute")
 async def execute_session_analysis_endpoint(
@@ -2270,7 +2285,9 @@ async def execute_session_analysis_endpoint(
                 canonical_evidence=canonical_evidence,
                 analysis_context=analysis_context,
             )
-            return res.to_dict()
+            result_dict = res.to_dict()
+            await _record_analysis_run(f"execute:{str(force_tier).upper()}", session_id, result_dict)
+            return result_dict
         else:
             orch_res = await orchestrate_session_analysis(
                 canonical_evidence=canonical_evidence,
@@ -2278,7 +2295,9 @@ async def execute_session_analysis_endpoint(
                 fact_block=fact_block,
                 routing_decision=routing_dict,
             )
-            return orch_res.to_dict()
+            result_dict = orch_res.to_dict()
+            await _record_analysis_run("orchestrate", session_id, result_dict)
+            return result_dict
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
@@ -2553,6 +2572,7 @@ async def analyze_session_ai(session_id: str):
             final_dict = val_res.validated_analysis or raw_analysis.model_dump()
             final_analysis = AIForensicAnalysis.model_validate(final_dict)
             model_name = raw_analysis.model_used or "gemini-flash-latest"
+            cacheable = True
         else:
             res = await execute_session_analysis(
                 fact_block=fact_block,
@@ -2561,13 +2581,23 @@ async def analyze_session_ai(session_id: str):
                 canonical_evidence=canonical_evidence,
                 analysis_context=analysis_context,
             )
+            await _record_analysis_run("ai-analysis", session_id, res.to_dict())
             analysis_dict = res.validated_analysis or res.analysis
             if not analysis_dict:
                 raise ValueError(f"Analysis execution produced no output: {res.fallback_reason or res.note}")
             final_analysis = AIForensicAnalysis.model_validate(analysis_dict)
             model_name = res.model or "gemini"
+            # Only a validated Gemini result is cached. A deterministic fallback
+            # (Gemini unavailable or rejected) is returned, labelled rule_engine,
+            # but not cached, so the next request retries the cloud tier.
+            cacheable = res.status == "SUCCESS" and res.executed_tier == "CLOUD_LLM"
+            if not cacheable:
+                logger.info(
+                    f"AI analysis for {session_id} returned {res.status}/{res.executed_tier}; not caching fallback"
+                )
 
-        set_cached_analysis(session_id, forensic_hash, final_analysis.model_dump(), context_hash=context_hash)
+        if cacheable:
+            set_cached_analysis(session_id, forensic_hash, final_analysis.model_dump(), context_hash=context_hash)
         return AIAnalysisResponse(
             session_id=session_id,
             analysis=final_analysis,

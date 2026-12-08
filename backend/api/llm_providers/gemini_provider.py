@@ -30,6 +30,30 @@ DEFAULT_GEMINI_MAX_RETRIES = 2
 DEFAULT_GEMINI_BACKOFF_FACTOR = 1.5
 
 
+def _http_error_detail(err: urllib.error.HTTPError, api_key: Optional[str], limit: int = 300) -> str:
+    """Short, key-free description of a Gemini HTTP error body.
+
+    Google returns {"error": {"code", "status", "message"}}; status/message
+    distinguish e.g. model overload (UNAVAILABLE) from quota (RESOURCE_EXHAUSTED).
+    """
+    try:
+        raw = err.read()
+    except Exception:
+        return ""
+    if not raw:
+        return ""
+    text = raw.decode("utf-8", errors="replace")
+    try:
+        body = json.loads(text)
+        e = body.get("error", {}) if isinstance(body, dict) else {}
+        text = f"status={e.get('status')} message={e.get('message')}"
+    except Exception:
+        text = " ".join(text.split())
+    if api_key:
+        text = text.replace(api_key, "<redacted>")
+    return text[:limit]
+
+
 @dataclass(frozen=True)
 class GeminiConfig:
     """
@@ -157,7 +181,9 @@ class GeminiProvider:
             raise RuntimeError("GEMINI_API_KEY is not configured on the server")
 
         clean_model = model.replace("models/", "")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent?key={self.config.api_key}"
+        # API key is sent in the x-goog-api-key header, not the URL query string,
+        # so it cannot leak through URLs captured in exceptions, proxies or logs.
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
 
         body = {
             "contents": [
@@ -179,7 +205,11 @@ class GeminiProvider:
         req = urllib.request.Request(
             url,
             data=data_bytes,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "x-goog-api-key": self.config.api_key,
+            },
             method="POST",
         )
 
@@ -260,6 +290,9 @@ class GeminiProvider:
                 except urllib.error.HTTPError as e:
                     code = e.code
                     last_exception = e
+                    detail = _http_error_detail(e, self.config.api_key)
+                    if detail:
+                        logger.warning(f"Gemini HTTP {code} detail on {target_model}: {detail}")
 
                     # Fast fail on non-retryable client errors (e.g. 400 Bad Request, 401/403 Invalid API Key)
                     if code in (400, 401, 403):
@@ -301,6 +334,11 @@ class GeminiProvider:
                         time.sleep(sleep_time)
                         continue
                     else:
+                        logger.warning(
+                            f"Exhausted retries for {target_model} on network "
+                            f"{'timeout' if is_timeout else 'connection failure'} "
+                            f"(timeout={effective_timeout}s)"
+                        )
                         break
 
                 except json.JSONDecodeError as e:

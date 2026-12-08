@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 logger = logging.getLogger("backend-api.forensic-output-validator")
 
-VALIDATION_VERSION = "fov-v1"
+VALIDATION_VERSION = "fov-v1.1"  # v1.1: narrative command descriptions no longer read as fabricated commands
 
 # =============================================================================
 # PROTECTED FORENSIC FIELDS POLICY (Part E)
@@ -343,6 +343,35 @@ def extract_structured_claims(raw_analysis: Dict[str, Any]) -> List[StructuredCl
 # DETERMINISTIC VALIDATION LOGIC
 # =============================================================================
 
+COMMON_SHELL_TOOLS = frozenset({
+    "wget", "curl", "chmod", "chown", "chattr", "nc", "ncat", "netcat", "socat", "bash", "sh", "zsh",
+    "python", "python3", "perl", "php", "ruby", "nmap", "masscan", "ssh", "scp", "sftp", "tftp", "ftp",
+    "busybox", "rm", "mv", "cp", "echo", "cat", "ls", "uname", "id", "whoami", "ps", "kill", "pkill",
+    "crontab", "useradd", "usermod", "passwd", "sudo", "su", "iptables", "systemctl", "service", "tar",
+    "unzip", "base64", "dd", "mkdir", "touch", "nohup", "aws", "gcloud", "az", "kubectl", "docker",
+    "git", "find", "grep", "awk", "sed", "export", "history", "ifconfig", "ip", "netstat", "ss",
+})
+SHELL_SYNTAX_RE = re.compile(r"[/|;$=`'\"<>&]|(?:^|\s)-{1,2}[a-z0-9]")
+
+
+def _looks_like_shell_command(candidate: str, known_cmd_texts: List[str]) -> bool:
+    """True if the candidate text plausibly is a literal shell command line.
+
+    A candidate counts as a command if its first word is a command seen in the
+    session telemetry or a common shell tool, or if it contains shell syntax
+    (paths, pipes, flags, variables, quotes). Narrative noun phrases such as
+    'system discovery commands querying operating system details' do not.
+    """
+    words = candidate.strip().lower().split()
+    if not words:
+        return False
+    first = words[0]
+    known_first_words = {k.split()[0] for k in known_cmd_texts if k and k.split()}
+    if first in known_first_words or first in COMMON_SHELL_TOOLS:
+        return True
+    return bool(SHELL_SYNTAX_RE.search(candidate.lower()))
+
+
 def validate_observation_claim(
     claim: StructuredClaim,
     canonical_cmds: List[Any],
@@ -450,8 +479,13 @@ def validate_observation_claim(
                 or known in cand_lower
                 for known, known_full in zip(known_cmd_texts, known_full_texts)
             )
-            # If the candidate looks like a specific shell command with flags (e.g., 'chmod +s /bin/bash')
-            if not matched and (" " in cand_cmd or cand_cmd.startswith(("/", "chmod", "curl", "wget", "nc", "bash", "sh"))):
+            # fov-v1.1: only a candidate that looks like a shell command can be a
+            # fabricated command. Narrative descriptions ("executed system discovery
+            # commands querying OS details") were mis-read as literal commands and
+            # rejected truthful claims (observed live on Gemini output, 2026-12-08).
+            if not matched and _looks_like_shell_command(cand_cmd, known_cmd_texts) and (
+                " " in cand_cmd or cand_cmd.startswith(("/", "chmod", "curl", "wget", "nc", "bash", "sh"))
+            ):
                 return ClaimValidationResult(
                     claim_id=claim.claim_id,
                     claim_type=claim.claim_type,

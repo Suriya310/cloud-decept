@@ -1,0 +1,205 @@
+"""Phase 3/4: honest attempt records, fallback not cached, analysis_runs rows."""
+import json
+import os
+import sys
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
+
+for mod in ["clickhouse_connect", "httpx", "redis", "redis.asyncio", "psycopg2", "psycopg2.pool"]:
+    sys.modules.setdefault(mod, MagicMock())
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, REPO)
+
+from backend.api.analysis_run_store import (  # noqa: E402
+    ANALYSIS_RUNS_DDL, COLUMNS, build_analysis_run_row, persist_analysis_run,
+)
+from backend.api.cross_tier_orchestrator import TierAttempt  # noqa: E402
+
+REJECTED_VR = {
+    "validation_version": "fov-v1.1",
+    "validation_status": "REJECTED",
+    "reason": "Analysis contradicted protected forensic facts (1 contradiction(s), 1 rejected claim(s))",
+    "metrics": {"provider": "gemini", "model": "gemini-flash-lite-latest"},
+    "rejected_claims": [{"claim_id": "c2", "status": "CONTRADICTED", "reason": "x", "statement": "s"}],
+}
+
+
+class TestAttemptRecord(unittest.TestCase):
+    def test_rejected_cloud_attempt_names_answering_model(self):
+        a = TierAttempt(attempt_number=2, tier="CLOUD_LLM", provider="rule_engine", model="rule_engine",
+                        execution_status="FALLBACK_RULE_BASED", validation_status="REJECTED",
+                        reason="CLOUD_FORENSIC_VALIDATION_REJECTED", latency_ms=1.0, validation_result=REJECTED_VR)
+        d = a.to_dict()
+        self.assertEqual(d["provider"], "rule_engine")  # unchanged meaning
+        self.assertEqual(d["attempted_provider"], "gemini")
+        self.assertEqual(d["answered_model"], "gemini-flash-lite-latest")
+
+    def test_failed_attempt_without_output_has_no_model(self):
+        vr = {"validation_status": "VALID", "metrics": {"provider": "rule_engine", "model": "rule_engine"}}
+        a = TierAttempt(attempt_number=1, tier="LOCAL_LLM", provider="rule_engine", model="rule_engine",
+                        execution_status="FALLBACK_RULE_BASED", validation_status="VALID",
+                        reason="LOCAL_PROVIDER_TIMEOUT", latency_ms=30000.0, validation_result=vr)
+        d = a.to_dict()
+        self.assertEqual(d["attempted_provider"], "ollama")
+        self.assertIsNone(d["answered_model"])
+
+    def test_successful_local_attempt(self):
+        a = TierAttempt(attempt_number=1, tier="LOCAL_LLM", provider="ollama", model="qwen2.5:1.5b",
+                        execution_status="SUCCESS", validation_status="VALID", reason="ACCEPTED", latency_ms=5.0)
+        self.assertEqual(a.to_dict()["answered_model"], "qwen2.5:1.5b")
+
+    def test_rule_attempt(self):
+        a = TierAttempt(attempt_number=1, tier="RULE_BASED", provider="rule_engine", model="rule_engine",
+                        execution_status="SUCCESS", validation_status="VALID", reason="ACCEPTED", latency_ms=0.3)
+        d = a.to_dict()
+        self.assertEqual(d["attempted_provider"], "rule_engine")
+        self.assertIsNone(d["answered_model"])
+
+
+ORCH_RESULT = {
+    "session_id": "7dc9eb4962c5",
+    "initial_tier": "LOCAL_LLM", "final_tier": "RULE_BASED", "final_status": "FALLBACK_RULE_BASED",
+    "orchestration_reason": "ALL_GENERATIVE_TIERS_EXHAUSTED", "final_provider": "rule_engine", "model": "rule_engine",
+    "fallback_reason": "Generative analysis failed", "forensic_evidence_hash": "fh", "analysis_context_hash": "ch",
+    "validated_analysis": {"incident_summary": "rule summary"},
+    "metrics": {"total_orchestration_latency_ms": 1234.5},
+    "attempts": [
+        {"attempt_number": 1, "tier": "LOCAL_LLM", "provider": "rule_engine", "model": "rule_engine",
+         "attempted_provider": "ollama", "answered_model": None, "execution_status": "FALLBACK_RULE_BASED",
+         "validation_status": "VALID", "reason": "LOCAL_PROVIDER_TIMEOUT", "latency_ms": 30000.0,
+         "raw_model_analysis": None, "validation_result": {"validation_status": "VALID"}},
+        {"attempt_number": 2, "tier": "CLOUD_LLM", "provider": "rule_engine", "model": "rule_engine",
+         "attempted_provider": "gemini", "answered_model": "gemini-flash-lite-latest",
+         "execution_status": "FALLBACK_RULE_BASED", "validation_status": "REJECTED",
+         "reason": "CLOUD_FORENSIC_VALIDATION_REJECTED", "latency_ms": 41599.7,
+         "raw_model_analysis": {"claims": [{"claim_id": "c2"}]}, "validation_result": REJECTED_VR},
+        {"attempt_number": 3, "tier": "RULE_BASED", "provider": "rule_engine", "model": "rule_engine",
+         "attempted_provider": "rule_engine", "answered_model": None, "execution_status": "FALLBACK_RULE_BASED",
+         "validation_status": "VALID", "reason": "ALL_GENERATIVE_TIERS_EXHAUSTED", "latency_ms": 0.4,
+         "raw_model_analysis": None, "validation_result": None},
+    ],
+}
+
+FORCED_RESULT = {
+    "session_id": "c7bc3dde2e71", "requested_tier": "CLOUD_LLM", "executed_tier": "RULE_BASED",
+    "provider": "rule_engine", "model": "rule_engine", "status": "FALLBACK_RULE_BASED",
+    "fallback_reason": "FORENSIC_VALIDATION_REJECTED: ...", "forensic_evidence_hash": "fh2",
+    "analysis_context_hash": "ch2", "validated_analysis": {"incident_summary": "fallback"},
+    "raw_model_analysis": {"claims": []}, "validation_result": REJECTED_VR, "metrics": {"latency_ms": 99.0},
+}
+
+
+class TestRowBuilding(unittest.TestCase):
+    NOW = datetime(2026, 12, 8, 14, 0, 0, tzinfo=timezone.utc)
+
+    def test_orchestrated_row(self):
+        row = build_analysis_run_row("orchestrate", "7dc9eb4962c5", ORCH_RESULT, "fov-v1.1", now=self.NOW)
+        self.assertEqual(set(row), set(COLUMNS))
+        self.assertEqual((row["initial_tier"], row["final_tier"], row["final_status"]),
+                         ("LOCAL_LLM", "RULE_BASED", "FALLBACK_RULE_BASED"))
+        self.assertEqual(row["attempt_count"], 3)
+        self.assertEqual(row["validation_version"], "fov-v1.1")
+        self.assertEqual(row["forensic_evidence_hash"], "fh")
+        self.assertIsNone(row["executed_at"].tzinfo)
+        attempts = json.loads(row["attempts"])
+        self.assertEqual(attempts[1]["answered_model"], "gemini-flash-lite-latest")
+        self.assertEqual(attempts[1]["fov_validation_status"], "REJECTED")
+        self.assertEqual(attempts[1]["rejected_claims"][0]["claim_id"], "c2")
+        raw = json.loads(row["raw_model_outputs"])
+        self.assertEqual(len(raw), 1)
+        self.assertEqual(raw[0]["model"], "gemini-flash-lite-latest")
+        self.assertEqual(json.loads(row["final_analysis"])["incident_summary"], "rule summary")
+        self.assertEqual(row["latency_ms"], 1234.5)
+
+    def test_forced_row(self):
+        row = build_analysis_run_row("ai-analysis", "c7bc3dde2e71", FORCED_RESULT, "fov-v1.1", now=self.NOW)
+        self.assertEqual((row["initial_tier"], row["final_tier"]), ("CLOUD_LLM", "RULE_BASED"))
+        a = json.loads(row["attempts"])[0]
+        self.assertEqual(a["attempted_provider"], "gemini")
+        self.assertEqual(a["answered_model"], "gemini-flash-lite-latest")
+        self.assertEqual(a["rejected_claims"][0]["status"], "CONTRADICTED")
+        self.assertEqual(len(json.loads(row["raw_model_outputs"])), 1)
+
+    def test_ddl_is_append_only_without_ttl(self):
+        self.assertIn("CREATE TABLE IF NOT EXISTS analysis_runs", ANALYSIS_RUNS_DDL)
+        self.assertIn("MergeTree", ANALYSIS_RUNS_DDL)
+        self.assertNotIn("TTL", ANALYSIS_RUNS_DDL)
+        for col in COLUMNS:
+            self.assertIn(col, ANALYSIS_RUNS_DDL)
+
+
+class TestPersist(unittest.TestCase):
+    def test_insert_called_with_columns(self):
+        client = MagicMock()
+        row = build_analysis_run_row("orchestrate", "s", ORCH_RESULT, "fov-v1.1")
+        self.assertTrue(persist_analysis_run(client, row))
+        args, kwargs = client.insert.call_args
+        self.assertEqual(args[0], "analysis_runs")
+        self.assertEqual(kwargs["column_names"], COLUMNS)
+        self.assertEqual(len(args[1][0]), len(COLUMNS))
+
+    def test_insert_failure_never_raises(self):
+        client = MagicMock()
+        client.insert.side_effect = RuntimeError("clickhouse down")
+        row = build_analysis_run_row("orchestrate", "s", ORCH_RESULT, "fov-v1.1")
+        self.assertFalse(persist_analysis_run(client, row))
+
+    def test_no_client(self):
+        self.assertFalse(persist_analysis_run(None, build_analysis_run_row("orchestrate", "s", ORCH_RESULT, "v")))
+
+
+class TestEndpointRecordingAndCache(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        class MockHTTPException(Exception):
+            def __init__(self, status_code=500, detail=""):
+                self.status_code, self.detail = status_code, detail
+                super().__init__(detail)
+        fastapi_mock = sys.modules.setdefault("fastapi", MagicMock())
+        if isinstance(fastapi_mock, MagicMock):
+            fastapi_mock.HTTPException = MockHTTPException
+            fastapi_mock.FastAPI.return_value.get.side_effect = lambda *a, **kw: lambda f: f
+            fastapi_mock.FastAPI.return_value.post.side_effect = lambda *a, **kw: lambda f: f
+        from backend.api import main as api_main
+        cls.m = api_main
+
+    async def test_orchestrate_records_run(self):
+        m = self.m
+        orch = MagicMock()
+        orch.to_dict.return_value = dict(ORCH_RESULT)
+        case_file = {"session": {}, "auth_attempts": [], "commands": [], "assessment": {}, "threat_intel": None,
+                     "behavioral_complexity": 4.6, "analysis_routing": {"analysis_tier": "LOCAL_LLM"}}
+        ev = MagicMock()
+        ev.compute_forensic_evidence_hash.return_value = "fh"
+        client = MagicMock()
+        with patch.object(m, "get_session_case_file", new=AsyncMock(return_value=case_file)), \
+             patch.object(m, "build_forensic_fact_block", return_value={}), \
+             patch.object(m, "build_canonical_forensic_evidence", return_value=ev), \
+             patch.object(m, "build_canonical_analysis_context", return_value=MagicMock()), \
+             patch.object(m, "orchestrate_session_analysis", new=AsyncMock(return_value=orch)), \
+             patch.object(m, "clickhouse_client", client):
+            res = await m.orchestrate_session_analysis_endpoint(session_id="7dc9eb4962c5")
+        self.assertEqual(res["final_tier"], "RULE_BASED")
+        client.insert.assert_called_once()
+        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        self.assertEqual(values["endpoint"], "orchestrate")
+        self.assertEqual(values["session_id"], "7dc9eb4962c5")
+        self.assertEqual(values["validation_version"], m.FOV_VERSION)
+
+    async def test_record_failure_does_not_break_response(self):
+        m = self.m
+        client = MagicMock()
+        client.insert.side_effect = RuntimeError("down")
+        with patch.object(m, "clickhouse_client", client):
+            await m._record_analysis_run("orchestrate", "s", dict(ORCH_RESULT))  # must not raise
+
+    def test_ai_analysis_caches_only_validated_cloud(self):
+        src = open(os.path.join(REPO, "backend", "api", "main.py"), encoding="utf-8").read()
+        self.assertIn('cacheable = res.status == "SUCCESS" and res.executed_tier == "CLOUD_LLM"', src)
+        self.assertIn("if cacheable:\n            set_cached_analysis(", src)
+
+
+if __name__ == "__main__":
+    unittest.main()

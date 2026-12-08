@@ -184,6 +184,7 @@ services:
       - OLLAMA_TIMEOUT_SECONDS=900
       - OLLAMA_NUM_CTX=8192
       - OLLAMA_NUM_PREDICT=1536
+      - GEMINI_TIMEOUT_SECONDS=60
     depends_on:
       clickhouse:
         condition: service_healthy

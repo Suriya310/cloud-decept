@@ -16,6 +16,10 @@ from src.session_state import SessionStateManager
 
 logger = logging.getLogger(__name__)
 
+# Graceful shutdown: how long stop() waits for the event in progress. Keep below
+# the container's stop_grace_period (30s in compose).
+DEFAULT_DRAIN_TIMEOUT_SEC = 20.0
+
 
 class EventProcessor:
     """
@@ -34,6 +38,9 @@ class EventProcessor:
         self._processed_event_ids: set = set()
         self._running = False
         self._task: Optional[asyncio.Task] = None
+        # Streams whose own pending entries (left by an interrupted previous run of
+        # this stable consumer) have already been re-read and handled.
+        self._pending_recovered: set = set()
 
     async def start(self) -> None:
         """Start the event processing loop."""
@@ -73,6 +80,8 @@ class EventProcessor:
         ]
 
         for stream, stream_type in streams:
+            if not self._running:
+                break  # shutting down: read nothing more
             try:
                 await self._process_stream(stream, stream_type)
             except Exception as e:
@@ -82,28 +91,53 @@ class EventProcessor:
         await asyncio.sleep(0.5)
 
     async def _process_stream(self, stream: str, stream_type: str) -> None:
-        """Process a single stream."""
-        messages = await self.redis_client.read_batch(stream, count=settings.batch_size)
+        """Process a single stream.
+
+        Delivery policy (AI enrichment, not forensic evidence): at-most-once.
+        Every message that was attempted is acknowledged, whether it succeeded
+        or failed; failures are logged. Previously a batch in which every event
+        failed was never acknowledged and, with no reclaim, stayed in the PEL
+        forever; in a mixed batch the failures were acknowledged silently.
+
+        On the first poll of each stream the consumer re-reads its own pending
+        entries (id "0") left by an interrupted previous run, then switches to
+        new messages (">").
+        """
+        recovering = stream not in self._pending_recovered
+        messages = await self.redis_client.read_batch(
+            stream, count=settings.batch_size, start_id="0" if recovering else ">"
+        )
 
         if not messages:
+            if recovering:
+                self._pending_recovered.add(stream)
             return
 
-        logger.info(f"Read {len(messages)} messages from {stream}")
+        logger.info(
+            f"Read {len(messages)} {'pending (recovery)' if recovering else 'new'} messages from {stream}"
+        )
 
-        processed_count = 0
+        attempted: List[str] = []
+        failed = 0
 
         for msg_id, event_data in messages:
+            if not self._running and attempted:
+                # Shutting down mid-batch: stop here. Unattempted messages stay
+                # pending for this (stable) consumer and are re-read on next start.
+                break
+
+            attempted.append(msg_id)
+
             # Skip if already processed (dedup)
             if msg_id in self._processed_event_ids:
                 logger.debug(f"Skipping duplicate event: {msg_id}")
-                await self.redis_client.ack(stream, [msg_id])
                 continue
 
             try:
-                await self._process_event(stream, stream_type, msg_id, event_data)
-                processed_count += 1
-
+                if event_data:
+                    await self._process_event(stream, stream_type, msg_id, event_data)
             except Exception as e:
+                failed += 1
                 logger.error(f"Error processing event {msg_id} from {stream}: {e}", exc_info=True)
             finally:
                 # Track processed events (bounded cache)
@@ -112,10 +146,13 @@ class EventProcessor:
                     # Keep only recent 5000
                     self._processed_event_ids = set(list(self._processed_event_ids)[-5000:])
 
-        # ACK all processed messages
-        if processed_count > 0:
-            all_msg_ids = [msg_id for msg_id, _ in messages]
-            await self.redis_client.ack(stream, all_msg_ids)
+        if attempted:
+            await self.redis_client.ack(stream, attempted)
+        if failed:
+            logger.warning(
+                f"{failed}/{len(attempted)} events from {stream} failed AI processing "
+                f"and were acknowledged without enrichment"
+            )
 
     async def _process_event(self, stream: str, stream_type: str, msg_id: str, event_data: Dict[str, Any]) -> None:
         """Process a single event based on its stream type."""
@@ -436,9 +473,33 @@ class EventProcessor:
         if msg_id:
             logger.info(f"Published adaptation for session {session_id} (msg_id: {msg_id})")
 
-    async def stop(self) -> None:
-        """Stop the event processing loop gracefully."""
+    async def stop(self, drain_timeout: float = DEFAULT_DRAIN_TIMEOUT_SEC) -> None:
+        """Stop the event processing loop, letting the current event finish.
+
+        The loop stops reading, finishes the event in progress, and acknowledges
+        what it attempted. If that takes longer than drain_timeout the loop is
+        cancelled; unacknowledged entries stay pending for this stable consumer
+        and are re-read on the next start.
+        """
         logger.info("Stopping Stream Processor...")
         self._running = False
-        # Give the loop a moment to exit gracefully
-        await asyncio.sleep(0.1)
+        task = self._task
+        if not task or task.done():
+            return
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=drain_timeout)
+            logger.info("Stream processor drained cleanly before shutdown")
+        except asyncio.TimeoutError:
+            logger.warning(
+                f"Stream processor did not drain within {drain_timeout}s; cancelling. "
+                f"Unacknowledged entries will be re-read on next start."
+            )
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:
+            logger.error(f"Stream processor loop ended with error during shutdown: {e}")

@@ -73,10 +73,12 @@ class RedisClient:
                     logger.warning(f"Could not create consumer group for {stream}: {e}")
 
     async def read_batch(
-        self, stream: str, count: int = None, block_ms: int = 5000
+        self, stream: str, count: int = None, block_ms: int = 5000, start_id: str = ">"
     ) -> List[Tuple[str, Dict[str, Any]]]:
         """
-        Read a batch of new messages from a stream using consumer group.
+        Read a batch of messages from a stream using consumer group.
+        start_id=">" reads new messages; start_id="0" re-reads this consumer's own
+        pending (delivered but unacknowledged) messages.
         Returns list of (message_id, event_data) tuples.
         """
         if not self.redis:
@@ -88,15 +90,21 @@ class RedisClient:
             results = await self.redis.xreadgroup(
                 settings.consumer_group,
                 self.consumer_name,
-                {stream: ">"},
+                {stream: start_id},
                 count=count,
-                block=block_ms,
+                block=block_ms if start_id == ">" else None,
             )
 
             messages = []
             for stream_name, messages_list in results:
                 for msg_id, msg_data in messages_list:
                     # Parse the event data from the 'data' field
+                    if not msg_data:
+                        # Pending entry whose payload was already trimmed from the
+                        # stream (possible when re-reading own PEL): ack it, don't retry.
+                        logger.warning(f"Message {msg_id} on {stream} has no payload (trimmed); will ACK")
+                        messages.append((msg_id, {}))
+                        continue
                     try:
                         event_data = json.loads(msg_data.get("data", "{}"))
                         messages.append((msg_id, event_data))

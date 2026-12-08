@@ -72,6 +72,7 @@ async def lifespan(app: FastAPI):
     # Start processor background task
     import asyncio
     processor_task = asyncio.create_task(processor.start())
+    processor._task = processor_task  # lets processor.stop() drain it on shutdown
 
     logger.info("Stream Processor started successfully")
 
@@ -126,11 +127,12 @@ async def health() -> dict:
     return {
         "status": overall,
         **checks,
-        "consumer_group": "ai_processor",
-        "consumer_name": f"stream-processor-{socket.gethostname()}",
+        "consumer_group": settings.consumer_group,
+        "consumer_name": redis_client.consumer_name if redis_client else None,
     }
 
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "8006"))
-    uvicorn.run("src.main:app", host="0.0.0.0", port=port, reload=False)
+    # Bound how long open connections can delay the lifespan shutdown (processor drain).
+    uvicorn.run("src.main:app", host="0.0.0.0", port=port, reload=False, timeout_graceful_shutdown=5)

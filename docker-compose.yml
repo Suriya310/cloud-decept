@@ -292,6 +292,8 @@ services:
       context: ./services/stream-processor
       dockerfile: Dockerfile
     container_name: clouddecept-stream-processor
+    # Let the processor finish the event in progress and ack on stop
+    stop_grace_period: 30s
     restart: unless-stopped
     ports:
       - "8006:8006"

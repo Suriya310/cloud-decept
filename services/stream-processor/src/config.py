@@ -74,4 +74,47 @@ class Settings(BaseSettings):
         case_sensitive = False
 
 
+import logging
+import os
+
+# Compose passes AI_PROCESSOR_* variables, but the fields above are read from
+# their unprefixed names (CONSUMER_NAME, FROM_ID, ...). Without this mapping the
+# AI_PROCESSOR_* values were silently ignored: notably AI_PROCESSOR_CONSUMER_NAME,
+# so every start used a random consumer name and orphaned its PEL. An explicitly
+# set unprefixed variable still wins.
+LEGACY_ENV_ALIASES = {
+    "consumer_name": "AI_PROCESSOR_CONSUMER_NAME",
+    "consumer_group": "AI_PROCESSOR_CONSUMER_GROUP",
+    "from_id": "AI_PROCESSOR_FROM",
+    "batch_size": "AI_PROCESSOR_BATCH_SIZE",
+    "enabled": "AI_PROCESSOR_ENABLED",
+}
+
+
+def apply_env_aliases(target, environ=None) -> dict:
+    """Copy AI_PROCESSOR_* values onto settings fields; returns what was applied."""
+    environ = os.environ if environ is None else environ
+    upper_keys = {k.upper() for k in environ}
+    applied = {}
+    for field, alias in LEGACY_ENV_ALIASES.items():
+        raw = environ.get(alias)
+        if raw is None or raw == "" or field.upper() in upper_keys:
+            continue
+        current = getattr(target, field, None)
+        try:
+            if isinstance(current, bool):
+                value = raw.strip().lower() in ("1", "true", "yes", "on")
+            elif isinstance(current, int):
+                value = int(raw)
+            else:
+                value = raw
+        except ValueError:
+            logging.getLogger(__name__).warning(f"Ignoring invalid {alias}={raw!r}")
+            continue
+        setattr(target, field, value)
+        applied[field] = value
+    return applied
+
+
 settings = Settings()
+apply_env_aliases(settings)

@@ -394,6 +394,7 @@ export interface DataIntegrityStore {
   orphan_auth_attempts?: number;
   external_auth_attempts?: number;
   formula_balanced: boolean;
+  auth_formula_balanced?: boolean;
 }
 
 export interface AuthOutcomes {

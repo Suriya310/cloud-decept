@@ -139,12 +139,12 @@ export default function SettingsPage() {
   const tabs = [
     { id: 'general', label: 'PREFERENCES', icon: Sliders },
     { id: 'integrations', label: 'HEALTH & SERVICES', icon: Database },
-    { id: 'notifications', label: 'ALERT RULES', icon: Bell },
+    { id: 'notifications', label: 'ALERTS', icon: Bell },
     { id: 'advanced', label: 'DATA ENGINE', icon: Terminal },
   ];
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto text-slate-100 font-mono">
+    <div className="space-y-6 max-w-5xl text-slate-100 pb-12">
       {/* Header HUD */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -158,9 +158,9 @@ export default function SettingsPage() {
             </span>
             <span className="text-xs font-mono text-cyan-300">SOC Control Plane</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-            <Shield className="w-7 h-7 text-cyan-400" />
-            COMMAND CENTER SETTINGS
+          <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+            <Shield className="w-5 h-5 text-slate-400" />
+            Settings and health
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
             Configure telemetry polling cadences, display parameters, and probe microservice health endpoints
@@ -180,7 +180,7 @@ export default function SettingsPage() {
       {/* Main Glass Panel */}
       <div className="glass-panel border border-cyan-500/20 rounded-xl overflow-hidden">
         {/* Navigation Tabs */}
-        <div className="border-b border-cyan-500/20 bg-[#050a18]/80 p-2">
+        <div className="border-b border-cyan-500/20 bg-[#0b101b]/80 p-2">
           <nav className="flex flex-wrap gap-2" aria-label="Settings tabs">
             {tabs.map((tab) => (
               <button
@@ -215,7 +215,7 @@ export default function SettingsPage() {
                       Telemetry Auto-Refresh Interval
                     </label>
                     <select
-                      className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 text-xs bg-[#0b101b]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
                       value={refreshInterval}
                       onChange={(e) => setRefreshInterval(e.target.value)}
                     >
@@ -236,7 +236,7 @@ export default function SettingsPage() {
                       Default Table Page Size <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet)</span>
                     </label>
                     <select
-                      className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 text-xs bg-[#0b101b]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
                       value={pageSize}
                       onChange={(e) => setPageSize(e.target.value)}
                     >
@@ -252,7 +252,7 @@ export default function SettingsPage() {
                       Display Timezone <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet — times show in UTC)</span>
                     </label>
                     <select
-                      className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 text-xs bg-[#0b101b]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
                     >
@@ -269,7 +269,7 @@ export default function SettingsPage() {
                       Timestamp Representation <span className="normal-case font-normal text-amber-400/80">(saved; not applied yet)</span>
                     </label>
                     <select
-                      className="w-full px-3 py-2 text-xs bg-[#050a18]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 text-xs bg-[#0b101b]/90 border border-cyan-500/20 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-400"
                       value={dateFormat}
                       onChange={(e) => setDateFormat(e.target.value)}
                     >
@@ -295,7 +295,7 @@ export default function SettingsPage() {
                   ].map((pref) => (
                     <label
                       key={pref.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-[#050a18]/60 border border-cyan-500/10 hover:border-cyan-500/30 transition-colors cursor-pointer"
+                      className="flex items-center justify-between p-3 rounded-lg bg-[#0b101b]/60 border border-cyan-500/10 hover:border-cyan-500/30 transition-colors cursor-pointer"
                     >
                       <span className="text-xs text-slate-300">{pref.label}</span>
                       <input
@@ -331,7 +331,7 @@ export default function SettingsPage() {
                   ].map((service) => (
                     <div
                       key={service.key}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-lg bg-[#050a18]/60 border border-cyan-500/20"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-lg bg-[#0b101b]/60 border border-cyan-500/20"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="p-2 rounded-lg bg-cyan-950/60 border border-cyan-500/30 text-cyan-400">
@@ -385,44 +385,18 @@ export default function SettingsPage() {
           )}
 
           {activeTab === 'notifications' && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2 flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-cyan-400" />
-                  SOC Critical Alert Thresholds
-                </h3>
-                <p className="text-xs text-slate-400 mb-4 font-sans">
-                  Rules that trigger immediate SOC escalation notifications upon anomalous adversary behavior.
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-slate-400" />
+                Alert delivery
+              </h3>
+              <div className="p-4 rounded-lg border border-slate-800 bg-slate-900/50 text-[13px] text-slate-300 leading-relaxed font-sans">
+                <p className="font-medium text-white">No alert delivery is configured.</p>
+                <p className="mt-1.5 text-slate-400">
+                  CloudDecept does not send notifications to a SIEM, chat or paging service. The dashboard is pull-only:
+                  use the High-value incidents panel on the command center and the session explorer filters to find activity.
+                  Alert rules will appear here only once a delivery integration exists in the backend.
                 </p>
-
-                <div className="space-y-3">
-                  {[
-                    { id: 'alert_critical', label: 'CRITICAL THREAT THRESHOLD (THREAT SCORE >= 70)', channels: 'SIEM / DISCORD / EMAIL', enabled: true },
-                    { id: 'alert_new_ip', label: 'NEW ATTACKER IP RECONNAISSANCE DETECTED', channels: 'WEBHOOK / SLACK', enabled: true },
-                    { id: 'alert_credentials', label: 'CREDENTIAL HARVESTING ATTEMPT (AWS/SSH)', channels: 'PAGERDUTY / EMAIL', enabled: true },
-                    { id: 'alert_exfil', label: 'DATA EXFILTRATION TRAFFIC BURST DETECTED', channels: 'SIEM / PAGERDUTY', enabled: true },
-                  ].map((alert) => (
-                    <div
-                      key={alert.id}
-                      className="p-3.5 rounded-lg bg-[#050a18]/60 border border-cyan-500/20 flex items-center justify-between"
-                    >
-                      <label className="flex items-center gap-3 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          defaultChecked={alert.enabled}
-                          className="w-4 h-4 accent-cyan-400 bg-cyan-950 border border-cyan-500/40 rounded cursor-pointer"
-                        />
-                        <div>
-                          <p className="text-xs font-bold text-white">{alert.label}</p>
-                          <p className="text-[10px] text-cyan-400/80">DISPATCH: {alert.channels}</p>
-                        </div>
-                      </label>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 font-bold">
-                        ENFORCED
-                      </span>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           )}
@@ -439,7 +413,7 @@ export default function SettingsPage() {
                 </p>
 
                 <div className="space-y-3">
-                  <div className="p-4 rounded-lg bg-[#050a18]/60 border border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="p-4 rounded-lg bg-[#0b101b]/60 border border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold text-white">EXPORT FULL SESSION TELEMETRY</p>
                       <p className="text-[11px] text-slate-400 font-sans mt-0.5">
@@ -455,7 +429,7 @@ export default function SettingsPage() {
                     </button>
                   </div>
 
-                  <div className="p-4 rounded-lg bg-[#050a18]/60 border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="p-4 rounded-lg bg-[#0b101b]/60 border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold text-rose-300">PURGE LOCAL PREFERENCES & CACHE</p>
                       <p className="text-[11px] text-slate-400 font-sans mt-0.5">
@@ -476,6 +450,6 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

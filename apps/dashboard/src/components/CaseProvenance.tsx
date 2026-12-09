@@ -20,7 +20,7 @@ import { safeCopyToClipboard } from '@/lib/clipboard';
 import type { AnalysisRunsResponse, EvidenceIntegrity } from '@/lib/types';
 import { SourceSessionsPreview } from './SourceSessionsPreview';
 
-const panel = 'p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3';
+const panel = 'p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3';
 const heading = 'text-xs font-bold text-white uppercase tracking-wider';
 
 function shortHash(h: string | null | undefined) {
@@ -52,7 +52,9 @@ function statusClass(status: string | null) {
   const s = (status || '').toUpperCase();
   if (s.startsWith('FALLBACK')) return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
   if (s.includes('FAIL') || s.includes('ERROR') || s.includes('REJECT')) return 'bg-rose-500/15 text-rose-300 border-rose-500/40';
-  if (s) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+  // Green only where the status itself states a passed validation; anything else is neutral.
+  if (/(^|_)(VALID|VALIDATED|PASS|PASSED|OK)(_|$)/.test(s)) return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
+  if (s) return 'bg-slate-800 text-slate-300 border-slate-700';
   return 'bg-slate-800 text-slate-400 border-slate-700';
 }
 

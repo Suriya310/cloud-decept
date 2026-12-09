@@ -172,19 +172,19 @@ function AttackersPageContent() {
     }
     const summary = `Recorded: ${parts.join(' · ')}.`;
     if (effectiveTotalCommands > 0) {
-      return { label: 'COMMANDS RECORDED', badgeClass: 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30', summary };
+      return { label: 'COMMANDS RECORDED', badgeClass: 'bg-cyan-950/80 text-cyan-300 border border-cyan-500/30', summary };
     }
     return { label: 'NO COMMANDS RECORDED', badgeClass: 'bg-slate-900 text-slate-300 border border-slate-700', summary };
   }, [effectiveTotalCommands, effectiveTotalSessions, attackerDetail]);
 
   return (
-    <div className="space-y-5 font-mono pb-12">
+    <div className="space-y-5 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-cyan-500/20">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
-            <Target className="w-5 h-5 text-cyan-400" />
-            <span>THREAT ACTOR DOSSIER & BEHAVIORAL PROFILING</span>
+          <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+            <Target className="w-5 h-5 text-slate-400" />
+            <span>Source IPs</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Profiling aggressive threat actors, autonomous scanners, and interactive adversaries ({timeWindowHours >= 87600 ? 'All-Time' : `Last ${timeWindowHours}h`})
@@ -199,7 +199,7 @@ function AttackersPageContent() {
                 loadAttackerDetail(selectedIp);
               }
             }}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 transition-all"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 transition-all"
             title="Refresh threat actor rosters"
           >
             <RefreshCw className={cn('w-4 h-4 text-cyan-400', attackerDetailLoading && 'animate-spin')} />
@@ -211,7 +211,7 @@ function AttackersPageContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Attacker Roster & Triage */}
         <div className="lg:col-span-4 space-y-3">
-          <div className="p-3 bg-[#070e22] rounded-xl border border-cyan-500/20 space-y-2">
+          <div className="p-3 bg-[#0e1422] rounded-xl border border-cyan-500/20 space-y-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
               <input
@@ -219,7 +219,7 @@ function AttackersPageContent() {
                 placeholder="Search IP, country, intent..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
 
@@ -231,7 +231,7 @@ function AttackersPageContent() {
                   'px-2 py-0.5 rounded border transition-all',
                   behaviorFilter === 'all'
                     ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold'
-                    : 'bg-[#040816] text-slate-400 border-cyan-500/15 hover:text-slate-200'
+                    : 'bg-[#0b1019] text-slate-400 border-cyan-500/15 hover:text-slate-200'
                 )}
               >
                 LISTED ({attackersList.length})
@@ -241,8 +241,8 @@ function AttackersPageContent() {
                 className={cn(
                   'px-2 py-0.5 rounded border transition-all',
                   behaviorFilter === 'commands'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400 font-bold'
-                    : 'bg-[#040816] text-slate-400 border-cyan-500/15 hover:text-slate-200'
+                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold'
+                    : 'bg-[#0b1019] text-slate-400 border-cyan-500/15 hover:text-slate-200'
                 )}
               >
                 WITH COMMANDS
@@ -253,7 +253,7 @@ function AttackersPageContent() {
                   'px-2 py-0.5 rounded border transition-all',
                   behaviorFilter === 'sprayers'
                     ? 'bg-slate-800 text-slate-200 border-slate-600 font-bold'
-                    : 'bg-[#040816] text-slate-400 border-cyan-500/15 hover:text-slate-200'
+                    : 'bg-[#0b1019] text-slate-400 border-cyan-500/15 hover:text-slate-200'
                 )}
               >
                 NO COMMANDS
@@ -267,7 +267,7 @@ function AttackersPageContent() {
 
           <div className="space-y-2 max-h-[720px] overflow-y-auto scrollbar-thin pr-1">
             {filteredAttackers.length === 0 ? (
-              <div className="p-6 text-center rounded-xl bg-[#070e22] border border-cyan-500/15 text-slate-500 text-xs">
+              <div className="p-6 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15 text-slate-500 text-xs">
                 No threat actors matched your filter criteria.
               </div>
             ) : (
@@ -286,8 +286,8 @@ function AttackersPageContent() {
                     className={cn(
                       'p-3 rounded-xl border cursor-pointer transition-all',
                       isSelected
-                        ? 'bg-cyan-950/40 border-cyan-400 shadow-md shadow-cyan-950/50'
-                        : 'bg-[#070e22] border-cyan-500/15 hover:border-cyan-500/30'
+                        ? 'bg-cyan-950/40 border-cyan-400 shadow-md'
+                        : 'bg-[#0e1422] border-cyan-500/15 hover:border-cyan-500/30'
                     )}
                   >
                     <div className="flex items-center justify-between">
@@ -310,7 +310,7 @@ function AttackersPageContent() {
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1 pt-1 border-t border-cyan-500/10">
-                      <span className={cn('font-bold', aCmds > 0 ? 'text-emerald-400' : 'text-slate-500')}>
+                      <span className={cn('font-bold', aCmds > 0 ? 'text-cyan-400' : 'text-slate-500')}>
                         {aCmds.toLocaleString()} Cmds
                       </span>
                       <span className="text-slate-400">{normalizeIntent(a.primary_intent).label}</span>
@@ -327,7 +327,7 @@ function AttackersPageContent() {
           {selectedAttacker ? (
             <div className="space-y-4">
               {/* Dossier Card Header */}
-              <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3.5">
+              <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-cyan-500/15">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-lg bg-cyan-950/50 border border-cyan-500/30">
@@ -381,7 +381,7 @@ function AttackersPageContent() {
                 </div>
 
                 {/* Behavioral Mode Banner */}
-                <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-slate-500 uppercase block">OBSERVED BEHAVIOR MODE:</span>
                     <span className="text-xs text-slate-300">{behaviorMode.summary}</span>
@@ -393,25 +393,25 @@ function AttackersPageContent() {
 
                 {/* Metric Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 uppercase block" title="Every recorded session from this IP, including any whose id marks them as tests (the roster excludes those).">TOTAL SESSIONS (ALL)</span>
                     <span className="text-base font-bold text-white mt-0.5 block">
                       {effectiveTotalSessions.toLocaleString()}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 uppercase block">COMMAND EXECUTIONS</span>
-                    <span className={cn('text-base font-bold mt-0.5 block', effectiveTotalCommands > 0 ? 'text-emerald-400' : 'text-slate-500')}>
+                    <span className={cn('text-base font-bold mt-0.5 block', effectiveTotalCommands > 0 ? 'text-cyan-400' : 'text-slate-500')}>
                       {effectiveTotalCommands.toLocaleString()}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 uppercase block">AUTH ATTEMPTS</span>
                     <span className="text-base font-bold text-amber-300 mt-0.5 block">
                       {(attackerDetail?.total_auth_attempts ?? 0).toLocaleString()}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 uppercase block">THREAT TIER</span>
                     <span className={cn('text-xs font-bold mt-1 inline-block px-1.5 py-0.5 rounded border', threat.badgeClass)}>
                       {threat.label.toUpperCase()} ({effectiveSkillLevel == null ? "skill not scored" : `${effectiveSkillLevel}/10`})
@@ -421,10 +421,10 @@ function AttackersPageContent() {
               </div>
 
               {/* Actor Commands Section */}
-              <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-                <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+              <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+                <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-emerald-400" />
+                    <Terminal className="w-4 h-4 text-cyan-400" />
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                       COMMANDS EXECUTED BY THIS ACTOR
                     </h3>
@@ -458,12 +458,12 @@ function AttackersPageContent() {
                         className="p-3 flex items-center justify-between hover:bg-cyan-950/20 transition-all text-xs"
                       >
                         <div className="flex items-center gap-2 truncate max-w-md">
-                          <span className="text-emerald-400 font-bold">$</span>
+                          <span className="text-cyan-400 font-bold">$</span>
                           <span className="font-bold text-white font-mono truncate">{cmd.command}</span>
                         </div>
 
                         <div className="flex items-center gap-3 flex-shrink-0">
-                          <span className="text-emerald-400 font-bold">
+                          <span className="text-cyan-400 font-bold">
                             {cmd.executions} Executions
                           </span>
                           <span className="text-slate-500">•</span>
@@ -485,8 +485,8 @@ function AttackersPageContent() {
               </div>
 
               {/* Sessions from this source: most recent, exact total, link to the full list */}
-              <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-                <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+              <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+                <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -501,7 +501,7 @@ function AttackersPageContent() {
               </div>
             </div>
           ) : (
-            <div className="p-12 text-center rounded-xl bg-[#070e22] border border-cyan-500/15 text-slate-400 text-xs">
+            <div className="p-12 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15 text-slate-400 text-xs">
               Select an attacker IP on the left to review their complete threat profile and recorded attack sessions.
             </div>
           )}

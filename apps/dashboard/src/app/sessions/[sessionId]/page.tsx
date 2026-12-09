@@ -489,7 +489,7 @@ export default function SessionInvestigationPage() {
     const notFound = /404|not found/i.test(sessionError);
     return (
       <div className="p-12 min-h-[60vh] flex items-center justify-center font-mono">
-        <div className="p-8 rounded-2xl text-center border border-rose-500/30 bg-[#070e22] max-w-md">
+        <div className="p-8 rounded-2xl text-center border border-rose-500/30 bg-[#0e1422] max-w-md">
           <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-3" />
           <h2 className="text-sm font-bold text-white uppercase tracking-wider">
             {notFound ? 'SESSION NOT FOUND' : 'CASE FILE COULD NOT BE LOADED'}
@@ -513,7 +513,7 @@ export default function SessionInvestigationPage() {
   if (!session || session.session_id !== sessionId) {
     return (
       <div className="p-12 min-h-[60vh] flex items-center justify-center font-mono">
-        <div className="p-8 rounded-2xl text-center border border-cyan-500/30 bg-[#070e22] max-w-md">
+        <div className="p-8 rounded-2xl text-center border border-cyan-500/30 bg-[#0e1422] max-w-md">
           <Activity className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-3" />
           <h2 className="text-sm font-bold text-white uppercase tracking-wider">LOADING CASE FILE...</h2>
           <p className="text-xs text-slate-400 mt-1">Fetching session, command, authentication and assessment records for {sessionId}</p>
@@ -534,28 +534,28 @@ export default function SessionInvestigationPage() {
     session.lifecycle_status === 'no_close_recorded' ? 'NO CLOSE RECORDED' : 'CLOSED';
 
   const statusBadgeColor =
-    statusLabel === 'AUTH ACCEPTED' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+    statusLabel === 'AUTH ACCEPTED' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
     statusLabel === 'AUTH REJECTED' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
     statusLabel === 'NO CLOSE RECORDED' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
     'bg-slate-800 text-slate-400 border-slate-700';
 
   return (
-    <div className="space-y-6 font-mono pb-12">
+    <div className="space-y-6 pb-12">
       {/* Navigation & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-cyan-500/15">
         <div className="flex items-center gap-3">
           <Link
             href={backHref}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/20 text-slate-400 hover:text-cyan-300 hover:border-cyan-400 transition-all"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/20 text-slate-400 hover:text-cyan-300 hover:border-cyan-400 transition-all"
             title={backLabel}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-cyan-400 tracking-wider">CASE FILE</span>
+              <span className="text-xs text-slate-400">Case file</span>
               <span className="text-xs text-slate-500">•</span>
-              <span className="text-xs font-bold text-slate-200">{session.session_id}</span>
+              <span className="text-xs font-mono text-slate-200 break-all">{session.session_id}</span>
               <button
                 onClick={(e) => handleCopy(session.session_id, 'sid', e)}
                 className="text-slate-500 hover:text-cyan-300 p-1"
@@ -564,14 +564,14 @@ export default function SessionInvestigationPage() {
                 {copiedKey === 'sid' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase mt-0.5">
-              FORENSIC ATTACK INVESTIGATION
+            <h1 className="text-lg sm:text-xl font-semibold text-white mt-0.5">
+              Session case file
             </h1>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={handleAnalyzeWithAI}
             disabled={aiLoading}
@@ -579,19 +579,19 @@ export default function SessionInvestigationPage() {
               "flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold tracking-wider transition-all",
               aiLoading
                 ? "bg-purple-950/40 border-purple-500/40 text-purple-300 cursor-wait"
-                : "bg-gradient-to-r from-purple-950/60 to-cyan-950/60 border-purple-500/50 text-purple-200 hover:border-purple-400 hover:text-white shadow-sm shadow-purple-900/20"
+                : "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white"
             )}
             title="Request a server-side AI interpretation of this session's recorded telemetry (each request is recorded in the analysis history)"
           >
             <Sparkles className={cn("w-3.5 h-3.5 text-purple-400", aiLoading && "animate-spin")} />
-            <span>{aiLoading ? "ANALYZING RECORDED EVIDENCE..." : "ANALYZE WITH AI"}</span>
+            <span>{aiLoading ? "Analysing recorded evidence…" : "Analyse with AI"}</span>
           </button>
           <button
             onClick={exportCaseFile}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 hover:bg-cyan-950/30 transition-all"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 hover:bg-cyan-950/30 transition-all"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>EXPORT CASE FILE</span>
+            <span>Export case file</span>
           </button>
         </div>
       </div>
@@ -600,7 +600,7 @@ export default function SessionInvestigationPage() {
       {/* Case Dossier Summary Header */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {/* Attacker IP */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Globe className="w-3 h-3 text-cyan-400" />
             <span>ATTACKER</span>
@@ -618,7 +618,7 @@ export default function SessionInvestigationPage() {
         </div>
 
         {/* Status */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Activity className="w-3 h-3 text-cyan-400" />
             <span>STATUS</span>
@@ -634,7 +634,7 @@ export default function SessionInvestigationPage() {
         </div>
 
         {/* Threat Assessment */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <AlertOctagon className="w-3 h-3 text-cyan-400" />
             <span>THREAT LEVEL</span>
@@ -657,7 +657,7 @@ export default function SessionInvestigationPage() {
         </div>
 
         {/* Primary Intent */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Shield className="w-3 h-3 text-cyan-400" />
             <span>PRIMARY INTENT</span>
@@ -671,7 +671,7 @@ export default function SessionInvestigationPage() {
         </div>
 
         {/* Credentials Probed */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <KeyRound className="w-3 h-3 text-cyan-400" />
             <span>AUTH EVENTS</span>
@@ -683,7 +683,7 @@ export default function SessionInvestigationPage() {
             {authError ? (
               <span className="text-rose-400">Load failed</span>
             ) : isAuthAccepted ? (
-              <span className="text-emerald-400 font-bold">AUTH ACCEPTED</span>
+              <span className="text-amber-400 font-bold">AUTH ACCEPTED</span>
             ) : authEvents.length > 0 ? (
               <span className="text-rose-400">All Rejected</span>
             ) : (
@@ -693,7 +693,7 @@ export default function SessionInvestigationPage() {
         </div>
 
         {/* Command events */}
-        <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Terminal className="w-3 h-3 text-cyan-400" />
             <span>COMMANDS</span>
@@ -707,7 +707,7 @@ export default function SessionInvestigationPage() {
             ) : commandsTruncated ? (
               <span className="text-amber-400 font-bold">of {expectedCommands} (truncated)</span>
             ) : hasCommandEvidence ? (
-              <span className="text-emerald-400 font-bold">COMMAND EVENTS SEEN</span>
+              <span className="text-cyan-400 font-bold">COMMAND EVENTS SEEN</span>
             ) : (
               'No command events'
             )}
@@ -743,7 +743,7 @@ export default function SessionInvestigationPage() {
 
       {/* AI ANALYSIS UNAVAILABLE ERROR PANEL */}
       {aiError && (
-        <div className="p-4 rounded-xl bg-[#14081e]/80 border border-purple-500/40 space-y-3">
+        <div className="p-4 rounded-xl bg-[#141221]/80 border border-purple-500/40 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-purple-400" />
@@ -772,7 +772,7 @@ export default function SessionInvestigationPage() {
 
       {/* AI FORENSIC ANALYSIS PANEL (GEMINI INTERPRETATION) */}
       {aiAnalysis && (
-        <div className="p-4.5 rounded-xl bg-gradient-to-b from-[#130826] to-[#0a0718] border border-purple-500/35 space-y-4 shadow-lg shadow-purple-950/20">
+        <div className="p-4.5 rounded-xl bg-gradient-to-b from-[#130826] to-[#0a0718] border border-purple-500/35 space-y-4 shadow-lg">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-purple-500/20">
             <div className="flex items-center gap-2.5">
@@ -806,7 +806,7 @@ export default function SessionInvestigationPage() {
               <span className={cn(
                 "px-2.5 py-1 rounded text-[10px] font-bold border",
                 aiAnalysis.confidence?.toLowerCase() === "high"
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                  ? "bg-slate-500/20 text-slate-300 border-slate-500/40"
                   : aiAnalysis.confidence?.toLowerCase() === "medium"
                   ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
                   : "bg-amber-500/20 text-amber-300 border-amber-500/40"
@@ -826,7 +826,7 @@ export default function SessionInvestigationPage() {
 
           {/* Incident Summary & Likely Intent */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-1.5">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-1.5">
               <div className="text-[10px] font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Bot className="w-3.5 h-3.5 text-purple-400" />
                 <span>INCIDENT SUMMARY</span>
@@ -836,7 +836,7 @@ export default function SessionInvestigationPage() {
               </p>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-1.5">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-1.5">
               <div className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-cyan-400" />
                 <span>LIKELY ATTACKER INTENT</span>
@@ -850,7 +850,7 @@ export default function SessionInvestigationPage() {
           {/* Key Evidence & Attack Progression */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Key Evidence */}
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-2">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-2">
               <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">
                 KEY FORENSIC EVIDENCE
               </div>
@@ -865,7 +865,7 @@ export default function SessionInvestigationPage() {
             </div>
 
             {/* Attack Progression */}
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-2">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-2">
               <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">
                 ATTACK PROGRESSION PHASES
               </div>
@@ -884,7 +884,7 @@ export default function SessionInvestigationPage() {
 
           {/* MITRE ATT&CK Interpretation */}
           {aiAnalysis.mitre_interpretation && aiAnalysis.mitre_interpretation.length > 0 && (
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-2.5">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-2.5">
               <div className="text-[10px] font-bold text-purple-300 uppercase tracking-wider flex items-center justify-between">
                 <span>MITRE ATT&CK TECHNIQUES — MODEL INTERPRETATION</span>
                 <span className="text-[10px] text-slate-500 font-normal">Model commentary on CloudDecept's rule-based technique mappings</span>
@@ -908,7 +908,7 @@ export default function SessionInvestigationPage() {
 
           {/* Risk Assessment & Recommended Actions */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-1.5">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-1.5">
               <div className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
                 <span>OPERATIONAL RISK ASSESSMENT</span>
                 {typeof aiAnalysis.risk_assessment === 'object' && aiAnalysis.risk_assessment?.verified_severity && (
@@ -924,14 +924,14 @@ export default function SessionInvestigationPage() {
               </p>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-[#070514] border border-purple-500/20 space-y-1.5">
-              <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+            <div className="p-3.5 rounded-lg bg-[#0e0f1a] border border-purple-500/20 space-y-1.5">
+              <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">
                 RECOMMENDED DEFENSIVE ACTIONS
               </div>
               <ul className="space-y-1 text-xs text-slate-300">
                 {aiAnalysis.recommended_actions?.map((action, idx) => (
                   <li key={idx} className="flex items-start gap-2">
-                    <span className="text-emerald-400 mt-0.5">→</span>
+                    <span className="text-cyan-400 mt-0.5">→</span>
                     <span className="leading-snug">{action}</span>
                   </li>
                 ))}
@@ -941,7 +941,7 @@ export default function SessionInvestigationPage() {
 
           {/* Limitations & Forensic Boundaries */}
           {aiAnalysis.limitations && aiAnalysis.limitations.length > 0 && (
-            <div className="p-2.5 rounded bg-[#070514]/70 border border-purple-500/15 text-[11px] text-slate-400 flex items-start gap-2">
+            <div className="p-2.5 rounded bg-[#0e0f1a]/70 border border-purple-500/15 text-[11px] text-slate-400 flex items-start gap-2">
               <span className="text-purple-400 font-bold uppercase text-[10px] tracking-wider shrink-0 mt-0.5">
                 VISIBILITY BOUNDARIES:
               </span>
@@ -954,7 +954,7 @@ export default function SessionInvestigationPage() {
       )}
 
       {/* EXECUTIVE ATTACK SUMMARY (ANALYST NARRATIVE & PROVENANCE) */}
-      <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/25 space-y-2.5">
+      <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/25 space-y-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-cyan-500/15 pb-2">
 
           <div className="flex items-center gap-2">
@@ -1000,14 +1000,14 @@ export default function SessionInvestigationPage() {
       <CaseProvenance sessionId={session.session_id} ip={ip === 'unknown' ? null : ip} reloadKey={provenanceKey} />
 
       {/* Forensic Tabs */}
-      <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-2 overflow-x-auto scrollbar-thin">
+        <div className="flex items-center gap-2 flex-nowrap">
           <button
             onClick={() => setActiveTab('timeline')}
             className={cn(
               'px-3.5 py-1.5 rounded-lg text-xs font-bold tracking-wider transition-all flex items-center gap-2',
               activeTab === 'timeline'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-sm shadow-cyan-950'
+                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-sm'
                 : 'text-slate-400 hover:text-white hover:bg-slate-900'
             )}
           >
@@ -1099,15 +1099,15 @@ export default function SessionInvestigationPage() {
       {/* TAB 1: UNIFIED CHRONOLOGICAL ATTACK TIMELINE */}
       {activeTab === 'timeline' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-[#070e22] px-4 py-2.5 rounded-lg border border-cyan-500/15 text-xs text-slate-400">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-[#0e1422] px-4 py-2.5 rounded-lg border border-slate-800 text-xs text-slate-400">
             <span>
-              Unified Chronological Stream: All connection, authentication, command executions, deception actions, and termination events ordered by UTC timestamp.
+              Recorded connection, authentication, command, deception and close events, ordered by UTC timestamp.
             </span>
-            <span className="text-cyan-300 font-bold">{unifiedTimeline.length} Chronological Nodes</span>
+            <span className="text-slate-200 font-medium shrink-0 tabular-nums">{unifiedTimeline.length} events</span>
           </div>
 
           {unifiedTimeline.length === 0 ? (
-            <div className="p-8 text-center rounded-xl bg-[#070e22] border border-cyan-500/15 text-slate-400 text-xs">
+            <div className="p-8 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15 text-slate-400 text-xs">
               No timeline events recorded for this session.
             </div>
           ) : (
@@ -1116,7 +1116,7 @@ export default function SessionInvestigationPage() {
                 const isExpanded = expandedEvents.has(item.id);
                 const nodeColor =
                   item.type === 'connection' ? 'border-cyan-400 bg-cyan-950 text-cyan-400' :
-                  item.type === 'auth' ? (item.status === 'success' ? 'border-emerald-400 bg-emerald-950 text-emerald-400' : 'border-rose-400 bg-rose-950 text-rose-400') :
+                  item.type === 'auth' ? (item.status === 'success' ? 'border-amber-400 bg-amber-950 text-amber-400' : 'border-rose-400 bg-rose-950 text-rose-400') :
                   item.type === 'command' ? 'border-amber-400 bg-amber-950 text-amber-400' :
                   item.type === 'adaptation' ? 'border-purple-400 bg-purple-950 text-purple-400' :
                   item.type === 'threat_assessment' ? 'border-teal-400 bg-teal-950 text-teal-400' :
@@ -1140,18 +1140,22 @@ export default function SessionInvestigationPage() {
                     {/* Event Card */}
                     <div
                       className={cn(
-                        'rounded-xl border transition-all cursor-pointer bg-[#070e22]/90 hover:bg-[#09132e]',
-                        isExpanded ? 'border-cyan-500/40 shadow-lg shadow-cyan-950/40' : 'border-cyan-500/15'
+                        'rounded-xl border transition-all cursor-pointer bg-[#0e1422]/90 hover:bg-[#09132e]',
+                        isExpanded ? 'border-cyan-500/40 shadow-lg' : 'border-cyan-500/15'
                       )}
                       onClick={() => toggleEvent(item.id)}
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEvent(item.id); } }}
                     >
-                      <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-[11px] font-bold text-cyan-300">
+                      <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                          <span className="text-[11px] font-medium text-slate-300 tabular-nums">
                             {formatTimestamp(item.timestamp)}
                           </span>
                           <span className="text-slate-600">•</span>
-                          <span className="text-xs font-bold text-white tracking-wide">
+                          <span className="text-xs font-semibold text-white break-words">
                             {item.title}
                           </span>
                           {item.badge && (
@@ -1161,8 +1165,8 @@ export default function SessionInvestigationPage() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-slate-400 truncate max-w-md">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-xs text-slate-400 truncate sm:max-w-md min-w-0">
                             {item.summary}
                           </span>
                           {isExpanded ? (
@@ -1175,12 +1179,12 @@ export default function SessionInvestigationPage() {
 
                       {/* Expandable Forensic Case Details */}
                       {isExpanded && item.details && (
-                        <div className="px-4 pb-4 pt-2 border-t border-cyan-500/15 space-y-3 bg-[#050b1d] rounded-b-xl">
+                        <div className="px-4 pb-4 pt-2 border-t border-cyan-500/15 space-y-3 bg-[#0b101b] rounded-b-xl">
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                             {Object.entries(item.details).map(([key, val]) => {
                               if (key === 'Output Content') return null;
                               return (
-                                <div key={key} className="p-2 rounded bg-[#070e22] border border-cyan-500/10">
+                                <div key={key} className="p-2 rounded bg-[#0e1422] border border-cyan-500/10">
                                   <span className="text-[10px] text-slate-400 block uppercase">{key}</span>
                                   <span className="text-xs font-bold text-slate-200 block break-words mt-0.5">
                                     {String(val)}
@@ -1203,7 +1207,7 @@ export default function SessionInvestigationPage() {
                                   <span>{copiedKey === `out-${item.id}` ? 'Copied' : 'Copy Output'}</span>
                                 </button>
                               </div>
-                              <pre className="p-3 rounded-lg bg-[#02050f] border border-cyan-500/20 text-xs font-mono text-emerald-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
+                              <pre className="p-3 rounded-lg bg-[#080c14] border border-cyan-500/20 text-xs font-mono text-cyan-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
                                 {item.details['Output Content']}
                               </pre>
                             </div>
@@ -1222,11 +1226,11 @@ export default function SessionInvestigationPage() {
       {/* TAB 2: COMMAND FORENSICS TERMINAL */}
       {activeTab === 'commands' && (
         <div className="space-y-4">
-          <div className="p-3 bg-[#070e22] rounded-xl border border-cyan-500/15 text-xs text-slate-400">
+          <div className="p-3 bg-[#0e1422] rounded-xl border border-cyan-500/15 text-xs text-slate-400">
             <span>Telemetry Notice: Commands are ingested as raw execution telemetry. Intent classification is evaluated at session level by Threat Intelligence and mapped to MITRE ATT&CK techniques below.</span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#070e22] p-3 rounded-xl border border-cyan-500/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0e1422] p-3 rounded-xl border border-cyan-500/20">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
               <input
@@ -1234,7 +1238,7 @@ export default function SessionInvestigationPage() {
                 placeholder="Filter commands or outputs..."
                 value={commandFilter}
                 onChange={(e) => setCommandFilter(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
             <div className="text-xs text-slate-400">
@@ -1243,7 +1247,7 @@ export default function SessionInvestigationPage() {
           </div>
 
           {filteredCommands.length === 0 ? (
-            <div className="p-8 text-center rounded-xl bg-[#070e22] border border-cyan-500/15">
+            <div className="p-8 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15">
               <Terminal className="w-8 h-8 text-slate-500 mx-auto mb-2" />
               <h3 className="text-sm font-bold text-white uppercase">NO COMMANDS OBSERVED IN THIS SESSION</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
@@ -1258,12 +1262,12 @@ export default function SessionInvestigationPage() {
                 return (
                   <div
                     key={cmd.event_id || idx}
-                    className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden"
+                    className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden"
                   >
                     {/* Command bar */}
-                    <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-emerald-400 font-bold text-xs">$</span>
+                        <span className="text-cyan-400 font-bold text-xs">$</span>
                         <span className="text-xs font-bold text-white font-mono">{cmd.command}</span>
                         {cmd.arguments && cmd.arguments.length > 0 && (
                           <span className="text-xs text-slate-400">{cmd.arguments.join(' ')}</span>
@@ -1294,7 +1298,7 @@ export default function SessionInvestigationPage() {
                     </div>
 
                     {/* Output terminal */}
-                    <div className="p-3.5 bg-[#02050f]">
+                    <div className="p-3.5 bg-[#080c14]">
                       <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1.5 uppercase">
                         <span>STDOUT / STDERR RECORD</span>
                         <button
@@ -1305,14 +1309,14 @@ export default function SessionInvestigationPage() {
                           <span>{copiedKey === `cmd-out-${idx}` ? 'Copied' : 'Copy'}</span>
                         </button>
                       </div>
-                      <pre className="text-xs text-emerald-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto scrollbar-thin">
+                      <pre className="text-xs text-cyan-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto scrollbar-thin">
                         {cmd.output ? cmd.output : <span className="text-slate-600 italic">(No standard output returned)</span>}
                       </pre>
                     </div>
 
                     {/* MITRE Mapping */}
                     {cmd.mitre_techniques && cmd.mitre_techniques.length > 0 && (
-                      <div className="px-3.5 py-2 bg-[#050b1d] border-t border-cyan-500/10 flex flex-wrap items-center gap-2 text-xs">
+                      <div className="px-3.5 py-2 bg-[#0b101b] border-t border-cyan-500/10 flex flex-wrap items-center gap-2 text-xs">
                         <span className="text-[10px] text-slate-400 uppercase">TECHNIQUES:</span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {cmd.mitre_techniques.map((t) => {
@@ -1357,17 +1361,17 @@ export default function SessionInvestigationPage() {
       {activeTab === 'auth' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+            <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
               <span className="text-[10px] text-slate-400 uppercase">TOTAL PROBES</span>
               <div className="text-xl font-bold text-white mt-1">{authEvents.length}</div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+            <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
               <span className="text-[10px] text-slate-400 uppercase">SUCCESSFUL LOGINS</span>
-              <div className="text-xl font-bold text-emerald-400 mt-1">
+              <div className="text-xl font-bold text-amber-400 mt-1">
                 {authEvents.filter(a => a.success).length}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20">
+            <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20">
               <span className="text-[10px] text-slate-400 uppercase">REJECTED PROBES</span>
               <div className="text-xl font-bold text-rose-400 mt-1">
                 {authEvents.filter(a => !a.success).length}
@@ -1381,17 +1385,17 @@ export default function SessionInvestigationPage() {
             </span>
             <button
               onClick={() => setShowRawPasswords(!showRawPasswords)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#070e22] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0e1422] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
             >
               {showRawPasswords ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
               <span>{showRawPasswords ? 'Mask Credentials' : 'Reveal Raw Passwords'}</span>
             </button>
           </div>
 
-          <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
+          <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
+                <thead className="bg-[#0b1019] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
                   <tr>
                     <th className="py-3 px-4">TIMESTAMP</th>
                     <th className="py-3 px-4">USERNAME</th>
@@ -1424,8 +1428,8 @@ export default function SessionInvestigationPage() {
                         <td className="py-2.5 px-4 text-slate-400">{a.auth_method || 'password'}</td>
                         <td className="py-2.5 px-4">
                           {a.success ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 w-fit">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1 w-fit">
+                              <CheckCircle2 className="w-3 h-3 text-amber-400" />
                               SUCCESS
                             </span>
                           ) : (
@@ -1449,7 +1453,7 @@ export default function SessionInvestigationPage() {
       {activeTab === 'intelligence' && (
         <div className="space-y-4">
           {/* Deception Reasoning Flow / Active vs Passive Telemetry */}
-          <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3">
+          <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3">
             <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
               <Zap className="w-4 h-4 text-cyan-400" />
               <span>ADAPTIVE ENGINE STATE</span>
@@ -1457,7 +1461,7 @@ export default function SessionInvestigationPage() {
             {loadingAdaptive ? (
               <p className="text-xs text-slate-400">Loading adaptive engine state…</p>
             ) : adaptiveSession ? (
-              <div className="p-4 rounded-lg bg-[#040816] border border-cyan-500/15 space-y-2 text-xs">
+              <div className="p-4 rounded-lg bg-[#0b1019] border border-cyan-500/15 space-y-2 text-xs">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">Credential attempts counted</span>
@@ -1483,7 +1487,7 @@ export default function SessionInvestigationPage() {
           </div>
 
           {/* AI Narrative & Heuristics */}
-          <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2">
+          <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2">
             <div className="text-xs font-bold text-cyan-300 uppercase">
               {threatIntel?.summary?.narrative || threatIntel?.summary?.summary ? 'STORED NARRATIVE' : 'EVENT SUMMARY (NO STORED NARRATIVE)'}
             </div>
@@ -1508,7 +1512,7 @@ export default function SessionInvestigationPage() {
             const customTechniques = allTechniques.filter(t => getTechniqueInfo(t).isCustom);
 
             return (
-              <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3">
+              <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3">
                 <div className="text-xs font-bold text-white uppercase flex items-center justify-between">
                   <span>IDENTIFIED ADVERSARY TECHNIQUES & TAXONOMY</span>
                   <span className="text-[10px] text-slate-400">{allTechniques.length} Total Classified</span>
@@ -1526,7 +1530,7 @@ export default function SessionInvestigationPage() {
                           <Link
                             key={t}
                             href={`/mitre?technique=${encodeURIComponent(t)}`}
-                            className="px-2.5 py-1 rounded-lg bg-[#040816] border border-cyan-500/30 text-xs text-cyan-300 hover:border-cyan-400 flex items-center gap-1.5"
+                            className="px-2.5 py-1 rounded-lg bg-[#0b1019] border border-cyan-500/30 text-xs text-cyan-300 hover:border-cyan-400 flex items-center gap-1.5"
                           >
                             <span className="font-bold">{t}</span>
                             <span className="text-[10px] text-slate-400">• {info.name}</span>
@@ -1589,7 +1593,7 @@ export default function SessionInvestigationPage() {
               <span>{copiedKey === 'raw-json' ? 'Copied' : 'Copy JSON'}</span>
             </button>
           </div>
-          <pre className="p-4 rounded-xl bg-[#02050f] border border-cyan-500/20 text-xs font-mono text-cyan-300/80 overflow-x-auto max-h-[600px] scrollbar-thin">
+          <pre className="p-4 rounded-xl bg-[#080c14] border border-cyan-500/20 text-xs font-mono text-cyan-300/80 overflow-x-auto max-h-[600px] scrollbar-thin">
             {JSON.stringify({ session, auth_events: authEvents, commands: commandsList, threat_intel: threatIntel }, null, 2)}
           </pre>
         </div>

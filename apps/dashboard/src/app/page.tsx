@@ -26,7 +26,7 @@ import {
   Cpu,
   Flame,
 } from 'lucide-react';
-import { cn, formatTimestamp, formatDuration } from '@/lib/utils';
+import { cn, formatTimestamp, formatDuration, activeSessionsSourceLabel } from '@/lib/utils';
 import { useDashboardStore } from '@/lib/store';
 import { GeographicMap } from '@/components/GeographicMap';
 import { getCountryName } from '@/lib/countries';
@@ -179,62 +179,25 @@ export default function OverviewPage() {
   }, [router]);
 
   return (
-    <div className="space-y-5 font-mono pb-12">
+    <div className="space-y-5 pb-12">
       {/* 1. GLOBAL SECURITY HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-cyan-500/20">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/40">
-              <Shield className="w-5 h-5 text-cyan-400" />
-            </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-wider text-white uppercase flex items-center gap-2">
-                <span>CLOUDDECEPT</span>
-                <span className="text-slate-500 font-normal">|</span>
-                <span className="text-cyan-400 font-semibold text-xs tracking-widest bg-cyan-950/50 px-2 py-0.5 rounded border border-cyan-500/30">
-                  CYBER DECEPTION SOC
-                </span>
-              </h1>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Active Honeypot Telemetry & Adversary Deception Pipeline • Scope: <span className="text-cyan-300 font-semibold">{windowLabel}</span>
+              <h1 className="text-lg sm:text-xl font-semibold text-white">Command center</h1>
+              <p className="text-[12px] text-slate-400 mt-0.5">
+                Recorded honeypot activity · Scope: <span className="text-slate-200 font-medium">{windowLabel}</span>
               </p>
             </div>
           </div>
         </div>
 
-        {/* Real-time System Indicators (Truthful Telemetry) */}
+        {/* Newest recorded session and a refresh for this page (health lives in the header and sidebar) */}
         <div className="flex flex-wrap items-center gap-2 text-[10px]">
-          {/* API Health */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20">
-            <span className={cn('w-1.5 h-1.5 rounded-full', connectionStatus?.connected ? 'bg-emerald-400' : 'bg-rose-400')} />
-            <span className="text-slate-400">API:</span>
-            <span className={cn('font-bold', connectionStatus?.connected ? 'text-emerald-300' : 'text-rose-300')}>
-              {connectionStatus?.connected ? 'ONLINE' : 'OFFLINE'}
-            </span>
-          </div>
-
-          {/* ClickHouse Status */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20">
-            <span className={cn('w-1.5 h-1.5 rounded-full', connectionStatus?.clickhouse === 'healthy' ? 'bg-emerald-400' : 'bg-amber-400')} />
-            <span className="text-slate-400">CLICKHOUSE:</span>
-            <span className="text-slate-200 font-bold uppercase">{connectionStatus?.clickhouse ?? 'checking'}</span>
-          </div>
-
-          {/* Live SSE Stream */}
-          <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20"
-            title={isLiveConnected ? 'New events stream in as they are recorded.' : 'Live stream not connected; figures come from periodic database queries.'}
-          >
-            <Radio className={cn('w-3 h-3', isLiveConnected ? 'text-emerald-400' : 'text-slate-500')} />
-            <span className="text-slate-400">LIVE STREAM:</span>
-            <span className={cn('font-bold', isLiveConnected ? 'text-emerald-300' : 'text-slate-400')}>
-              {isLiveConnected ? 'CONNECTED' : 'OFF'}
-            </span>
-          </div>
-
           {/* Latest Event Time */}
           {latestEvent && (
-            <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#070e22] border border-cyan-500/20 text-slate-400">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-800 text-slate-400">
               <Clock className="w-3 h-3 text-cyan-400" />
               <span>{latestEvent.label}:</span>
               <span className="text-cyan-300 font-bold">{formatTimestamp(latestEvent.time)} UTC</span>
@@ -249,40 +212,11 @@ export default function OverviewPage() {
               fetchConnectionStatus();
               setReloadKey((k) => k + 1);
             }}
-            className="p-1.5 rounded-md bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
+            className="p-1.5 rounded-md bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
             title="Refresh dashboard telemetry"
           >
             <RefreshCw className={cn('w-3.5 h-3.5 text-cyan-400', statsLoading && 'animate-spin')} />
           </button>
-        </div>
-      </div>
-
-      {/* ADVERSARY INVESTIGATION WORKFLOW STRIP */}
-      <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2">
-          <Shield className="w-4 h-4 text-cyan-400" />
-          <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-            FORENSIC ATTACK PATHWAY:
-          </span>
-          <span className="text-slate-200 font-semibold text-[11px]">
-            Attacker IP → Auth Probe → Shell Commands → MITRE ATT&CK → Case File
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <Link
-            href="/attackers"
-            className="px-2.5 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-300 font-bold flex items-center gap-1 transition-all"
-          >
-            <span>External Attackers</span>
-            <ChevronRight className="w-3 h-3" />
-          </Link>
-          <Link
-            href="/sessions?has_commands=true"
-            className="px-2.5 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-1 transition-all"
-          >
-            <span>Interactive Sessions (With Commands)</span>
-            <ChevronRight className="w-3 h-3" />
-          </Link>
         </div>
       </div>
 
@@ -297,7 +231,7 @@ export default function OverviewPage() {
         {/* External Attackers */}
         <Link
           href="/attackers"
-          className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
             <span>EXTERNAL ATTACKERS</span>
@@ -317,7 +251,7 @@ export default function OverviewPage() {
         {/* External Attacker Sessions */}
         <Link
           href={windowed ? `/sessions?start_from=${windowFrom}` : '/sessions'}
-          className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
           title={stats?.quarantined_sessions?.total != null ? `External sessions. Excludes ${stats.quarantined_sessions.total.toLocaleString()} internal/test/orphan sessions.` : 'External sessions.'}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
@@ -331,7 +265,7 @@ export default function OverviewPage() {
           </div>
           <div className="text-[9px] text-slate-400 mt-0.5 tracking-wider">
             {stats?.active_sessions ? (
-              <span className="text-emerald-400 font-bold" title={`Sessions open right now per collector state (source: ${stats.active_sessions_source ?? 'unknown'})`}>{stats.active_sessions} OPEN NOW (COLLECTOR)</span>
+              <span className="text-slate-300 font-bold" title={activeSessionsSourceLabel(stats.active_sessions_source).detail}>{stats.active_sessions} open now ({activeSessionsSourceLabel(stats.active_sessions_source).short})</span>
             ) : stats?.external_sessions != null ? (
               <span>{windowed ? `${stats.external_sessions.toLocaleString()} ALL-TIME` : 'EXTERNAL SESSIONS'}</span>
             ) : (
@@ -343,19 +277,19 @@ export default function OverviewPage() {
         {/* External Command Executions */}
         <Link
           href="/commands"
-          className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
           title="Authoritative deduplicated external command executions. Excludes internal loopback and synthetic e2e runs."
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
             <span>COMMAND RUNS</span>
-            <Terminal className="w-3 h-3 text-emerald-400 group-hover:scale-110 transition-transform" />
+            <Terminal className="w-3 h-3 text-cyan-400 group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-xl font-bold text-emerald-400 mt-1">
+          <div className="text-xl font-bold text-cyan-400 mt-1">
             {timeWindowHours >= 87600
               ? (stats?.external_commands != null ? stats.external_commands.toLocaleString() : '—')
               : (stats?.recent_commands != null ? stats.recent_commands.toLocaleString() : "—")}
           </div>
-          <div className="text-[9px] text-emerald-300/80 font-semibold mt-0.5 tracking-wider">
+          <div className="text-[9px] text-cyan-300/80 font-semibold mt-0.5 tracking-wider">
             {windowed && stats?.external_commands != null ? `${stats.external_commands.toLocaleString()} ALL-TIME` : 'EXTERNAL COMMAND EVENTS'}
           </div>
         </Link>
@@ -363,7 +297,7 @@ export default function OverviewPage() {
         {/* Successful Auth Sessions */}
         <Link
           href="/sessions?auth=accepted"
-          className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
           title="External sessions with at least one accepted authentication event (all recorded data)."
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
@@ -383,7 +317,7 @@ export default function OverviewPage() {
         {/* Threat-Analyzed Sessions */}
         <Link
           href="/threat-intel"
-          className="p-3 rounded-lg bg-[#070e22] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-cyan-500/20 hover:border-cyan-400 transition-all block group"
           title={`Sessions with a stored threat assessment (source: ${stats?.threat_distribution_source ?? 'unknown'}). Includes internal/test sessions that were assessed.`}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
@@ -400,7 +334,7 @@ export default function OverviewPage() {
 
         {/* Internal / Test Runs (Quarantined) */}
         <div
-          className="p-3 rounded-lg bg-[#070e22] border border-slate-700/60 relative overflow-hidden group"
+          className="p-3 rounded-lg bg-[#0e1422] border border-slate-700/60 relative overflow-hidden group"
           title={`Dataset-wide Quarantined: ${stats?.quarantined_sessions?.internal_infrastructure ?? '—'} internal infrastructure, ${stats?.quarantined_sessions?.synthetic_tests ?? '—'} synthetic tests, ${stats?.quarantined_sessions?.orphan_sessions ?? '—'} orphan`}
         >
           <div className="text-[10px] text-slate-400 uppercase flex items-center justify-between">
@@ -421,8 +355,8 @@ export default function OverviewPage() {
       </div>
 
       {/* 3. HIGH-VALUE INCIDENTS: server-side deterministic triage over every external session in the window */}
-      <div className="rounded-xl border border-cyan-500/25 bg-[#070e22] overflow-hidden">
-        <div className="p-3 bg-[#040816] border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-xl border border-cyan-500/25 bg-[#0e1422] overflow-hidden">
+        <div className="p-3 bg-[#0b1019] border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-rose-400" />
             <h2 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -482,14 +416,14 @@ export default function OverviewPage() {
                       <span>•</span>
                       <span>{formatTimestamp(s.start_time)} UTC</span>
                     </div>
-                    <div className="p-2 rounded bg-[#040816] border border-cyan-500/15 space-y-1 text-[11px]">
+                    <div className="p-2 rounded bg-[#0b1019] border border-cyan-500/15 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">COMMANDS:</span>
-                        <span className="font-bold text-emerald-400">{s.command_count.toLocaleString()}</span>
+                        <span className="font-bold text-cyan-400">{s.command_count.toLocaleString()}</span>
                       </div>
                       <div className="flex items-center justify-between text-slate-300">
                         <span className="text-slate-500 text-[10px]">AUTH:</span>
-                        <span className={cn('font-semibold', s.auth_outcome === 'accepted' ? 'text-emerald-300' : s.auth_outcome === 'rejected' ? 'text-rose-400' : 'text-slate-400')}>
+                        <span className={cn('font-semibold', s.auth_outcome === 'accepted' ? 'text-amber-300' : s.auth_outcome === 'rejected' ? 'text-rose-400' : 'text-slate-400')}>
                           {authLabel}
                         </span>
                       </div>
@@ -527,8 +461,8 @@ export default function OverviewPage() {
       {/* 4. GEOGRAPHIC ATTACK ORIGINS & REAL-TIME EVENT STREAM */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: World Attack Map */}
-        <div className="lg:col-span-8 rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden flex flex-col">
-          <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+        <div className="lg:col-span-8 rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden flex flex-col">
+          <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -551,14 +485,14 @@ export default function OverviewPage() {
         </div>
 
         {/* Right: Live Attack Activity Stream */}
-        <div className="lg:col-span-4 rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden flex flex-col">
-          <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+        <div className="lg:col-span-4 rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden flex flex-col">
+          <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Radio className={cn('w-4 h-4', isLiveConnected ? 'text-emerald-400' : 'text-slate-500')} />
+              <Radio className={cn('w-4 h-4', isLiveConnected ? 'text-cyan-400' : 'text-slate-500')} />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
                 LIVE EVENT STREAM
               </span>
-              <span className={cn('text-[10px] font-bold', isLiveConnected ? 'text-emerald-300' : 'text-slate-500')}>
+              <span className={cn('text-[10px] font-bold', isLiveConnected ? 'text-cyan-300' : 'text-slate-500')}>
                 {isLiveConnected ? 'CONNECTED' : 'NOT CONNECTED'}
               </span>
             </div>
@@ -602,7 +536,7 @@ export default function OverviewPage() {
                 return (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15 text-xs space-y-1 hover:border-cyan-500/40 transition-all font-mono"
+                    className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15 text-xs space-y-1 hover:border-cyan-500/40 transition-all font-mono"
                   >
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="text-cyan-400 font-bold uppercase">{eventType}</span>
@@ -623,7 +557,7 @@ export default function OverviewPage() {
                     </div>
 
                     {data.command && (
-                      <div className="text-[11px] text-emerald-300 truncate bg-[#02050f] p-1 rounded">
+                      <div className="text-[11px] text-cyan-300 truncate bg-[#080c14] p-1 rounded">
                         $ {data.command}
                       </div>
                     )}
@@ -638,8 +572,8 @@ export default function OverviewPage() {
       {/* 5. PRIORITY ATTACKERS & TOP EXECUTED COMMANDS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Priority Attackers (Differentiating Command Actors vs High-Volume Sprayers) */}
-        <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-          <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+        <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+          <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -679,7 +613,7 @@ export default function OverviewPage() {
                         <span className="text-slate-600">•</span>
                         <span className="text-slate-400 text-[11px]">{country}</span>
                         {isInteractive ? (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/30">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/30">
                             COMMANDS RECORDED
                           </span>
                         ) : (
@@ -702,7 +636,7 @@ export default function OverviewPage() {
                         <span className="text-cyan-300 font-bold block">
                           {totalSess.toLocaleString()} Sessions
                         </span>
-                        <span className={cn('text-[10px] font-bold block', isInteractive ? 'text-emerald-400' : 'text-slate-500')}>
+                        <span className={cn('text-[10px] font-bold block', isInteractive ? 'text-cyan-400' : 'text-slate-500')}>
                           {totalCmds.toLocaleString()} Cmds
                         </span>
                       </div>
@@ -723,8 +657,8 @@ export default function OverviewPage() {
         </div>
 
         {/* Top Executed Commands (Exact Phase 2B Verified) */}
-        <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-          <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+        <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+          <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Terminal className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -753,11 +687,11 @@ export default function OverviewPage() {
                 >
                   <div className="space-y-1 truncate max-w-sm">
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className="text-emerald-400 font-bold">$</span>
+                      <span className="text-cyan-400 font-bold">$</span>
                       <span className="font-bold text-white font-mono truncate">{cmd.command}</span>
                     </div>
                     <div className="text-[10px] text-slate-500 flex items-center gap-2">
-                      <span className="text-emerald-400 font-semibold">{cmd.external_executions ?? cmd.executions} External Runs</span>
+                      <span className="text-cyan-400 font-semibold">{cmd.external_executions ?? cmd.executions} External Runs</span>
                       <span>•</span>
                       <span>{cmd.unique_sources ?? cmd.unique_sessions} External Sources</span>
                     </div>
@@ -765,7 +699,7 @@ export default function OverviewPage() {
 
                   <div className="flex items-center gap-3 flex-shrink-0">
                     <div className="text-right">
-                      <span className="text-emerald-400 font-bold block">
+                      <span className="text-cyan-400 font-bold block">
                         {cmd.unique_sessions} Sessions
                       </span>
                     </div>
@@ -786,8 +720,8 @@ export default function OverviewPage() {
       </div>
 
       {/* 6. RECENT EXTERNAL SESSIONS (explorer: exact total, consistent lifecycle + auth labels) */}
-      <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-        <div className="p-3 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+      <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+        <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400" />
             <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -817,7 +751,7 @@ export default function OverviewPage() {
             <div className="p-6 text-center text-xs text-slate-500">No external session started in this window.</div>
           ) : (
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
+              <thead className="bg-[#0b1019] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
                 <tr>
                   <th className="py-2.5 px-4">STARTED (UTC)</th>
                   <th className="py-2.5 px-4">CASE FILE</th>
@@ -847,7 +781,7 @@ export default function OverviewPage() {
                     <td className="py-2.5 px-4">
                       <span className={cn(
                         'px-2 py-0.5 rounded text-[9px] font-bold border',
-                        s.auth_outcome === 'accepted' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        s.auth_outcome === 'accepted' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                           : s.auth_outcome === 'rejected' ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                           : 'bg-slate-900 text-slate-400 border-slate-700'
                       )}>
@@ -855,7 +789,7 @@ export default function OverviewPage() {
                       </span>
                     </td>
                     <td className="py-2.5 px-4">
-                      <span className={s.command_count > 0 ? 'text-emerald-400 font-bold' : 'text-slate-600'}>{s.command_count}</span>
+                      <span className={s.command_count > 0 ? 'text-cyan-400 font-bold' : 'text-slate-600'}>{s.command_count}</span>
                     </td>
                     <td className="py-2.5 px-4">
                       {s.lifecycle_status === 'closed' ? (

@@ -9,6 +9,16 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // G7: the accent scales are muted design tokens. Every cyan-*/purple-* utility in the
+        // app resolves here, so the neon look is replaced in one place instead of 950 edits.
+        cyan: {
+          50: '#eef6fa', 100: '#d7eaf3', 200: '#b5d6e6', 300: '#93c1d8', 400: '#74abc7',
+          500: '#5893b1', 600: '#457a95', 700: '#386378', 800: '#2e5062', 900: '#264252', 950: '#162a35',
+        },
+        purple: {
+          50: '#f4f2fa', 100: '#e7e3f4', 200: '#d1c9ea', 300: '#b8acdc', 400: '#9e90cc',
+          500: '#8576b8', 600: '#6e609e', 700: '#594d80', 800: '#483f68', 900: '#3b3455', 950: '#241f36',
+        },
         cyber: {
           950: '#020612',
           900: '#040816',

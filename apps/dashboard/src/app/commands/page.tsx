@@ -36,7 +36,7 @@ import { getTechniqueInfo } from '@/lib/mitre';
 function renderSourceBadge(sourceClass?: string) {
   if (sourceClass === 'EXTERNAL_HONEYPOT') {
     return (
-      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/30">
+      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/30">
         EXTERNAL ATTACKER
       </span>
     );
@@ -247,7 +247,7 @@ function GlobalCommandsContent() {
   };
 
   return (
-    <div className="space-y-6 font-mono pb-12">
+    <div className="space-y-6 pb-12">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-cyan-500/15">
         <div>
@@ -255,16 +255,16 @@ function GlobalCommandsContent() {
             {searchParam && (
               <button
                 onClick={handleClearDrillDown}
-                className="p-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-cyan-300 hover:border-cyan-400 flex items-center gap-1 text-xs"
+                className="p-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-cyan-300 hover:border-cyan-400 flex items-center gap-1 text-xs"
                 title="Back to Global Commands Explorer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>All Commands</span>
               </button>
             )}
-            <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
-              <Terminal className="w-5 h-5 text-cyan-400" />
-              <span>{searchParam ? 'COMMAND FORENSIC DOSSIER' : 'COMMAND FORENSICS EXPLORER'}</span>
+            <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+              <Terminal className="w-5 h-5 text-slate-400" />
+              <span>{searchParam ? 'Command detail' : 'Commands'}</span>
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
@@ -279,14 +279,14 @@ function GlobalCommandsContent() {
         <div className="flex items-center gap-2.5">
           <button
             onClick={fetchCommandsData}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
             title="Refresh commands"
           >
             <RefreshCw className={cn('w-4 h-4', (commandsLoading || summaryLoading) && 'animate-spin text-cyan-400')} />
           </button>
           <button
             onClick={exportToCSV}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400"
           >
             <Download className="w-3.5 h-3.5" />
             <span>EXPORT CSV</span>
@@ -296,7 +296,7 @@ function GlobalCommandsContent() {
 
       {/* Active Filter Chips */}
       {(attackerIpParam || sessionIdParam || searchParam) && (
-        <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#070e22] border border-cyan-500/20 text-xs">
+        <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0e1422] border border-cyan-500/20 text-xs">
           <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">ACTIVE FILTERS:</span>
           {searchParam && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-500/40">
@@ -332,16 +332,16 @@ function GlobalCommandsContent() {
       {searchParam && commandSummary && (
         <div className="space-y-6">
           {/* Command Banner & KPI Grid */}
-          <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] p-4 space-y-4">
+          <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] p-4 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-cyan-500/15">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-[#02050f] border border-cyan-500/30">
-                  <Terminal className="w-6 h-6 text-emerald-400" />
+                <div className="p-2 rounded-lg bg-[#080c14] border border-cyan-500/30">
+                  <Terminal className="w-6 h-6 text-cyan-400" />
                 </div>
                 <div>
                   <div className="text-xs text-slate-400 uppercase tracking-wider">COMMAND SIGNATURE</div>
                   <div className="text-base sm:text-lg font-bold text-white font-mono flex items-center gap-2">
-                    <span className="text-emerald-400">$</span>
+                    <span className="text-cyan-400">$</span>
                     <span>{commandSummary.command}</span>
                     <button
                       onClick={(e) => copyToClipboard(commandSummary.command, 'banner-cmd', e)}
@@ -368,15 +368,15 @@ function GlobalCommandsContent() {
 
             {/* Metrics cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
+              <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                 <div className="text-[10px] text-slate-400 uppercase">ATTRIBUTABLE RUNS</div>
-                <div className="text-xl font-bold text-emerald-400 mt-0.5">
+                <div className="text-xl font-bold text-cyan-400 mt-0.5">
                   {commandSummary.total_executions.toLocaleString()}
                 </div>
                 <div className="text-[9px] text-slate-500 mt-0.5">Unique event_id</div>
               </div>
 
-              <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
+              <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                 <div className="text-[10px] text-slate-400 uppercase">SESSIONS INVOLVED</div>
                 <div className="text-xl font-bold text-cyan-300 mt-0.5">
                   {commandSummary.unique_sessions.toLocaleString()}
@@ -384,7 +384,7 @@ function GlobalCommandsContent() {
                 <div className="text-[9px] text-slate-500 mt-0.5">Unique session_id</div>
               </div>
 
-              <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
+              <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                 <div className="text-[10px] text-slate-400 uppercase">ATTACKER SOURCES</div>
                 <div className="text-xl font-bold text-white mt-0.5">{commandSummary.unique_sources}</div>
                 <div className="text-[9px] text-slate-400 mt-0.5">
@@ -392,9 +392,9 @@ function GlobalCommandsContent() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-[#040816] border border-cyan-500/15">
+              <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                 <div className="text-[10px] text-slate-400 uppercase">EXECUTION BREAKDOWN</div>
-                <div className="text-base font-bold text-emerald-300 mt-0.5">
+                <div className="text-base font-bold text-cyan-300 mt-0.5">
                   {commandSummary.external_executions} <span className="text-xs text-slate-400">Ext</span> /{' '}
                   {commandSummary.internal_executions} <span className="text-xs text-slate-400">Int</span>
                 </div>
@@ -403,7 +403,7 @@ function GlobalCommandsContent() {
             </div>
 
             {/* Data Quality Transparency Card */}
-            <div className="p-3.5 rounded-lg bg-[#02050f] border border-amber-500/25 space-y-2">
+            <div className="p-3.5 rounded-lg bg-[#080c14] border border-amber-500/25 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase">
                   <Database className="w-3.5 h-3.5 text-amber-400" />
@@ -413,7 +413,7 @@ function GlobalCommandsContent() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
-                <div className="p-2 rounded bg-[#070e22] border border-slate-800">
+                <div className="p-2 rounded bg-[#0e1422] border border-slate-800">
                   <div className="text-[10px] text-slate-500">Physical DB Rows</div>
                   <div className="font-bold text-slate-300">
                     {commandSummary.data_quality.raw_physical_rows.toLocaleString()}
@@ -421,15 +421,15 @@ function GlobalCommandsContent() {
                   <div className="text-[8px] text-slate-500">Includes historical PEL re-deliveries</div>
                 </div>
 
-                <div className="p-2 rounded bg-[#070e22] border border-emerald-500/30">
-                  <div className="text-[10px] text-emerald-400">Attributable Events</div>
-                  <div className="font-bold text-emerald-300">
+                <div className="p-2 rounded bg-[#0e1422] border border-cyan-500/30">
+                  <div className="text-[10px] text-cyan-400">Attributable Events</div>
+                  <div className="font-bold text-cyan-300">
                     {commandSummary.data_quality.attributable_events.toLocaleString()}
                   </div>
-                  <div className="text-[8px] text-emerald-500/80">Authoritative deduplicated events</div>
+                  <div className="text-[8px] text-cyan-500/80">Authoritative deduplicated events</div>
                 </div>
 
-                <div className="p-2 rounded bg-[#070e22] border border-slate-800">
+                <div className="p-2 rounded bg-[#0e1422] border border-slate-800">
                   <div className="text-[10px] text-slate-500">Excluded Synthetic Tests</div>
                   <div className="font-bold text-slate-400">
                     {commandSummary.data_quality.excluded_synthetic_events.toLocaleString()}
@@ -437,7 +437,7 @@ function GlobalCommandsContent() {
                   <div className="text-[8px] text-slate-500">e2e / debug testing runs</div>
                 </div>
 
-                <div className="p-2 rounded bg-[#070e22] border border-slate-800">
+                <div className="p-2 rounded bg-[#0e1422] border border-slate-800">
                   <div className="text-[10px] text-slate-500">Excluded Legacy Orphans</div>
                   <div className="font-bold text-slate-400">
                     {commandSummary.data_quality.orphan_events.toLocaleString()}
@@ -449,8 +449,8 @@ function GlobalCommandsContent() {
           </div>
 
           {/* Sources Attribution Breakdown Table */}
-          <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-            <div className="p-3.5 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+          <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+            <div className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-cyan-400" />
                 <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -462,7 +462,7 @@ function GlobalCommandsContent() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/10">
+                <thead className="bg-[#0b1019] text-[10px] text-slate-400 uppercase border-b border-cyan-500/10">
                   <tr>
                     <th className="p-3">Source IP</th>
                     <th className="p-3">Country</th>
@@ -495,7 +495,7 @@ function GlobalCommandsContent() {
                         </td>
                         <td className="p-3 text-slate-300">{src.country || 'Unknown'}</td>
                         <td className="p-3">{renderSourceBadge(src.source_class)}</td>
-                        <td className="p-3 text-right font-bold text-emerald-400">{src.executions}</td>
+                        <td className="p-3 text-right font-bold text-cyan-400">{src.executions}</td>
                         <td className="p-3 text-right font-bold text-cyan-300">{src.unique_sessions}</td>
                         <td className="p-3 text-slate-400 text-[11px]">{formatTimestamp(src.first_seen)}</td>
                         <td className="p-3 text-slate-400 text-[11px]">{formatTimestamp(src.last_seen)}</td>
@@ -533,14 +533,14 @@ function GlobalCommandsContent() {
               return (
                 <div
                   key={evKey}
-                  className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden transition-all"
+                  className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden transition-all"
                 >
                   <div
                     onClick={() => toggleCommand(evKey)}
-                    className="p-3.5 bg-[#040816] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2.5 cursor-pointer hover:bg-[#07112c]"
+                    className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2.5 cursor-pointer hover:bg-[#101727]"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-emerald-400 font-bold text-xs">$</span>
+                      <span className="text-cyan-400 font-bold text-xs">$</span>
                       <span className="text-xs font-bold text-white font-mono">{ev.command}</span>
                       {ev.arguments && ev.arguments.length > 0 && (
                         <span className="text-xs text-slate-400 truncate max-w-xs">{ev.arguments.join(' ')}</span>
@@ -598,7 +598,7 @@ function GlobalCommandsContent() {
 
                   {/* Expanded stdout/stderr */}
                   {isExpanded && (
-                    <div className="p-4 bg-[#02050f] space-y-2 border-t border-cyan-500/15">
+                    <div className="p-4 bg-[#080c14] space-y-2 border-t border-cyan-500/15">
                       <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase">
                         <span>EXECUTION CAPTURE RECORD</span>
                         <div className="flex items-center gap-3">
@@ -613,7 +613,7 @@ function GlobalCommandsContent() {
                         </div>
                       </div>
 
-                      <pre className="p-3 rounded-lg bg-[#040816] border border-cyan-500/20 text-xs font-mono text-emerald-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
+                      <pre className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/20 text-xs font-mono text-cyan-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
                         {ev.output ? (
                           ev.output
                         ) : (
@@ -633,7 +633,7 @@ function GlobalCommandsContent() {
       {!searchParam && (
         <>
           {/* Filter Toolbar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#070e22] p-3.5 rounded-xl border border-cyan-500/20">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#0e1422] p-3.5 rounded-xl border border-cyan-500/20">
             {/* Search */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
@@ -645,7 +645,7 @@ function GlobalCommandsContent() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
 
@@ -656,7 +656,7 @@ function GlobalCommandsContent() {
                 setSelectedIntent(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+              className="px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
               <option value="all">All Adversary Intents</option>
               <option value="credential_hunting">Credential Hunting</option>
@@ -677,7 +677,7 @@ function GlobalCommandsContent() {
                 setSelectedStatus(e.target.value as any);
                 setCurrentPage(1);
               }}
-              className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+              className="px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
               <option value="all">All emulator exit codes</option>
               <option value="success">Emulator exit code 0</option>
@@ -685,7 +685,7 @@ function GlobalCommandsContent() {
             </select>
 
             {/* Synthetic filter toggle */}
-            <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeSynthetic}
@@ -696,7 +696,7 @@ function GlobalCommandsContent() {
             </label>
 
             {/* Metrics Badge */}
-            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/15 text-xs text-slate-400">
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/15 text-xs text-slate-400">
               <span>MATCHED</span>
               <span className="text-cyan-300 font-bold">{filteredCommands.length} executions</span>
             </div>
@@ -704,12 +704,12 @@ function GlobalCommandsContent() {
 
           {/* Commands List */}
           {commandsLoading && filteredCommands.length === 0 ? (
-            <div className="p-12 text-center rounded-xl bg-[#070e22] border border-cyan-500/15">
+            <div className="p-12 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15">
               <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-2" />
               <div className="text-xs text-slate-300 uppercase font-bold">Querying Global ClickHouse Commands...</div>
             </div>
           ) : filteredCommands.length === 0 ? (
-            <div className="p-12 text-center rounded-xl bg-[#070e22] border border-cyan-500/15">
+            <div className="p-12 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15">
               <Terminal className="w-10 h-10 text-slate-600 mx-auto mb-3" />
               <h3 className="text-sm font-bold text-white uppercase">NO COMMANDS FOUND FOR THIS CRITERIA</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
@@ -728,15 +728,15 @@ function GlobalCommandsContent() {
                 return (
                   <div
                     key={cmdKey}
-                    className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden transition-all"
+                    className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden transition-all"
                   >
                     {/* Header row */}
                     <div
                       onClick={() => toggleCommand(cmdKey)}
-                      className="p-3.5 bg-[#040816] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2.5 cursor-pointer hover:bg-[#07112c]"
+                      className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex flex-wrap items-center justify-between gap-2.5 cursor-pointer hover:bg-[#101727]"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="text-emerald-400 font-bold text-xs">$</span>
+                        <span className="text-cyan-400 font-bold text-xs">$</span>
                         <Link
                           href={`/commands?search=${encodeURIComponent(cmd.command)}`}
                           onClick={(e) => e.stopPropagation()}
@@ -811,7 +811,7 @@ function GlobalCommandsContent() {
 
                     {/* Expanded Output */}
                     {isExpanded && (
-                      <div className="p-4 bg-[#02050f] space-y-2 border-t border-cyan-500/15">
+                      <div className="p-4 bg-[#080c14] space-y-2 border-t border-cyan-500/15">
                         <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase">
                           <span>COMMAND EXECUTION RECORD</span>
                           <div className="flex items-center gap-3">
@@ -833,7 +833,7 @@ function GlobalCommandsContent() {
                           </div>
                         </div>
 
-                        <pre className="p-3 rounded-lg bg-[#040816] border border-cyan-500/20 text-xs font-mono text-emerald-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
+                        <pre className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/20 text-xs font-mono text-cyan-300/90 overflow-x-auto whitespace-pre-wrap max-h-60 scrollbar-thin">
                           {cmd.output ? (
                             cmd.output
                           ) : (
@@ -893,14 +893,14 @@ function GlobalCommandsContent() {
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className="px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 disabled:opacity-40"
+                  className="px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 disabled:opacity-40"
                 >
                   Previous
                 </button>
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages}
-                  className="px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 disabled:opacity-40"
+                  className="px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 disabled:opacity-40"
                 >
                   Next
                 </button>

@@ -74,7 +74,7 @@ function readParams(sp: URLSearchParams, fixed: Params): Params {
 
 function authBadge(it: ExplorerItem) {
   if (it.auth_outcome === 'accepted')
-    return <span className="text-emerald-300">accepted ({it.auth_success_events}/{it.auth_attempts})</span>;
+    return <span className="text-amber-300">accepted ({it.auth_success_events}/{it.auth_attempts})</span>;
   if (it.auth_outcome === 'rejected') return <span className="text-rose-300">rejected ({it.auth_attempts})</span>;
   return <span className="text-slate-500">none recorded</span>;
 }
@@ -83,7 +83,7 @@ const SEVERITY_CLASS: Record<string, string> = {
   critical: 'bg-red-500/20 text-red-300 border-red-500/40',
   high: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
   medium: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-  low: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  low: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
 };
 
 export interface SessionExplorerProps {
@@ -212,7 +212,7 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
       onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}
       placeholder={placeholder}
       aria-label={LABELS[key]}
-      className={cn('px-2.5 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400', className)}
+      className={cn('px-2.5 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400', className)}
     />
   );
 
@@ -221,7 +221,7 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
       value={params[key] || ''}
       onChange={(e) => setFilter(key, e.target.value)}
       aria-label={LABELS[key]}
-      className="px-2.5 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+      className="px-2.5 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
     >
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
@@ -230,7 +230,7 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
   return (
     <div className="space-y-3 font-mono">
       {/* Filters */}
-      <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2.5">
+      <div className="p-3 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -239,7 +239,7 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
               onChange={(e) => setDrafts((d) => ({ ...d, session_id: e.target.value }))}
               placeholder="Session ID prefix"
               aria-label={LABELS.session_id}
-              className="pl-8 pr-2.5 py-1.5 w-48 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400"
+              className="pl-8 pr-2.5 py-1.5 w-48 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400"
             />
           </div>
           {!('attacker_ip' in fixedObj) && input('attacker_ip', 'Source IP (exact)', 'w-40')}
@@ -254,11 +254,11 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
           <label className="flex items-center gap-1.5">From
             <input type="date" value={(params.start_from || '').slice(0, 10)} onChange={(e) => setFilter('start_from', e.target.value)}
-              className="px-2 py-1 rounded bg-[#040816] border border-cyan-500/25 text-slate-200" />
+              className="px-2 py-1 rounded bg-[#0b1019] border border-cyan-500/25 text-slate-200" />
           </label>
           <label className="flex items-center gap-1.5">To
             <input type="date" value={(params.start_to || '').slice(0, 10)} onChange={(e) => setFilter('start_to', e.target.value ? `${e.target.value}T23:59:59` : '')}
-              className="px-2 py-1 rounded bg-[#040816] border border-cyan-500/25 text-slate-200" />
+              className="px-2 py-1 rounded bg-[#0b1019] border border-cyan-500/25 text-slate-200" />
           </label>
           {input('min_duration', 'Min duration (s)', 'w-32')}
           {input('min_commands', 'Min commands', 'w-28')}
@@ -336,10 +336,50 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
         </div>
       )}
 
-      {/* Table */}
-      <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-x-auto">
+      {/* Small screens: one card per session (same rows, same order, same links as the table) */}
+      <ul className={cn('md:hidden space-y-2', loading && 'opacity-60')} aria-label="Sessions">
+        {(data?.items || []).map((it) => {
+          const caseHref = `/sessions/${encodeURIComponent(it.session_id)}?from=${encodeURIComponent(currentUrl)}`;
+          const intent = it.intent ? normalizeIntent(it.intent).label : '';
+          return (
+            <li key={it.session_id} className="rounded-lg border border-slate-800 bg-[#0e1422] p-3 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Link href={caseHref} className="font-mono text-cyan-300 hover:underline truncate">{it.session_id}</Link>
+                <span className={cn('shrink-0 tabular-nums', it.command_count > 0 ? 'text-amber-300 font-semibold' : 'text-slate-500')}>
+                  {it.command_count} cmd{it.command_count === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-400">
+                <span className="tabular-nums">{formatTimestamp(it.start_time)} UTC</span>
+                {!hideIpColumn && (it.attacker_ip ? (
+                  <Link href={`/attackers/${encodeURIComponent(it.attacker_ip)}`} className="font-mono text-slate-200 hover:underline">{it.attacker_ip}</Link>
+                ) : <span className="text-slate-500">no IP</span>)}
+                <span title="GeoIP attribution, not proof of location">{it.country || 'unknown'}</span>
+                <span>{it.source_category}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {authBadge(it)}
+                <span className="text-slate-300">{formatDuration(it.duration_seconds)}</span>
+                {it.lifecycle_status === 'closed' ? <span className="text-slate-400">close recorded</span>
+                  : <span className="text-amber-300">close not recorded</span>}
+                {intent && <span className="text-slate-300">{intent}</span>}
+                {it.severity ? (
+                  <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase', SEVERITY_CLASS[it.severity])}>{it.severity}</span>
+                ) : <span className="text-slate-500">not assessed</span>}
+              </div>
+            </li>
+          );
+        })}
+        {data && data.items.length === 0 && !loading && (
+          <li className="py-8 text-center text-slate-500 text-xs">No sessions match these filters.</li>
+        )}
+        {!data && loading && <li className="py-8 text-center text-slate-500 text-xs">Loading sessions…</li>}
+      </ul>
+
+      {/* Table (md and up) */}
+      <div className="hidden md:block rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-x-auto">
         <table className="w-full text-xs min-w-[960px]">
-          <thead className="bg-[#040816] text-[10px] uppercase tracking-wider text-slate-400 border-b border-cyan-500/15">
+          <thead className="bg-[#0b1019] text-[10px] uppercase tracking-wider text-slate-400 border-b border-cyan-500/15">
             <tr>
               {sortHeader('start_time', 'Start (UTC)')}
               {sortHeader('session_id', 'Session')}
@@ -363,12 +403,12 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
                 <tr key={it.session_id} className="hover:bg-cyan-950/20">
                   <td className="py-2 px-3 text-slate-300 whitespace-nowrap">{formatTimestamp(it.start_time)}</td>
                   <td className="py-2 px-3">
-                    <Link href={caseHref} className="text-cyan-400 hover:underline">{it.session_id}</Link>
+                    <Link href={caseHref} className="font-mono text-cyan-300 hover:underline">{it.session_id}</Link>
                   </td>
                   {!hideIpColumn && (
                     <td className="py-2 px-3 whitespace-nowrap">
                       {it.attacker_ip ? (
-                        <Link href={`/attackers/${encodeURIComponent(it.attacker_ip)}`} className="text-slate-200 hover:text-cyan-300 hover:underline">{it.attacker_ip}</Link>
+                        <Link href={`/attackers/${encodeURIComponent(it.attacker_ip)}`} className="font-mono text-slate-200 hover:text-cyan-300 hover:underline">{it.attacker_ip}</Link>
                       ) : <span className="text-slate-500">none</span>}
                     </td>
                   )}

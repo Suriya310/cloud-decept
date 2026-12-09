@@ -214,13 +214,13 @@ export default function AuthenticationForensicsPage() {
   };
 
   return (
-    <div className="space-y-5 font-mono pb-12">
+    <div className="space-y-5 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-cyan-500/20">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
-            <KeyRound className="w-5 h-5 text-cyan-400" />
-            <span>AUTHENTICATION & CREDENTIAL FORENSICS</span>
+          <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+            <KeyRound className="w-5 h-5 text-slate-400" />
+            <span>Authentication</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Analyzing authentication activity, credential attempts, and session logins ({timeWindowHours >= 87600 ? 'All-Time' : `Last ${timeWindowHours}h`})
@@ -233,7 +233,7 @@ export default function AuthenticationForensicsPage() {
               fetchGlobalAuth({ hours: timeWindowHours, limit: 300 });
               fetchAuthStats(timeWindowHours);
             }}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 transition-all"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300 transition-all"
             title="Refresh authentication events"
           >
             <RefreshCw className={cn('w-4 h-4 text-cyan-400', (globalAuthLoading || authStatsLoading) && 'animate-spin')} />
@@ -241,7 +241,7 @@ export default function AuthenticationForensicsPage() {
           <button
             onClick={exportToCSV}
             disabled={filteredAuth.length === 0}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 transition-all disabled:opacity-40"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400 transition-all disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
             <span>EXPORT CSV</span>
@@ -253,7 +253,7 @@ export default function AuthenticationForensicsPage() {
       {isApiError && (
         <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
             <span>
               <strong>AUTH DATA UNAVAILABLE:</strong> Authentication telemetry could not be loaded from ClickHouse. Displaying unavailable status.
             </span>
@@ -271,7 +271,7 @@ export default function AuthenticationForensicsPage() {
       )}
 
       {/* Policy Notice Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#070e22] border border-cyan-500/20 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0e1422] border border-cyan-500/20 text-xs">
         <span className="flex items-center gap-2 text-slate-300">
           <Shield className="w-4 h-4 text-cyan-400" />
           <span>Honeypot Policy: <strong className="text-cyan-300">Password-Only Authentication</strong> (SSH publickey disabled; userdb-restricted)</span>
@@ -283,35 +283,35 @@ export default function AuthenticationForensicsPage() {
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">AUTHENTICATION EVENTS</span>
           <div className="text-xl font-bold text-white mt-1">{formatKpi(totalEventsVal)}</div>
           <span className="text-[9px] text-slate-500">
             {isFiltered ? 'Matching Filter Query' : isApiError ? 'Telemetry Unavailable' : 'Total Ingested Events'}
           </span>
         </div>
-        <div className="p-3 rounded-xl bg-[#070e22] border border-emerald-500/30">
-          <span className="text-[10px] text-emerald-400 uppercase font-bold">AUTHENTICATED SESSIONS</span>
-          <div className="text-xl font-bold text-emerald-400 mt-1">{formatKpi(authSessionsVal)}</div>
-          <span className="text-[9px] text-emerald-500/80">
+        <div className="p-3 rounded-xl bg-[#0e1422] border border-amber-500/30">
+          <span className="text-[10px] text-amber-400 uppercase font-bold">AUTHENTICATED SESSIONS</span>
+          <div className="text-xl font-bold text-amber-400 mt-1">{formatKpi(authSessionsVal)}</div>
+          <span className="text-[9px] text-amber-500/80">
             {isApiError ? 'Telemetry Unavailable' : 'Session-Level Verified Access'}
           </span>
         </div>
-        <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE AUTH SOURCES</span>
           <div className="text-xl font-bold text-cyan-300 mt-1">{formatKpi(uniqueSourcesVal)}</div>
           <span className="text-[9px] text-slate-500">
             {isApiError ? 'Telemetry Unavailable' : 'Distinct Originating IPs'}
           </span>
         </div>
-        <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE USERNAMES</span>
           <div className="text-xl font-bold text-white mt-1">{formatKpi(uniqueUsernamesVal)}</div>
           <span className="text-[9px] text-slate-500">
             {isApiError ? 'Telemetry Unavailable' : 'Targeted Account Identifiers'}
           </span>
         </div>
-        <div className="p-3 rounded-xl bg-[#070e22] border border-cyan-500/20">
+        <div className="p-3 rounded-xl bg-[#0e1422] border border-cyan-500/20">
           <span className="text-[10px] text-slate-400 uppercase">UNIQUE PASSWORDS</span>
           <div className="text-xl font-bold text-amber-300 mt-1">{formatKpi(uniquePasswordsVal)}</div>
           <span className="text-[9px] text-slate-500">
@@ -323,7 +323,7 @@ export default function AuthenticationForensicsPage() {
       {/* Top Dictionaries Breakdown */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Top Usernames */}
-        <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2.5">
+        <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2.5">
           <h3 className="text-xs font-bold text-white uppercase flex items-center justify-between">
             <span>MOST TARGETED USERNAMES</span>
             <span className="text-[10px] text-cyan-400 font-normal">Account Frequency Ranking</span>
@@ -333,7 +333,7 @@ export default function AuthenticationForensicsPage() {
               <div className="text-xs text-slate-500 py-3">No username data available.</div>
             ) : (
               topUsernames.map(([uname, count]) => (
-                <div key={uname} className="flex items-center justify-between text-xs p-2 rounded bg-[#040816] border border-cyan-500/10">
+                <div key={uname} className="flex items-center justify-between text-xs p-2 rounded bg-[#0b1019] border border-cyan-500/10">
                   <span className="font-bold text-cyan-300 font-mono">{uname}</span>
                   <span className="text-slate-400">{count.toLocaleString()} attempts</span>
                 </div>
@@ -343,7 +343,7 @@ export default function AuthenticationForensicsPage() {
         </div>
 
         {/* Top Passwords */}
-        <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2.5">
+        <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2.5">
           <h3 className="text-xs font-bold text-white uppercase flex items-center justify-between">
             <span>MOST FREQUENT PASSWORDS</span>
             <span className="text-[10px] text-amber-400 font-normal">Observed Credential Values</span>
@@ -353,7 +353,7 @@ export default function AuthenticationForensicsPage() {
               <div className="text-xs text-slate-500 py-3">No password data available.</div>
             ) : (
               topPasswords.map(([pw, count]) => (
-                <div key={pw} className="flex items-center justify-between text-xs p-2 rounded bg-[#040816] border border-cyan-500/10">
+                <div key={pw} className="flex items-center justify-between text-xs p-2 rounded bg-[#0b1019] border border-cyan-500/10">
                   <span className="font-bold text-amber-300 font-mono">
                     {showRawPasswords ? pw : '••••••••'}
                   </span>
@@ -366,7 +366,7 @@ export default function AuthenticationForensicsPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#070e22] p-3 rounded-xl border border-cyan-500/20">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0e1422] p-3 rounded-xl border border-cyan-500/20">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
           <input
@@ -377,7 +377,7 @@ export default function AuthenticationForensicsPage() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
           />
         </div>
 
@@ -388,7 +388,7 @@ export default function AuthenticationForensicsPage() {
               setStatusFilter(e.target.value as any);
               setCurrentPage(1);
             }}
-            className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+            className="px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
           >
             <option value="all">All Authentication Results</option>
             <option value="success">Successful Logins Only</option>
@@ -397,7 +397,7 @@ export default function AuthenticationForensicsPage() {
 
           <button
             onClick={() => setShowRawPasswords(!showRawPasswords)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 transition-all"
           >
             {showRawPasswords ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
             <span>{showRawPasswords ? 'Mask Passwords' : 'Show Passwords'}</span>
@@ -406,10 +406,10 @@ export default function AuthenticationForensicsPage() {
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
+      <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#040816] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
+            <thead className="bg-[#0b1019] text-[10px] text-slate-400 uppercase border-b border-cyan-500/15">
               <tr>
                 <th className="py-2.5 px-4">TIMESTAMP</th>
                 <th className="py-2.5 px-4">ATTACKER IP</th>
@@ -440,7 +440,7 @@ export default function AuthenticationForensicsPage() {
                           fetchGlobalAuth({ hours: timeWindowHours, limit: 300 });
                           fetchAuthStats(timeWindowHours);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#070e22] border border-cyan-500/30 text-cyan-300 hover:border-cyan-400 text-xs font-mono mt-2"
+                        className="px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/30 text-cyan-300 hover:border-cyan-400 text-xs font-mono mt-2"
                       >
                         Retry Loading
                       </button>
@@ -508,8 +508,8 @@ export default function AuthenticationForensicsPage() {
                       <td className="py-2.5 px-4 text-slate-400">{a.auth_method || 'password'}</td>
                       <td className="py-2.5 px-4">
                         {a.success ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 w-fit">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1 w-fit">
+                            <CheckCircle2 className="w-3 h-3 text-amber-400" />
                             SUCCESSFUL LOGIN
                           </span>
                         ) : (
@@ -529,7 +529,7 @@ export default function AuthenticationForensicsPage() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="p-3 bg-[#040816] border-t border-cyan-500/15 flex items-center justify-between text-xs text-slate-400">
+          <div className="p-3 bg-[#0b1019] border-t border-cyan-500/15 flex items-center justify-between text-xs text-slate-400">
             <span>
               Showing {(currentPage - 1) * itemsPerPage + 1} to{' '}
               {Math.min(currentPage * itemsPerPage, filteredAuth.length)} of {filteredAuth.length} attempts
@@ -538,7 +538,7 @@ export default function AuthenticationForensicsPage() {
               <button
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-[#070e22] border border-cyan-500/20 disabled:opacity-40 hover:border-cyan-400 text-cyan-300"
+                className="px-2.5 py-1 rounded bg-[#0e1422] border border-cyan-500/20 disabled:opacity-40 hover:border-cyan-400 text-cyan-300"
               >
                 Previous
               </button>
@@ -548,7 +548,7 @@ export default function AuthenticationForensicsPage() {
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded bg-[#070e22] border border-cyan-500/20 disabled:opacity-40 hover:border-cyan-400 text-cyan-300"
+                className="px-2.5 py-1 rounded bg-[#0e1422] border border-cyan-500/20 disabled:opacity-40 hover:border-cyan-400 text-cyan-300"
               >
                 Next
               </button>

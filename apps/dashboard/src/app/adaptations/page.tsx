@@ -254,13 +254,13 @@ export default function AdaptationsPage() {
   const totalSessionsCount = stats?.total_sessions ?? decisionsList.length;
 
   return (
-    <div className="space-y-6 font-mono pb-12">
+    <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-cyan-500/15">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
-            <Zap className="w-5 h-5 text-cyan-400" />
-            <span>ADAPTIVE DECEPTION POLICY PREVIEW</span>
+          <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+            <Zap className="w-5 h-5 text-slate-400" />
+            <span>Deception policy preview</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             What the dashboard&apos;s policy table would select for each recent session ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
@@ -278,7 +278,7 @@ export default function AdaptationsPage() {
               fetchSessions({ hours: timeWindowHours, limit: 300 });
               fetchStats(timeWindowHours);
             }}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
             title="Refresh adaptation decisions"
           >
             <RefreshCw className="w-4 h-4 text-cyan-400" />
@@ -302,7 +302,7 @@ export default function AdaptationsPage() {
           {BASELINE_CAPABILITIES.map((strat) => (
             <div
               key={strat.id}
-              className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
+              className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-white">{strat.name}</span>
@@ -337,7 +337,7 @@ export default function AdaptationsPage() {
           {DYNAMIC_STRATEGIES.map((strat) => (
             <div
               key={strat.id}
-              className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
+              className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-2 hover:border-cyan-400/40 transition-all"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-white">{strat.name}</span>
@@ -374,8 +374,8 @@ export default function AdaptationsPage() {
             className={cn(
               'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
               activeTab === 'all'
-                ? 'bg-cyan-950/60 border-cyan-400 text-cyan-200 shadow-sm shadow-cyan-950/50'
-                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+                ? 'bg-cyan-950/60 border-cyan-400 text-cyan-200 shadow-sm'
+                : 'bg-[#0e1422] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
             ALL PREVIEWED ({counts.all})
@@ -385,8 +385,8 @@ export default function AdaptationsPage() {
             className={cn(
               'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
               activeTab === 'active'
-                ? 'bg-purple-950/60 border-purple-400 text-purple-200 shadow-sm shadow-purple-950/50'
-                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+                ? 'bg-purple-950/60 border-purple-400 text-purple-200 shadow-sm'
+                : 'bg-[#0e1422] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
             WOULD SELECT DYNAMIC ({counts.active})
@@ -397,7 +397,7 @@ export default function AdaptationsPage() {
               'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
               activeTab === 'fallback'
                 ? 'bg-slate-800 border-slate-600 text-white'
-                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+                : 'bg-[#0e1422] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
             FALLBACK POLICY ({counts.fallback})
@@ -408,7 +408,7 @@ export default function AdaptationsPage() {
               'px-3 py-1.5 rounded-lg border text-xs font-bold transition-all',
               activeTab === 'passive'
                 ? 'bg-blue-950/60 border-blue-400 text-blue-200'
-                : 'bg-[#070e22] border-cyan-500/20 text-slate-400 hover:text-slate-200'
+                : 'bg-[#0e1422] border-cyan-500/20 text-slate-400 hover:text-slate-200'
             )}
           >
             PASSIVE TELEMETRY ({counts.passive})
@@ -416,7 +416,7 @@ export default function AdaptationsPage() {
         </div>
 
         {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#070e22] p-3.5 rounded-xl border border-cyan-500/20">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0e1422] p-3.5 rounded-xl border border-cyan-500/20">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
             <input
@@ -424,7 +424,7 @@ export default function AdaptationsPage() {
               placeholder="Search IP, session, intent..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
             />
           </div>
 
@@ -432,7 +432,7 @@ export default function AdaptationsPage() {
             <select
               value={filterStrategy}
               onChange={(e) => setFilterStrategy(e.target.value)}
-              className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+              className="px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
             >
               <option value="all">All Strategies</option>
               <option value="active">Would select a dynamic strategy</option>
@@ -450,7 +450,7 @@ export default function AdaptationsPage() {
         {/* Decisions List */}
         <div className="space-y-3">
           {filteredDecisions.length === 0 ? (
-            <div className="p-8 text-center rounded-xl bg-[#070e22] border border-cyan-500/15 text-slate-400 text-xs">
+            <div className="p-8 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15 text-slate-400 text-xs">
               No deception decisions matched your filters.
             </div>
           ) : (
@@ -461,7 +461,7 @@ export default function AdaptationsPage() {
                   'p-4 rounded-xl border space-y-3 transition-all',
                   d.isFallback
                     ? 'bg-[#060b18] border-cyan-500/15 hover:border-cyan-500/30'
-                    : 'bg-[#070e22] border-purple-500/30 hover:border-purple-500/50 shadow-sm shadow-purple-950/30'
+                    : 'bg-[#0e1422] border-purple-500/30 hover:border-purple-500/50 shadow-sm'
                 )}
               >
                 {/* Header */}
@@ -496,40 +496,40 @@ export default function AdaptationsPage() {
 
                 {/* Deception Decision Flow: OBSERVED -> CLASSIFIED -> THREAT -> TRIGGER -> ACTION -> RESULT */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">1. OBSERVED</span>
                     <span className="font-bold text-slate-200 mt-1 block break-words">
                       {d.command_count > 0 ? `${d.command_count} Commands` : 'Auth Connection'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">2. CLASSIFIED</span>
                     <span className="font-bold text-cyan-300 mt-1 block break-words">{d.intent}</span>
                   </div>
 
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.threat_tier_text}>
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between" title={d.threat_tier_text}>
                     <span className="text-[9px] text-slate-500 uppercase block">3. THREAT TIER</span>
                     <span className={cn('font-bold mt-1 block text-[11px] break-words', d.threat_badge)}>
                       {d.threat_tier_text}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.trigger}>
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between" title={d.trigger}>
                     <span className="text-[9px] text-slate-500 uppercase block">4. TRIGGER</span>
                     <span className="font-bold text-amber-300 mt-1 block text-[11px] leading-snug break-words">
                       {d.trigger}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between" title={d.action}>
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between" title={d.action}>
                     <span className="text-[9px] text-slate-500 uppercase block">5. ACTION THE POLICY WOULD TAKE</span>
                     <span className="font-bold text-purple-300 mt-1 block text-[11px] leading-snug break-words">
                       {d.action}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded bg-[#040816] border border-cyan-500/10 flex flex-col justify-between">
+                  <div className="p-2.5 rounded bg-[#0b1019] border border-cyan-500/10 flex flex-col justify-between">
                     <span className="text-[9px] text-slate-500 uppercase block">6. APPLIED?</span>
                     <span className="font-bold text-slate-400 mt-1 block text-[11px] leading-snug break-words">
                       No applied-action record
@@ -538,7 +538,7 @@ export default function AdaptationsPage() {
                 </div>
 
                 {/* Rationale explanation */}
-                <div className="text-[11px] text-slate-300 bg-[#040816]/70 p-2.5 rounded-lg border border-cyan-500/10">
+                <div className="text-[11px] text-slate-300 bg-[#0b1019]/70 p-2.5 rounded-lg border border-cyan-500/10">
                   <span className="text-cyan-400 font-bold">RATIONALE: </span>
                   <span>{d.rationale}</span>
                 </div>

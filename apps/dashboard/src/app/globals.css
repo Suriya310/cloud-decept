@@ -14,121 +14,88 @@
   }
 
   body {
-    background-color: #030712;
+    background-color: #070b14;
     color: #e2e8f0;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     min-height: 100vh;
-    background-image: 
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(13, 148, 136, 0.12), transparent),
-      radial-gradient(ellipse 60% 40% at 50% 120%, rgba(6, 182, 212, 0.08), transparent);
-    background-attachment: fixed;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Counts line up in tables and stat cards. */
+  table, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #74abc7;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
-  /* Cinematic Glassmorphism Panels */
-  .glass-panel {
-    background: rgba(7, 12, 26, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(6, 182, 212, 0.16);
-    box-shadow: 0 10px 35px -5px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(6, 182, 212, 0.08);
+  /* Flat panels: solid surface, hairline border, no glow or blur. */
+  .glass-panel,
+  .glass-panel-interactive,
+  .card {
+    @apply rounded-xl;
+    background: #0d1220;
+    border: 1px solid #1e2636;
   }
 
   .glass-panel-interactive {
-    background: rgba(7, 12, 26, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(6, 182, 212, 0.16);
-    box-shadow: 0 10px 35px -5px rgba(0, 0, 0, 0.6);
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: border-color 0.15s ease;
   }
 
-  .glass-panel-interactive:hover {
-    border-color: rgba(6, 182, 212, 0.35);
-    box-shadow: 0 12px 40px -5px rgba(0, 0, 0, 0.7), 0 0 20px rgba(6, 182, 212, 0.15);
-    transform: translateY(-1px);
-  }
-
-  /* Core Card Replacement */
-  .card {
-    @apply rounded-xl transition-all duration-200;
-    background: rgba(8, 14, 30, 0.72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(30, 58, 138, 0.25);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-  }
-
+  .glass-panel-interactive:hover,
   .card:hover {
-    border-color: rgba(6, 182, 212, 0.3);
+    border-color: #334155;
   }
 
-  /* Cyber Buttons */
   .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all focus:outline-none disabled:opacity-40 disabled:pointer-events-none select-none;
+    @apply inline-flex items-center justify-center px-3.5 py-2 text-[13px] font-medium rounded-md transition-colors focus:outline-none disabled:opacity-40 disabled:pointer-events-none select-none;
   }
 
   .btn-primary {
-    @apply btn text-black font-bold;
-    background: linear-gradient(135deg, #00f0ff 0%, #00ffc4 100%);
-    box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
-  }
-
-  .btn-primary:hover {
-    box-shadow: 0 0 25px rgba(0, 255, 196, 0.5);
-    transform: translateY(-1px);
+    @apply btn text-slate-950 bg-cyan-300 hover:bg-cyan-200;
   }
 
   .btn-secondary {
-    @apply btn text-cyan-300 border;
-    background: rgba(15, 23, 42, 0.8);
-    border-color: rgba(6, 182, 212, 0.3);
-  }
-
-  .btn-secondary:hover {
-    background: rgba(6, 182, 212, 0.15);
-    border-color: rgba(6, 182, 212, 0.5);
-    color: #ffffff;
+    @apply btn text-slate-200 border border-slate-700 bg-slate-900 hover:bg-slate-800;
   }
 
   .btn-danger {
-    @apply btn text-white;
-    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-    box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+    @apply btn text-white bg-rose-600 hover:bg-rose-500;
   }
 
-  /* SOC Status Badges */
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide border;
+    @apply inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border;
   }
 
   .badge-success {
-    @apply badge text-emerald-300 border-emerald-500/30;
-    background: rgba(16, 185, 129, 0.12);
+    @apply badge text-emerald-300 border-emerald-500/30 bg-emerald-500/10;
   }
 
   .badge-warning {
-    @apply badge text-amber-300 border-amber-500/30;
-    background: rgba(245, 158, 11, 0.12);
+    @apply badge text-amber-300 border-amber-500/30 bg-amber-500/10;
   }
 
   .badge-danger {
-    @apply badge text-rose-300 border-rose-500/30;
-    background: rgba(244, 63, 94, 0.15);
+    @apply badge text-rose-300 border-rose-500/30 bg-rose-500/10;
   }
 
   .badge-info {
-    @apply badge text-cyan-300 border-cyan-500/30;
-    background: rgba(6, 182, 212, 0.12);
+    @apply badge text-slate-300 border-slate-600 bg-slate-800;
   }
 
-  /* Cyber Input Fields */
   .input {
-    @apply w-full px-3 py-2 text-xs font-mono rounded-lg transition-all;
-    background: rgba(5, 10, 22, 0.8);
-    border: 1px solid rgba(6, 182, 212, 0.25);
-    color: #f1f5f9;
+    @apply w-full px-3 py-2 text-[13px] rounded-md bg-slate-900 border border-slate-700 text-slate-100 transition-colors;
   }
 
   .input::placeholder {
@@ -137,62 +104,46 @@
 
   .input:focus {
     outline: none;
-    border-color: #06b6d4;
-    box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+    border-color: #74abc7;
   }
 
-  /* SOC Data Tables */
   .table-container {
     @apply overflow-x-auto;
   }
 
   .table {
-    @apply w-full text-xs text-left;
+    @apply w-full text-[13px] text-left;
   }
 
   .table th {
-    @apply px-4 py-3 text-[10px] font-bold text-cyan-400/80 uppercase tracking-widest border-b;
-    background: rgba(6, 12, 26, 0.9);
-    border-color: rgba(6, 182, 212, 0.15);
+    @apply px-4 py-2.5 text-[11px] font-medium text-slate-400 border-b border-slate-800 bg-slate-900/80;
   }
 
   .table td {
-    @apply px-4 py-3 border-b transition-colors;
-    border-color: rgba(30, 58, 138, 0.15);
-    color: #cbd5e1;
+    @apply px-4 py-2.5 border-b border-slate-800/70 text-slate-300;
   }
 
   .table tbody tr:hover td {
-    background: rgba(6, 182, 212, 0.05);
-    color: #ffffff;
+    background: rgba(148, 163, 184, 0.05);
   }
 }
 
 @layer utilities {
-  .glow-cyan {
-    text-shadow: none;
-  }
-
-  .glow-emerald {
-    text-shadow: none;
-  }
-
-  .glow-rose {
-    text-shadow: none;
-  }
-
+  .glow-cyan,
+  .glow-emerald,
+  .glow-rose,
   .glow-amber {
     text-shadow: none;
   }
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: rgba(6, 182, 212, 0.25) transparent;
+    scrollbar-color: #334155 transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
   }
 
   .scrollbar-thin::-webkit-scrollbar-track {
@@ -200,11 +151,7 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(6, 182, 212, 0.25);
+    background: #334155;
     border-radius: 9999px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: rgba(6, 182, 212, 0.45);
   }
 }

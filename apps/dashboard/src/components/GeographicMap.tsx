@@ -276,7 +276,7 @@ export function GeographicMap({
       className={cn(
         'relative rounded-2xl overflow-hidden transition-all duration-300',
         'bg-gradient-to-b from-[#060b18] via-[#040813] to-[#02050c]',
-        'border border-cyan-500/20 shadow-2xl shadow-cyan-950/40',
+        'border border-cyan-500/20 shadow-2xl',
         isFullscreen ? 'fixed inset-4 z-50 p-6' : 'p-4 sm:p-6'
       )}
     >
@@ -312,7 +312,7 @@ export function GeographicMap({
             className={cn(
               'px-2.5 py-1 text-xs font-mono font-semibold rounded-lg border transition-all flex items-center gap-1.5',
               showArcs
-                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40 shadow-sm shadow-cyan-500/20'
+                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40 shadow-sm'
                 : 'bg-slate-900/60 text-slate-400 border-slate-700/60 hover:text-slate-200'
             )}
             title="Toggle attack trajectories"
@@ -546,7 +546,7 @@ export function GeographicMap({
               stroke="#fbbf24"
               strokeWidth="1.5"
               strokeDasharray="4 4"
-              className="animate-spin-slow origin-center"
+              className="origin-center"
               opacity="0.6"
             />
             <circle
@@ -593,7 +593,7 @@ export function GeographicMap({
             <div className="glass-panel p-3.5 rounded-xl border border-cyan-400/40 shadow-2xl min-w-[240px] text-xs font-mono">
               <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2">
                 <span className="font-bold text-white tracking-wider flex items-center gap-1.5 text-sm">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-cyan-400" />
                   {hoveredCountry.name}
                 </span>
                 <span className="text-[10px] text-cyan-300 px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-500/30">
@@ -627,7 +627,7 @@ export function GeographicMap({
                         ? 'text-orange-400'
                         : hoveredCountry.count >= 200
                         ? 'text-amber-400'
-                        : 'text-emerald-400'
+                        : 'text-slate-300'
                     )}
                   >
                     {hoveredCountry.count >= 5000
@@ -675,8 +675,8 @@ export function GeographicMap({
                 className={cn(
                   'p-2 rounded-lg border text-left transition-all font-mono',
                   isSelected
-                    ? 'bg-cyan-950/80 border-cyan-400 shadow-md shadow-cyan-900/40'
-                    : 'bg-[#070e22]/70 border-cyan-500/15 hover:border-cyan-500/40 hover:bg-[#070e22]'
+                    ? 'bg-cyan-950/80 border-cyan-400 shadow-md'
+                    : 'bg-[#0e1422]/70 border-cyan-500/15 hover:border-cyan-500/40 hover:bg-[#0e1422]'
                 )}
               >
                 <div className="flex items-center justify-between text-xs">

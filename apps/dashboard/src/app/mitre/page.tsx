@@ -24,22 +24,25 @@ import { TAXONOMY_REGISTRY, getTechniqueInfo } from '@/lib/mitre';
 
 function MitreInvestigationPageContent() {
   const searchParams = useSearchParams();
-  const initialTechnique = searchParams.get('technique') || 'T1082';
+  // No technique in the URL: select the most-observed technique once counts load (not a fixed id).
+  const initialTechnique = searchParams.get('technique') || '';
 
-  const { mitreTechniques, fetchMitreTechniques, sessions, fetchSessions, timeWindowHours } = useDashboardStore();
+  const { mitreTechniques, fetchMitreTechniques } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTechniqueId, setSelectedTechniqueId] = useState<string>(initialTechnique);
   const [techniqueSessions, setTechniqueSessions] = useState<any[]>([]);
   const [loadingTechniqueSessions, setLoadingTechniqueSessions] = useState(false);
+  const [techniqueSessionsError, setTechniqueSessionsError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchMitreTechniques();
-    fetchSessions({ hours: timeWindowHours, limit: 300 });
-  }, [fetchMitreTechniques, fetchSessions, timeWindowHours]);
+  }, [fetchMitreTechniques]);
 
   useEffect(() => {
+    if (!selectedTechniqueId) return;
     let isCancelled = false;
     setLoadingTechniqueSessions(true);
+    setTechniqueSessionsError(null);
     api.getMitreTechniqueSessions(selectedTechniqueId, 15)
       .then((data) => {
         if (!isCancelled) {
@@ -47,9 +50,10 @@ function MitreInvestigationPageContent() {
           setLoadingTechniqueSessions(false);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!isCancelled) {
           setTechniqueSessions([]);
+          setTechniqueSessionsError(err instanceof Error ? err.message : 'request failed');
           setLoadingTechniqueSessions(false);
         }
       });
@@ -90,32 +94,32 @@ function MitreInvestigationPageContent() {
     );
   }, [techniquesList, searchQuery]);
 
+  // Default selection: the technique with the most recorded observations (ties: list order).
+  useEffect(() => {
+    if (selectedTechniqueId || techniquesList.length === 0) return;
+    const top = techniquesList.reduce((best, t) => (t.count > best.count ? t : best), techniquesList[0]);
+    setSelectedTechniqueId(top.id);
+  }, [selectedTechniqueId, techniquesList]);
+
   const selectedTechnique = useMemo(() => {
     return techniquesList.find((t) => t.id === selectedTechniqueId) || techniquesList[0];
   }, [techniquesList, selectedTechniqueId]);
 
-  // Fallback heuristic sessions from general session list if technique endpoint has no rows
-  const fallbackSessions = useMemo(() => {
-    if (!selectedTechniqueId || !sessions) return [];
-    return sessions.filter((s) => {
-      const intentMatch = s.intent && selectedTechnique?.tactic && selectedTechnique.tactic.toLowerCase().includes(s.intent.toLowerCase());
-      return intentMatch || (s.command_count && s.command_count > 0);
-    }).slice(0, 15);
-  }, [sessions, selectedTechniqueId, selectedTechnique]);
-
-  const displayHistoricalSessions = techniqueSessions.length > 0 ? techniqueSessions : fallbackSessions;
+  // Only sessions the backend maps to this technique are listed. There is no heuristic
+  // fallback: an unrelated session must never appear as evidence of a technique.
+  const displayHistoricalSessions = techniqueSessions;
 
   return (
-    <div className="space-y-6 font-mono pb-12">
+    <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-cyan-500/15">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-wider text-white uppercase flex items-center gap-2.5">
-            <Grid3X3 className="w-5 h-5 text-cyan-400" />
-            <span>MITRE ATT&CK FORENSICS MATRIX</span>
+          <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
+            <Grid3X3 className="w-5 h-5 text-slate-400" />
+            <span>MITRE ATT&CK</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Command-derived MITRE ATT&CK observations, execution patterns, and tactic classifications ({timeWindowHours >= 87600 ? 'All-Time Scope' : `Last ${timeWindowHours}h Scope`})
+            Techniques mapped from recorded commands. Counts are all-time; the header time window does not apply to this page.
           </p>
         </div>
 
@@ -123,15 +127,15 @@ function MitreInvestigationPageContent() {
           <button
             onClick={() => {
               fetchMitreTechniques();
-              fetchSessions({ hours: timeWindowHours, limit: 300 });
               if (selectedTechniqueId) {
                 setLoadingTechniqueSessions(true);
+                setTechniqueSessionsError(null);
                 api.getMitreTechniqueSessions(selectedTechniqueId, 15)
                   .then((d) => { setTechniqueSessions(d); setLoadingTechniqueSessions(false); })
-                  .catch(() => setLoadingTechniqueSessions(false));
+                  .catch((err) => { setTechniqueSessions([]); setTechniqueSessionsError(err instanceof Error ? err.message : 'request failed'); setLoadingTechniqueSessions(false); });
               }
             }}
-            className="p-2 rounded-lg bg-[#070e22] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
+            className="p-2 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-slate-300 hover:text-cyan-300"
             title="Refresh MITRE telemetry"
           >
             <RefreshCw className="w-4 h-4 text-cyan-400" />
@@ -143,7 +147,7 @@ function MitreInvestigationPageContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Technique Registry */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="p-3 bg-[#070e22] rounded-xl border border-cyan-500/20 space-y-2">
+          <div className="p-3 bg-[#0e1422] rounded-xl border border-cyan-500/20 space-y-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
               <input
@@ -151,7 +155,7 @@ function MitreInvestigationPageContent() {
                 placeholder="Search technique ID, tactic, or name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#040816] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#0b1019] border border-cyan-500/25 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>
             <div className="text-[10px] text-slate-400 flex items-center justify-between px-1">
@@ -171,8 +175,8 @@ function MitreInvestigationPageContent() {
                   className={cn(
                     'p-3.5 rounded-xl border cursor-pointer transition-all',
                     isSelected
-                      ? 'bg-cyan-950/40 border-cyan-400 shadow-md shadow-cyan-950/50'
-                      : 'bg-[#070e22] border-cyan-500/15 hover:border-cyan-500/30'
+                      ? 'bg-cyan-950/40 border-cyan-400 shadow-md'
+                      : 'bg-[#0e1422] border-cyan-500/15 hover:border-cyan-500/30'
                   )}
                 >
                   <div className="flex items-center justify-between">
@@ -217,7 +221,7 @@ function MitreInvestigationPageContent() {
           {selectedTechnique ? (
             <div className="space-y-4">
               {/* Header Box */}
-              <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3">
+              <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <span className={cn(
@@ -238,7 +242,7 @@ function MitreInvestigationPageContent() {
                         CUSTOM TAXONOMY
                       </span>
                     )}
-                    <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#040816] text-slate-300 border border-slate-700">
+                    <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#0b1019] text-slate-300 border border-slate-700">
                       {selectedTechnique.tactic.toUpperCase()}
                     </span>
                   </div>
@@ -276,16 +280,16 @@ function MitreInvestigationPageContent() {
                 )}
 
                 <div className="grid grid-cols-2 gap-3 pt-2">
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 block uppercase">TECHNIQUE OBSERVATIONS</span>
                     <span className="text-base font-bold text-cyan-300 block mt-0.5">
                       {selectedTechnique.count} Observations
                     </span>
                     <span className="text-[9px] text-slate-500">Command-Derived Ingest</span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-[#040816] border border-cyan-500/15">
+                  <div className="p-2.5 rounded-lg bg-[#0b1019] border border-cyan-500/15">
                     <span className="text-[10px] text-slate-400 block uppercase">TACTIC CLASSIFICATION</span>
-                    <span className="text-base font-bold text-emerald-400 block mt-0.5">
+                    <span className="text-base font-bold text-cyan-400 block mt-0.5">
                       {selectedTechnique.tactic}
                     </span>
                     <span className="text-[9px] text-slate-500">MITRE Enterprise Matrix</span>
@@ -294,7 +298,7 @@ function MitreInvestigationPageContent() {
               </div>
 
               {/* Observed Triggers & Commands */}
-              <div className="p-4 rounded-xl bg-[#070e22] border border-cyan-500/20 space-y-3">
+              <div className="p-4 rounded-xl bg-[#0e1422] border border-cyan-500/20 space-y-3">
                 <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-cyan-400" />
                   <span>COMMON TRIGGER COMMANDS FOR {selectedTechnique.id}</span>
@@ -304,7 +308,7 @@ function MitreInvestigationPageContent() {
                     selectedTechnique.commonCommands.map((cmd) => (
                       <div
                         key={cmd}
-                        className="px-3 py-1.5 rounded-lg bg-[#040816] border border-cyan-500/25 text-xs text-emerald-300 font-mono flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-cyan-300 font-mono flex items-center gap-1.5"
                       >
                         <span className="text-slate-600">$</span>
                         <span>{cmd}</span>
@@ -317,7 +321,7 @@ function MitreInvestigationPageContent() {
               </div>
 
               {/* Live Session Buffer Status (Explicitly Separated) */}
-              <div className="p-3.5 rounded-xl bg-[#070e22] border border-cyan-500/15 flex items-center justify-between text-xs">
+              <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/15 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <Radio className="w-4 h-4 text-slate-500" />
                   <span className="text-slate-300 font-bold uppercase">LIVE ACTIVE SESSIONS:</span>
@@ -329,11 +333,11 @@ function MitreInvestigationPageContent() {
               </div>
 
               {/* Historical Recorded Sessions */}
-              <div className="rounded-xl border border-cyan-500/20 bg-[#070e22] overflow-hidden">
-                <div className="p-3.5 bg-[#040816] border-b border-cyan-500/15 flex items-center justify-between">
+              <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
+                <div className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
                   <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
-                    <span>HISTORICAL SESSIONS EXHIBITING {selectedTechnique.id} BEHAVIOR</span>
+                    <span>Sessions mapped to {selectedTechnique.id} (up to 15, not ranked)</span>
                   </h3>
                   <Link
                     href={`/sessions`}
@@ -349,6 +353,10 @@ function MitreInvestigationPageContent() {
                     <div className="p-6 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                       <RefreshCw className="w-4 h-4 text-cyan-400 animate-spin" />
                       <span>Loading historical session evidence for {selectedTechnique.id}...</span>
+                    </div>
+                  ) : techniqueSessionsError ? (
+                    <div className="p-6 text-center text-xs text-amber-300">
+                      Could not load sessions for {selectedTechnique.id}: {techniqueSessionsError}
                     </div>
                   ) : displayHistoricalSessions.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500 space-y-1">

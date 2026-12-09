@@ -114,3 +114,17 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
     timeoutId = setTimeout(() => fn(...args), ms);
   };
 }
+/**
+ * How /stats obtained active_sessions. "redis_live" is the collector's own open-session set;
+ * the ClickHouse fallback is an estimate (sessions with no close record started in the last hour).
+ */
+export function activeSessionsSourceLabel(source?: string | null): { short: string; detail: string; estimate: boolean } {
+  switch (source) {
+    case 'redis_live':
+      return { short: 'collector state', detail: 'Open-session set kept by the collector in Redis', estimate: false };
+    case 'clickhouse_unclosed_last_hour_estimate':
+      return { short: 'estimate', detail: 'Estimate: sessions started in the last hour with no close record in ClickHouse', estimate: true };
+    default:
+      return { short: 'source unavailable', detail: 'Neither the collector state nor the ClickHouse estimate was available', estimate: true };
+  }
+}

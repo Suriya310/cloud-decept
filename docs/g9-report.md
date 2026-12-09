@@ -261,3 +261,48 @@ Afterwards I'll remove the preview containers (`cd-g9-pg`, `cd-g9-api`, `cd-g9-d
 **Still open (needs your decision):**
 - No deception adapter changes anything.
 - Making one real, or delivering the cloud-mock adaptation, changes what live attackers see.
+
+---
+
+## 10. Restricted ClickHouse account for the API (prepared, not yet switched on)
+
+**Why:** the API used ClickHouse's `default` account, which can alter, delete, truncate or drop any table. The "append-only" records (`analysis_runs`, `deception_actions`) and the raw telemetry were protected only by the API code's discipline.
+
+**What is prepared:**
+- `scripts/clickhouse/create_api_user.sh` creates or updates `cd_api`, with exactly these rights:
+  - `SELECT` on `clouddecept.*`;
+  - `INSERT` on `analysis_runs` and `deception_actions`;
+  - `CREATE DATABASE` and `CREATE TABLE` on `clouddecept.*`, needed for the API's startup `IF NOT EXISTS`.
+- The script first revokes everything, so re-running it resets the account to exactly this set. It sends ClickHouse only the password's SHA-256 and prints no secret.
+- In both compose files, `backend-api` now uses `${CLICKHOUSE_API_USER:-default}` and `${CLICKHOUSE_API_PASSWORD:-${CLICKHOUSE_PASSWORD}}`.
+  - Until `.env` has those two values, nothing changes. This was verified: the resolved configuration is identical to before.
+- `tests/test_g9_clickhouse_api_account.py` pins the exact grant set and the compose wiring. Unit tests: 599/599.
+
+**Rehearsal** (`scripts/clickhouse/rehearse_api_user.sh`):
+- **Setup:** a throwaway ClickHouse 24.8.14 using the production image and config files, a throwaway Postgres, and the production API image running as `cd_api`. Everything ran on an isolated network and was removed afterwards. Production was only read, to copy one recorded session.
+- **Startup:** the API started and created its tables. All its queries ran as `cd_api`.
+- **Endpoints:** health, explorer, Overview, case file, commands, analysis runs, stats, deception actions and `decide` all returned 200. `decide` wrote its row to `deception_actions`.
+- **Refused:** all 27 forbidden statements got `ACCESS_DENIED`, with row counts unchanged and 0 mutations. They included:
+  - `ALTER … DELETE/UPDATE`, lightweight `DELETE`, `DROP PARTITION`, `MODIFY TTL`, `DROP COLUMN`;
+  - `TRUNCATE`, `DROP`, `DETACH`, `RENAME`, `OPTIMIZE`;
+  - inserts into `sessions`, `commands` and `auth_attempts`;
+  - `CREATE USER`, `GRANT`, `CREATE TABLE … AS SELECT`;
+  - the `url()` and `file()` table functions, `KILL`, `SYSTEM`.
+- **Secrets:** neither the password nor its hash appeared in ClickHouse's query log or in the script's output. A wrong password was refused.
+
+**Still possible for `cd_api`:**
+- Creating a new, empty table. It cannot put rows in it.
+- Inserting misleading rows into the two record tables.
+
+**Not covered:**
+- The event collector and admin scripts keep using `default`.
+- The API's Postgres account is unchanged.
+
+**To switch on (needs approval):**
+1. Back up `.env`.
+2. Generate `CLICKHOUSE_API_PASSWORD` on the VM, straight into `.env`.
+3. Run the script.
+4. Restart `backend-api` only.
+5. Verify with reads only.
+
+**Rollback:** remove the two `.env` values and restart `backend-api`.

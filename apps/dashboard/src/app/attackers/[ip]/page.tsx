@@ -59,7 +59,7 @@ export default function AttackerProfilePage() {
     <div className="space-y-4 pb-12">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-[11px] text-slate-400" aria-label="Breadcrumb">
-        <Link href="/attackers" className="hover:text-cyan-300">Attackers</Link>
+        <Link href="/attackers" className="hover:text-cyan-300">Source IPs</Link>
         <ChevronRight className="w-3 h-3" />
         <span className="text-slate-200">{ip}</span>
       </nav>

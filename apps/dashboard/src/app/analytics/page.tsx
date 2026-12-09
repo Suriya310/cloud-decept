@@ -328,11 +328,13 @@ export default function AnalyticsPage() {
             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
               EXTERNAL ATTRIBUTION SCOPE
             </span>
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
+            <span
+              className="inline-flex items-center gap-1.5 text-xs text-slate-300"
+              title="ClickHouse status from the API /health check (refreshed by the header every 30 s)"
+            >
+              <span className={cn('h-2 w-2 rounded-full', connectionStatus?.clickhouse === 'healthy' ? 'bg-emerald-500' : connectionStatus ? 'bg-amber-400' : 'bg-slate-500')} />
+              ClickHouse: {connectionStatus ? (connectionStatus.clickhouse ?? 'unknown') : 'checking…'}
             </span>
-            <span className="text-xs font-mono text-cyan-300">ClickHouse Engine Online</span>
           </div>
           <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">
             <BarChart3 className="w-5 h-5 text-slate-400" />

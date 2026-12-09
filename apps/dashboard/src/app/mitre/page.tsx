@@ -320,18 +320,6 @@ function MitreInvestigationPageContent() {
                 </div>
               </div>
 
-              {/* Live Session Buffer Status (Explicitly Separated) */}
-              <div className="p-3.5 rounded-xl bg-[#0e1422] border border-cyan-500/15 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-slate-500" />
-                  <span className="text-slate-300 font-bold uppercase">LIVE ACTIVE SESSIONS:</span>
-                  <span className="text-slate-400">0 currently active in memory buffer</span>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 border border-slate-700">
-                  REAL-TIME STREAM IDLE
-                </span>
-              </div>
-
               {/* Historical Recorded Sessions */}
               <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
                 <div className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">

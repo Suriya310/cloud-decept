@@ -322,7 +322,11 @@ export const api = {
     fetchJson<Record<string, AdaptiveStrategy>>(`${ADAPTIVE_BASE}/strategies`).catch(() => ({})),
 
   getAdaptiveSession: (sessionId: string): Promise<any> =>
-    fetchJson<any>(`${ADAPTIVE_BASE}/session/${sessionId}`).catch(() => null),
+    // 404 means the engine holds no state for this session; any other failure is surfaced to the caller.
+    fetchJson<any>(`${ADAPTIVE_BASE}/session/${encodeURIComponent(sessionId)}`).catch((err) => {
+      if (err instanceof Error && /^API Error: 404/.test(err.message)) return null;
+      throw err;
+    }),
 
   // Intent Engine
   getIntentHistory: (sessionId: string) =>

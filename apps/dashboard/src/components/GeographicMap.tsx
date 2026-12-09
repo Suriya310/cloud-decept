@@ -503,8 +503,6 @@ export function GeographicMap({
                       stroke={node.count > 1000 ? '#ef4444' : '#06b6d4'}
                       strokeWidth="1"
                       opacity="0.4"
-                      className="animate-ping"
-                      style={{ animationDuration: '3s' }}
                     />
                     {/* Inner glowing node */}
                     <circle

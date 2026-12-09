@@ -152,10 +152,6 @@ export default function SettingsPage() {
             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
               System Configuration
             </span>
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
-            </span>
             <span className="text-xs font-mono text-cyan-300">SOC Control Plane</span>
           </div>
           <h1 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2.5">

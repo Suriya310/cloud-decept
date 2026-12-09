@@ -96,8 +96,8 @@ export default function OverviewPage() {
     fetchStats(timeWindowHours);
     fetchTopAttackers(timeWindowHours, 12, 'commands');
     fetchTopCommands(timeWindowHours, 10);
-    fetchConnectionStatus();
-  }, [fetchStats, fetchTopAttackers, fetchTopCommands, fetchConnectionStatus, timeWindowHours]);
+    // /health is polled by the header (every 30 s); not repeated here.
+  }, [fetchStats, fetchTopAttackers, fetchTopCommands, timeWindowHours]);
 
   const windowLabel =
     timeWindowHours >= 87600 ? 'ALL-TIME' :
@@ -407,8 +407,8 @@ export default function OverviewPage() {
                       <Link href={`/attackers/${encodeURIComponent(s.attacker_ip)}`} className="font-bold text-white font-mono hover:text-cyan-300 hover:underline">
                         {s.attacker_ip}
                       </Link>
-                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)} title="Band from the stored skill level (not the stored severity)">
-                        SKILL {threat.label.toUpperCase()}
+                      <span className={cn('px-1.5 py-0.5 rounded text-[9px] font-bold border', threat.badgeClass)} title="Stored skill level (0-10). Not the stored severity.">
+                        SKILL {s.skill_level != null && s.skill_level > 0 ? `${s.skill_level}/10` : 'NOT SCORED'}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10px] text-slate-400">
@@ -626,7 +626,7 @@ export default function OverviewPage() {
                         <span>{normalizeIntent(att.primary_intent).label}</span>
                         <span>•</span>
                         <span className={cn('font-bold', threat.badgeClass)}>
-                          SKILL: {threat.label.toUpperCase()}
+                          MAX SKILL: {att.max_skill_level != null && att.max_skill_level > 0 ? `${att.max_skill_level}/10` : 'not scored'}
                         </span>
                       </div>
                     </div>

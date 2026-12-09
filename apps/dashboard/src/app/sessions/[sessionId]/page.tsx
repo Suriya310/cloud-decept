@@ -89,6 +89,7 @@ export default function SessionInvestigationPage() {
   const [expandedEvents, setExpandedEvents] = useState<Set<string>>(new Set());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [adaptiveSession, setAdaptiveSession] = useState<any>(null);
+  const [adaptiveError, setAdaptiveError] = useState<string | null>(null);
   const [loadingAdaptive, setLoadingAdaptive] = useState(false);
   const [analysisRouting, setAnalysisRouting] = useState<AnalysisRoutingRecord | null>(null);
   const [commandFilter, setCommandFilter] = useState('');
@@ -145,9 +146,10 @@ export default function SessionInvestigationPage() {
 
       // Attempt to load adaptive session context
       setLoadingAdaptive(true);
+      setAdaptiveError(null);
       api.getAdaptiveSession(sessionId)
         .then((data) => setAdaptiveSession(data))
-        .catch(() => setAdaptiveSession(null))
+        .catch((err) => { setAdaptiveSession(null); setAdaptiveError(err instanceof Error ? err.message : 'request failed'); })
         .finally(() => setLoadingAdaptive(false));
 
       // Attempt to load Hierarchical Analysis Routing (HAR v1)
@@ -486,19 +488,25 @@ export default function SessionInvestigationPage() {
   };
 
   if (sessionError) {
-    const notFound = /404|not found/i.test(sessionError);
+    let displayId = sessionId;
+    try { displayId = decodeURIComponent(sessionId); } catch { /* keep raw */ }
+    // Same pattern the API enforces (source_classification._SESSION_ID_RE).
+    const invalidId = !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(displayId) || /400|invalid session_id/i.test(sessionError);
+    const notFound = !invalidId && /404|not found/i.test(sessionError);
     return (
       <div className="p-12 min-h-[60vh] flex items-center justify-center font-mono">
         <div className="p-8 rounded-2xl text-center border border-rose-500/30 bg-[#0e1422] max-w-md">
           <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-3" />
           <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-            {notFound ? 'SESSION NOT FOUND' : 'CASE FILE COULD NOT BE LOADED'}
+            {invalidId ? 'INVALID SESSION ID' : notFound ? 'SESSION NOT FOUND' : 'CASE FILE COULD NOT BE LOADED'}
           </h2>
           <p className="text-xs text-slate-400 mt-1 break-all">
-            {notFound ? `No session with id ${sessionId} exists in ClickHouse.` : sessionError}
+            {invalidId
+              ? `"${displayId}" is not a valid session ID. IDs use letters, digits and . _ : - only.`
+              : notFound ? `No session with id ${displayId} exists in ClickHouse.` : sessionError}
           </p>
           <div className="mt-4 flex justify-center gap-2">
-            {!notFound && (
+            {!notFound && !invalidId && (
               <button onClick={() => fetchSession(sessionId)} className="px-3 py-1.5 rounded border border-cyan-500/30 text-cyan-300 text-xs">
                 Retry
               </button>
@@ -1460,6 +1468,10 @@ export default function SessionInvestigationPage() {
             </h3>
             {loadingAdaptive ? (
               <p className="text-xs text-slate-400">Loading adaptive engine state…</p>
+            ) : adaptiveError ? (
+              <p className="text-xs text-amber-300">
+                The adaptive engine could not be reached ({adaptiveError}). Its state for this session is unknown.
+              </p>
             ) : adaptiveSession ? (
               <div className="p-4 rounded-lg bg-[#0b1019] border border-cyan-500/15 space-y-2 text-xs">
                 <div className="grid grid-cols-2 gap-2">

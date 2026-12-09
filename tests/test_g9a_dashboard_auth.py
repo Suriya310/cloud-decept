@@ -347,3 +347,67 @@ class TestG9BrowserSuiteFindings(unittest.TestCase):
         page = read(SRC, "app", "adaptations", "page.tsx")
         self.assertNotRegex(page, r"of \{totalSessionsCount\} Decisions")
         self.assertIn("most recent sessions loaded (a sample of", page)
+
+
+class TestG8SmallIssues(unittest.TestCase):
+    """Two of the G8 report's remaining limitations, fixed in G9."""
+
+    def test_unknown_explorer_parameter_is_refused(self):
+        from backend.api import session_explorer as se
+        with self.assertRaises(se.ExplorerValidationError):
+            se.parse_filters({"intent": "credential_access"})
+        se.parse_filters({"source": "external", "sort": "triage", "limit": "8", "offset": "0", "has_commands": "true"})
+
+    def test_high_value_rules_use_known_parameters(self):
+        from backend.api import session_explorer as se
+        main = read(REPO, "backend", "api", "main.py")
+        block = main[main.index("HIGH_VALUE_RULES = "):main.index("]", main.index("HIGH_VALUE_RULES = ")) + 1]
+        inner = "".join(re.findall(r'"filters": \{([^}]*)\}', main))
+        self.assertIn("has_commands", inner)
+        for key in re.findall(r'"(\w+)":', inner):
+            self.assertIn(key, se.KNOWN_PARAMS)
+
+    def test_analysis_runs_404_for_unknown_session(self):
+        main = read(REPO, "backend", "api", "main.py")
+        fn = main[main.index("async def get_session_analysis_runs"):main.index("runs = []", main.index("async def get_session_analysis_runs"))]
+        self.assertIn('status_code=404, detail="Session not found"', fn)
+
+
+class TestG9MitreTechniqueSessions(unittest.TestCase):
+    def test_ordered_and_failure_is_an_error(self):
+        main = read(REPO, "backend", "api", "main.py")
+        fn = main[main.index("async def get_technique_sessions"):main.index('@app.get("/attackers/top")')]
+        self.assertIn("ORDER BY last_match DESC, session_id DESC", fn)
+        self.assertIn('status_code=502, detail="Technique session query failed"', fn)
+        self.assertNotIn("SELECT DISTINCT session_id", fn)
+        page = read(SRC, "app", "mitre", "page.tsx")
+        self.assertNotIn("not ranked", page)
+
+
+class TestG9ExplorerEmptyResult(unittest.TestCase):
+    """An empty first page is an exact total of 0 without a second full query."""
+
+    def _run(self, params):
+        import asyncio
+        from unittest.mock import MagicMock, patch
+        from backend.api import main as api_main
+        calls = []
+
+        async def empty(sql, *a, **k):
+            calls.append(sql)
+            r = MagicMock()
+            r.named_results.return_value = iter([])
+            return r
+
+        with patch.object(api_main, "run_ch_query", side_effect=empty), \
+             patch.object(api_main, "_pg_assessment_maps", return_value=({}, set())):
+            out = asyncio.run(api_main._explorer_query(params, paginate=True))
+        return out, calls
+
+    def test_first_page_empty_needs_one_query(self):
+        (_f, items, total, _d), calls = self._run({"attacker_ip": "203.0.113.77", "limit": "50", "offset": "0"})
+        self.assertEqual((items, total, len(calls)), ([], 0, 1))
+
+    def test_page_past_the_end_still_probes_for_the_total(self):
+        (_f, items, total, _d), calls = self._run({"limit": "50", "offset": "500"})
+        self.assertEqual(len(calls), 2)

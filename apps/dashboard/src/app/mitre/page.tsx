@@ -325,7 +325,7 @@ function MitreInvestigationPageContent() {
                 <div className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
                   <h3 className="text-xs font-bold text-white uppercase flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
-                    <span>Sessions mapped to {selectedTechnique.id} (up to 15, not ranked)</span>
+                    <span>Sessions mapped to {selectedTechnique.id} (up to 15 most recent)</span>
                   </h3>
                   <Link
                     href={`/sessions`}

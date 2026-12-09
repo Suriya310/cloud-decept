@@ -164,7 +164,7 @@ export default function ThreatIntelligencePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/15 pb-2.5">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-cyan-400" />
-            <span className="text-xs font-bold text-white uppercase tracking-wider">
+            <span className="text-xs font-bold text-white tracking-wider">
               AI ANALYSIS PIPELINE & CLASSIFICATION PROVENANCE
             </span>
           </div>
@@ -182,7 +182,7 @@ export default function ThreatIntelligencePage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
           <div className="p-2.5 rounded-lg bg-[#0b1019] border border-purple-500/30">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-purple-300 uppercase font-bold">AI EVALUATED</span>
+              <span className="text-[10px] text-purple-300 font-bold">AI evaluated</span>
               <span className="w-2 h-2 rounded-full bg-purple-400" />
             </div>
             <div className="text-lg font-bold text-white mt-1">{provenanceStats.aiCount} Sessions</div>
@@ -191,7 +191,7 @@ export default function ThreatIntelligencePage() {
 
           <div className="p-2.5 rounded-lg bg-[#0b1019] border border-amber-500/30">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-amber-300 uppercase font-bold">RULE-BASED FALLBACK</span>
+              <span className="text-[10px] text-amber-300 font-bold">Rule-based fallback</span>
               <span className="w-2 h-2 rounded-full bg-amber-400" />
             </div>
             <div className="text-lg font-bold text-white mt-1">{provenanceStats.fallbackCount} Sessions</div>
@@ -200,7 +200,7 @@ export default function ThreatIntelligencePage() {
 
           <div className="p-2.5 rounded-lg bg-[#0b1019] border border-slate-700">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-slate-400 uppercase font-bold">PENDING / UNCLASSIFIED</span>
+              <span className="text-[10px] text-slate-400 font-bold">Pending / unclassified</span>
               <span className="w-2 h-2 rounded-full bg-slate-500" />
             </div>
             <div className="text-lg font-bold text-slate-300 mt-1">{provenanceStats.pendingCount} Sessions</div>
@@ -213,7 +213,7 @@ export default function ThreatIntelligencePage() {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <div className="p-3 rounded-xl bg-[#0e1422] border border-rose-500/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-rose-400 uppercase font-bold">CRITICAL</span>
+            <span className="text-[10px] text-rose-400 font-bold">Critical</span>
             <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
           </div>
           <div className="text-xl font-bold text-white mt-1">{threatCounts.critical}</div>
@@ -222,7 +222,7 @@ export default function ThreatIntelligencePage() {
 
         <div className="p-3 rounded-xl bg-[#0e1422] border border-orange-500/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-orange-400 uppercase font-bold">HIGH RISK</span>
+            <span className="text-[10px] text-orange-400 font-bold">High risk</span>
             <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />
           </div>
           <div className="text-xl font-bold text-white mt-1">{threatCounts.high}</div>
@@ -231,7 +231,7 @@ export default function ThreatIntelligencePage() {
 
         <div className="p-3 rounded-xl bg-[#0e1422] border border-amber-500/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-amber-400 uppercase font-bold">MEDIUM RISK</span>
+            <span className="text-[10px] text-amber-400 font-bold">Medium risk</span>
             <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <div className="text-xl font-bold text-white mt-1">{threatCounts.medium}</div>
@@ -240,7 +240,7 @@ export default function ThreatIntelligencePage() {
 
         <div className="p-3 rounded-xl bg-[#0e1422] border border-slate-500/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-300 uppercase font-bold">LOW RISK</span>
+            <span className="text-[10px] text-slate-300 font-bold">Low risk</span>
             <CheckCircle2 className="w-3.5 h-3.5 text-slate-300" />
           </div>
           <div className="text-xl font-bold text-white mt-1">{threatCounts.low}</div>
@@ -249,7 +249,7 @@ export default function ThreatIntelligencePage() {
 
         <div className="p-3 rounded-xl bg-[#0e1422] border border-slate-700/60">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-400 uppercase font-bold">UNCLASSIFIED</span>
+            <span className="text-[10px] text-slate-400 font-bold">Unclassified</span>
             <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
           </div>
           <div className="text-xl font-bold text-slate-300 mt-1">{threatCounts.unclassified}</div>
@@ -262,7 +262,7 @@ export default function ThreatIntelligencePage() {
         <div className="p-3 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-cyan-400" />
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-white tracking-wider">
               PRIORITY ASSESSED ATTACK SESSIONS
             </h2>
           </div>
@@ -304,9 +304,9 @@ export default function ThreatIntelligencePage() {
 
                   <Link
                     href={`/sessions/${s.session_id}`}
-                    className="flex items-center gap-1 px-3 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 transition-all w-fit uppercase"
+                    className="flex items-center gap-1 px-3 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 transition-all w-fit"
                   >
-                    <span>INVESTIGATE CASE</span>
+                    <span>Investigate case</span>
                     <ExternalLink className="w-2.5 h-2.5" />
                   </Link>
                 </div>
@@ -379,7 +379,7 @@ export default function ThreatIntelligencePage() {
                           {ioc.severity}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 font-bold text-cyan-300 uppercase text-[10px]">{ioc.ioc_type}</td>
+                      <td className="py-2.5 px-4 font-bold text-cyan-300 text-[10px]">{ioc.ioc_type}</td>
                       <td className="py-2.5 px-4 font-bold text-white">
                         <div className="flex items-center gap-1.5">
                           <span>{ioc.ioc_value}</span>

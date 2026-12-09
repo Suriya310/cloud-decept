@@ -154,7 +154,19 @@ class ExplorerFilters:
         return out
 
 
+KNOWN_PARAMS = frozenset({
+    "session_id", "attacker_ip", "country", "start_from", "start_to", "min_duration", "max_duration",
+    "min_commands", "max_commands", "has_commands", "min_skill", "auth", "command", "source", "severity",
+    "tier", "ai_status", "sort", "order", "limit", "offset",
+})
+
+
 def parse_filters(params: dict, *, max_limit: int = MAX_PAGE_SIZE) -> ExplorerFilters:
+    # G9: an unknown parameter (for example ?intent=) used to be ignored, so a hand-edited URL
+    # could look filtered while returning the unfiltered total. Refuse it instead.
+    unknown = sorted(k for k in params if k not in KNOWN_PARAMS)
+    if unknown:
+        raise ExplorerValidationError("unknown filter parameter(s): " + ", ".join(unknown[:5]))
     f = ExplorerFilters()
     sid = params.get("session_id")
     if sid not in (None, ""):

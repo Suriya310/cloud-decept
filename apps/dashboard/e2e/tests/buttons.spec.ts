@@ -16,12 +16,12 @@ async function snapshot(page: Page) {
   const text = await page.locator('main').innerText().catch(() => '');
   // HTML, not just text: map layers, toggles and expanded rows often change markup only.
   const html = await page.locator('main').innerHTML().catch(() => '');
-  return { url: page.url(), hash: crypto.createHash('sha1').update(html.replace(/d{2}:d{2}:d{2}/g, '')).digest('hex').slice(0, 10), len: text.length };
+  return { url: page.url(), hash: crypto.createHash('sha1').update(html.replace(/\d{2}:\d{2}:\d{2}/g, '')).digest('hex').slice(0, 10), len: text.length };
 }
 
 async function controls(page: Page) {
   return page.evaluate(() => {
-    const out: { kind: string; label: string; idx: number }[] = [];
+    const out: { kind: string; label: string; idx: number; href?: string }[] = [];
     const els = Array.from(document.querySelectorAll('header button, header select, main button, main select, main input[type=checkbox], main [role=button]'));
     const seen = new Map<string, number>();
     els.forEach((el) => {
@@ -38,6 +38,20 @@ async function controls(page: Page) {
       if (n > 1 && /^N$|^$/.test(label)) return;
       out.push({ kind, label, idx: n - 1 });
     });
+    // In-page links: one per distinct target pattern (ids and IPs collapsed), so a table of
+    // 50 session links is one row, not 50.
+    const pats = new Set<string>();
+    Array.from(document.querySelectorAll('main a[href]')).forEach((a) => {
+      const h = a as HTMLAnchorElement;
+      const r = h.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const href = h.getAttribute('href') || '';
+      if (!href.startsWith('/') && !href.startsWith('?')) return;
+      const pat = href.replace(/[0-9a-f]{12}/gi, ':id').replace(/\d+\.\d+\.\d+\.\d+/g, ':ip').replace(/=[^&]*/g, '=…');
+      if (pats.has(pat)) return;
+      pats.add(pat);
+      out.push({ kind: 'link', label: pat, idx: 0, href });
+    });
     return out;
   });
 }
@@ -48,6 +62,14 @@ for (const path of PAGES) {
     const pageErrors: string[] = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.route('**/ai-analysis', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'mocked: AI provider unavailable (test)' }) }));
+    // Record which API calls each control makes (path without query values, method, status).
+    let calls: string[] = [];
+    page.on('response', (r) => {
+      const u = new URL(r.url());
+      if (!u.pathname.startsWith('/api/')) return;
+      const q = Array.from(u.searchParams.keys()).sort().join(',');
+      calls.push(`${r.request().method()} ${u.pathname.replace(/[0-9a-f]{12}/gi, ':id').replace(/\d+\.\d+\.\d+\.\d+/g, ':ip')}${q ? '?' + q : ''} ${r.status()}`);
+    });
     await page.goto(path);
     await settle(page, 2000);
     const list = await controls(page);
@@ -57,11 +79,14 @@ for (const path of PAGES) {
       await page.goto(path);
       await settle(page, 1200);
       const before = await snapshot(page);
+      calls = [];
       const errCount = pageErrors.length;
       const sel = c.kind === 'select' ? 'select' : c.kind === 'checkbox' ? 'main input[type=checkbox]' : c.kind === 'row' ? 'main [role=button]:not(button)' : 'header button, main button';
-      const loc = page.locator(sel).filter({ visible: true });
-      let target = null;
-      const n = await loc.count();
+      // filter({ visible }) needs Playwright 1.51+; 1.49 ignores it, so use :visible on each selector part.
+      const loc = page.locator(sel.split(", ").map((s) => s + ":visible").join(", "));
+      let target: any = c.kind === 'link' ? page.locator(`main a[href="${c.href}"]:visible`).first() : null;
+      if (target && !(await target.count())) target = null;
+      const n = target ? 0 : await loc.count();
       let k = 0;
       for (let i = 0; i < n; i++) {
         const el = loc.nth(i);
@@ -95,7 +120,9 @@ for (const path of PAGES) {
         }
       }
       if (pageErrors.length > errCount) { ok = false; outcome += ` (page error: ${pageErrors[pageErrors.length - 1].slice(0, 100)})`; }
-      results.push({ page: path, kind: c.kind, label: c.label, outcome, ok });
+      const endpoints = Array.from(new Set(calls)).slice(0, 12);
+      if (endpoints.some((e) => / 5\d\d$/.test(e) && !/ai-analysis/.test(e))) { ok = false; outcome += ' (API 5xx)'; }
+      results.push({ page: path, kind: c.kind, label: c.label, outcome, endpoints, ok });
     }
     fs.writeFileSync(`results/buttons-${path.replace(/[^a-z0-9]+/gi, '_')}.json`, JSON.stringify(results.filter((r) => r.page === path), null, 2));
     expect(results.filter((r) => r.page === path && !r.ok), 'controls that failed').toEqual([]);

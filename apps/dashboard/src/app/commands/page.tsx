@@ -289,7 +289,7 @@ function GlobalCommandsContent() {
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>EXPORT CSV</span>
+            <span>Export CSV</span>
           </button>
         </div>
       </div>
@@ -297,7 +297,7 @@ function GlobalCommandsContent() {
       {/* Active Filter Chips */}
       {(attackerIpParam || sessionIdParam || searchParam) && (
         <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0e1422] border border-cyan-500/20 text-xs">
-          <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">ACTIVE FILTERS:</span>
+          <span className="text-[10px] text-slate-500 tracking-wider font-bold">ACTIVE FILTERS:</span>
           {searchParam && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-500/40">
               <Terminal className="w-3 h-3 text-cyan-400" />
@@ -339,7 +339,7 @@ function GlobalCommandsContent() {
                   <Terminal className="w-6 h-6 text-cyan-400" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 uppercase tracking-wider">COMMAND SIGNATURE</div>
+                  <div className="text-xs text-slate-400 tracking-wider">Command signature</div>
                   <div className="text-base sm:text-lg font-bold text-white font-mono flex items-center gap-2">
                     <span className="text-cyan-400">$</span>
                     <span>{commandSummary.command}</span>
@@ -356,11 +356,11 @@ function GlobalCommandsContent() {
 
               <div className="flex items-center gap-3 text-xs">
                 <div className="text-right">
-                  <div className="text-[10px] text-slate-500 uppercase">FIRST DETECTED</div>
+                  <div className="text-[10px] text-slate-500">First detected</div>
                   <div className="text-slate-300 font-bold">{formatTimestamp(commandSummary.first_seen)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] text-slate-500 uppercase">LAST DETECTED</div>
+                  <div className="text-[10px] text-slate-500">Last detected</div>
                   <div className="text-slate-300 font-bold">{formatTimestamp(commandSummary.last_seen)}</div>
                 </div>
               </div>
@@ -369,7 +369,7 @@ function GlobalCommandsContent() {
             {/* Metrics cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
-                <div className="text-[10px] text-slate-400 uppercase">ATTRIBUTABLE RUNS</div>
+                <div className="text-[10px] text-slate-400">Attributable runs</div>
                 <div className="text-xl font-bold text-cyan-400 mt-0.5">
                   {commandSummary.total_executions.toLocaleString()}
                 </div>
@@ -377,7 +377,7 @@ function GlobalCommandsContent() {
               </div>
 
               <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
-                <div className="text-[10px] text-slate-400 uppercase">SESSIONS INVOLVED</div>
+                <div className="text-[10px] text-slate-400">Sessions involved</div>
                 <div className="text-xl font-bold text-cyan-300 mt-0.5">
                   {commandSummary.unique_sessions.toLocaleString()}
                 </div>
@@ -385,7 +385,7 @@ function GlobalCommandsContent() {
               </div>
 
               <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
-                <div className="text-[10px] text-slate-400 uppercase">ATTACKER SOURCES</div>
+                <div className="text-[10px] text-slate-400">Attacker sources</div>
                 <div className="text-xl font-bold text-white mt-0.5">{commandSummary.unique_sources}</div>
                 <div className="text-[9px] text-slate-400 mt-0.5">
                   {commandSummary.external_attackers} External • {commandSummary.internal_sources} Internal
@@ -393,7 +393,7 @@ function GlobalCommandsContent() {
               </div>
 
               <div className="p-3 rounded-lg bg-[#0b1019] border border-cyan-500/15">
-                <div className="text-[10px] text-slate-400 uppercase">EXECUTION BREAKDOWN</div>
+                <div className="text-[10px] text-slate-400">Execution breakdown</div>
                 <div className="text-base font-bold text-cyan-300 mt-0.5">
                   {commandSummary.external_executions} <span className="text-xs text-slate-400">Ext</span> /{' '}
                   {commandSummary.internal_executions} <span className="text-xs text-slate-400">Int</span>
@@ -405,9 +405,9 @@ function GlobalCommandsContent() {
             {/* Data Quality Transparency Card */}
             <div className="p-3.5 rounded-lg bg-[#080c14] border border-amber-500/25 space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
                   <Database className="w-3.5 h-3.5 text-amber-400" />
-                  <span>DATA INTEGRITY & TELEMETRY AUDIT</span>
+                  <span>Data integrity & telemetry audit</span>
                 </div>
                 <span className="text-[9px] text-slate-400">Reconciled against ClickHouse physical storage</span>
               </div>
@@ -453,7 +453,7 @@ function GlobalCommandsContent() {
             <div className="p-3.5 bg-[#0b1019] border-b border-cyan-500/15 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-cyan-400" />
-                <span className="text-xs font-bold text-white uppercase tracking-wider">
+                <span className="text-xs font-bold text-white tracking-wider">
                   SOURCES EXECUTING THIS COMMAND ({commandSummary.sources.length} Actors)
                 </span>
               </div>
@@ -518,7 +518,7 @@ function GlobalCommandsContent() {
           {/* Chronological Attributable Executions */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+              <h2 className="text-xs font-bold text-white tracking-wider flex items-center gap-2">
                 <Clock className="w-4 h-4 text-cyan-400" />
                 <span>RECENT ATTRIBUTABLE EXECUTIONS (Latest {commandSummary.recent_events.length})</span>
               </h2>
@@ -599,8 +599,8 @@ function GlobalCommandsContent() {
                   {/* Expanded stdout/stderr */}
                   {isExpanded && (
                     <div className="p-4 bg-[#080c14] space-y-2 border-t border-cyan-500/15">
-                      <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase">
-                        <span>EXECUTION CAPTURE RECORD</span>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Execution capture record</span>
                         <div className="flex items-center gap-3">
                           <span>Duration: {ev.duration_ms ?? 0} ms</span>
                           <button
@@ -697,7 +697,7 @@ function GlobalCommandsContent() {
 
             {/* Metrics Badge */}
             <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/15 text-xs text-slate-400">
-              <span>MATCHED</span>
+              <span>Matched</span>
               <span className="text-cyan-300 font-bold">{filteredCommands.length} executions</span>
             </div>
           </div>
@@ -706,12 +706,12 @@ function GlobalCommandsContent() {
           {commandsLoading && filteredCommands.length === 0 ? (
             <div className="p-12 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15">
               <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-2" />
-              <div className="text-xs text-slate-300 uppercase font-bold">Querying Global ClickHouse Commands...</div>
+              <div className="text-xs text-slate-300 font-bold">Querying Global ClickHouse Commands...</div>
             </div>
           ) : filteredCommands.length === 0 ? (
             <div className="p-12 text-center rounded-xl bg-[#0e1422] border border-cyan-500/15">
               <Terminal className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-              <h3 className="text-sm font-bold text-white uppercase">NO COMMANDS FOUND FOR THIS CRITERIA</h3>
+              <h3 className="text-sm font-bold text-white">No commands found for this criteria</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
                 Try expanding the time window or clearing search filters.
               </p>
@@ -812,8 +812,8 @@ function GlobalCommandsContent() {
                     {/* Expanded Output */}
                     {isExpanded && (
                       <div className="p-4 bg-[#080c14] space-y-2 border-t border-cyan-500/15">
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase">
-                          <span>COMMAND EXECUTION RECORD</span>
+                        <div className="flex items-center justify-between text-[10px] text-slate-400">
+                          <span>Command execution record</span>
                           <div className="flex items-center gap-3">
                             <span>Duration: {cmd.duration_ms ?? 0} ms</span>
                             <button
@@ -843,7 +843,7 @@ function GlobalCommandsContent() {
 
                         {cmd.mitre_techniques && cmd.mitre_techniques.length > 0 && (
                           <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
-                            <span className="text-[10px] text-slate-400 uppercase">TECHNIQUES:</span>
+                            <span className="text-[10px] text-slate-400">TECHNIQUES:</span>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {cmd.mitre_techniques.map((t) => {
                                 const info = getTechniqueInfo(t);

@@ -322,10 +322,10 @@ export default function AnalyticsPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
               CYBER THREAT POSTURE INTELLIGENCE
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono tracking-widest bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
               EXTERNAL ATTRIBUTION SCOPE
             </span>
             <span
@@ -387,7 +387,7 @@ export default function AnalyticsPage() {
         <div className="p-3 bg-amber-950/40 border border-amber-500/30 rounded-lg flex items-center gap-3 text-amber-300 font-mono text-xs">
           <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
           <div>
-            <p className="font-bold">BACKEND TELEMETRY DISCONNECTED</p>
+            <p className="font-bold">Backend telemetry disconnected</p>
             <p className="text-slate-400 text-[11px]">
               Historical analytical metrics require an active ClickHouse backend connection.
             </p>
@@ -399,7 +399,7 @@ export default function AnalyticsPage() {
       <div>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
+            <span className="text-xs font-mono font-bold text-slate-300 tracking-wider">
               AUTHORITATIVE EXTERNAL THREAT KPIS
             </span>
             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950/80 text-cyan-400 border border-cyan-500/30">
@@ -416,7 +416,7 @@ export default function AnalyticsPage() {
           <Link href="/attackers" className="block group">
             <div className="glass-panel p-4 rounded-xl border border-rose-500/20 group-hover:border-rose-500/50 transition-all flex flex-col justify-between h-full">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                   UNIQUE ATTACKERS
                 </span>
                 <Users className="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" />
@@ -426,7 +426,7 @@ export default function AnalyticsPage() {
               </p>
               <div className="mt-2 pt-2 border-t border-rose-500/10 flex items-center justify-between text-[11px] font-mono text-rose-300">
                 <span className="text-slate-400 text-[10px]">Routable IPs</span>
-                <span className="text-rose-400 font-bold text-[10px]">DEDUPLICATED</span>
+                <span className="text-rose-400 font-bold text-[10px]">Deduplicated</span>
               </div>
             </div>
           </Link>
@@ -435,7 +435,7 @@ export default function AnalyticsPage() {
           <Link href="/sessions" className="block group">
             <div className="glass-panel p-4 rounded-xl border border-amber-500/20 group-hover:border-amber-500/50 transition-all flex flex-col justify-between h-full">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                   COMMAND SESSIONS
                 </span>
                 <Activity className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
@@ -445,7 +445,7 @@ export default function AnalyticsPage() {
               </p>
               <div className="mt-2 pt-2 border-t border-amber-500/10 flex items-center justify-between text-[11px] font-mono text-amber-300">
                 <span className="text-slate-400 text-[10px]">≥1 recorded command event</span>
-                <span className="text-amber-400 font-bold text-[10px]">EXTERNAL</span>
+                <span className="text-amber-400 font-bold text-[10px]">External</span>
               </div>
             </div>
           </Link>
@@ -454,7 +454,7 @@ export default function AnalyticsPage() {
           <Link href="/commands" className="block group">
             <div className="glass-panel p-4 rounded-xl border border-purple-500/20 group-hover:border-purple-500/50 transition-all flex flex-col justify-between h-full">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                   EXTERNAL COMMANDS
                 </span>
                 <Terminal className="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" />
@@ -464,7 +464,7 @@ export default function AnalyticsPage() {
               </p>
               <div className="mt-2 pt-2 border-t border-purple-500/10 flex items-center justify-between text-[11px] font-mono text-purple-300">
                 <span className="text-slate-400 text-[10px]">Attributed Payloads</span>
-                <span className="text-purple-400 font-bold text-[10px]">AUTHORITATIVE</span>
+                <span className="text-purple-400 font-bold text-[10px]">Authoritative</span>
               </div>
             </div>
           </Link>
@@ -473,7 +473,7 @@ export default function AnalyticsPage() {
           <Link href="/auth" className="block group">
             <div className="glass-panel p-4 rounded-xl border border-amber-500/20 group-hover:border-amber-500/50 transition-all flex flex-col justify-between h-full">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                   AUTHENTICATED SESSIONS
                 </span>
                 <KeyRound className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
@@ -483,7 +483,7 @@ export default function AnalyticsPage() {
               </p>
               <div className="mt-2 pt-2 border-t border-amber-500/10 flex items-center justify-between text-[11px] font-mono text-amber-300">
                 <span className="text-slate-400 text-[10px]">≥1 Accepted Credential</span>
-                <span className="text-amber-400 font-bold text-[10px]">AUTH SUCCESS EVENT</span>
+                <span className="text-amber-400 font-bold text-[10px]">Auth success event</span>
               </div>
             </div>
           </Link>
@@ -492,7 +492,7 @@ export default function AnalyticsPage() {
           <Link href="/threat-intel" className="block group">
             <div className="glass-panel p-4 rounded-xl border border-red-500/20 group-hover:border-red-500/50 transition-all flex flex-col justify-between h-full">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                   HIGH-RISK INCIDENTS
                 </span>
                 <ShieldAlert className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" />
@@ -510,7 +510,7 @@ export default function AnalyticsPage() {
           {/* KPI 6: Active Sockets */}
           <div className="glass-panel p-4 rounded-xl border border-cyan-500/20 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400">
                 OPEN SESSIONS
               </span>
               <Radio className="w-4 h-4 text-slate-500" />
@@ -533,7 +533,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-cyan-400" />
                 EXTERNAL INGRESS TIMELINE
               </h2>
@@ -582,7 +582,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-blue-400" />
                 ATTACKER COMMAND EXECUTIONS BY DAY
               </h2>
@@ -620,7 +620,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-cyan-400" />
                 ADVERSARY BEHAVIORAL INTENT TAXONOMY
               </h2>
@@ -693,7 +693,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <Lock className="w-4 h-4 text-amber-400" />
                 ADVERSARY AUTHENTICATION & ACCESS FUNNEL
               </h2>
@@ -760,7 +760,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <Globe2 className="w-4 h-4 text-purple-400" />
                 PRIMARY ADVERSARY ORIGIN GEOGRAPHIES
               </h2>
@@ -825,7 +825,7 @@ export default function AnalyticsPage() {
         <div className="glass-panel rounded-xl border border-cyan-500/20 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#0b101b]/60">
             <div>
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400" />
                 EVALUATED THREAT SEVERITY SPECTRUM
               </h2>
@@ -902,7 +902,7 @@ export default function AnalyticsPage() {
         <div className="p-4 border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 bg-[#0b101b]/60">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2 uppercase">
+              <h2 className="text-sm font-mono font-bold text-white tracking-wider flex items-center gap-2">
                 <Users className="w-4 h-4 text-rose-400" />
                 TOP EXTERNAL ADVERSARIES (COMMAND-HEAVY INTRUSIONS)
               </h2>
@@ -1038,7 +1038,7 @@ export default function AnalyticsPage() {
             <Database className="w-5 h-5 text-cyan-400" />
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-mono font-bold text-white uppercase tracking-wider">
+                <h3 className="text-sm font-mono font-bold text-white tracking-wider">
                   DATA INTEGRITY & TELEMETRY STORE (ENGINEERING AUDIT)
                 </h3>
                 <ReconcileBadge ok={integrityAllBalanced} />
@@ -1058,13 +1058,13 @@ export default function AnalyticsPage() {
           <div className="p-5 border-t border-cyan-500/20 bg-[#0b101b]/40 space-y-6 font-mono text-xs">
             {/* Command Partition Formula Cards */}
             <div>
-              <h4 className="text-xs text-cyan-300 uppercase tracking-wider font-bold mb-3 flex items-center gap-2">
+              <h4 className="text-xs text-cyan-300 tracking-wider font-bold mb-3 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-cyan-400" />
                 COMMAND STORE PARTITION EQUATION
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-cyan-500/30">
-                  <span className="text-[10px] text-slate-400 block uppercase">Raw Command Events</span>
+                  <span className="text-[10px] text-slate-400 block">Raw Command Events</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
                     {fmtCount(dataIntegrity?.total_commands_raw ?? (statsReady ? totalCommands : null))}
                   </p>
@@ -1072,7 +1072,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-slate-700">
-                  <span className="text-[10px] text-slate-400 block uppercase">Orphan Ingestion</span>
+                  <span className="text-[10px] text-slate-400 block">Orphan Ingestion</span>
                   <p className="text-xl font-bold text-slate-300 mt-1">
                     {fmtCount(dataIntegrity?.orphan_commands)}
                   </p>
@@ -1080,7 +1080,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-blue-500/30">
-                  <span className="text-[10px] text-slate-400 block uppercase">Synthetic CI/CD Tests</span>
+                  <span className="text-[10px] text-slate-400 block">Synthetic CI/CD Tests</span>
                   <p className="text-xl font-bold text-blue-400 mt-1">
                     {fmtCount(dataIntegrity?.synthetic_commands)}
                   </p>
@@ -1088,7 +1088,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-amber-500/30">
-                  <span className="text-[10px] text-slate-400 block uppercase">Internal Infrastructure</span>
+                  <span className="text-[10px] text-slate-400 block">Internal Infrastructure</span>
                   <p className="text-xl font-bold text-amber-400 mt-1">
                     {fmtCount(dataIntegrity?.internal_commands)}
                   </p>
@@ -1096,7 +1096,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-purple-500/40 shadow-neon">
-                  <span className="text-[10px] text-purple-300 block uppercase font-bold">External Attacker Cmds</span>
+                  <span className="text-[10px] text-purple-300 block font-bold">External Attacker Cmds</span>
                   <p className="text-xl font-bold text-purple-300 mt-1">
                     {fmtCount(dataIntegrity?.external_commands ?? (statsReady ? externalCommands : null))}
                   </p>
@@ -1119,13 +1119,13 @@ export default function AnalyticsPage() {
 
             {/* Authentication Telemetry Store Partition */}
             <div className="pt-3 border-t border-cyan-500/10">
-              <h4 className="text-xs text-cyan-300 uppercase tracking-wider font-bold mb-3 flex items-center gap-2">
+              <h4 className="text-xs text-cyan-300 tracking-wider font-bold mb-3 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-cyan-400" />
                 AUTHENTICATION INGESTION STORE PARTITION
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-cyan-500/30">
-                  <span className="text-[10px] text-slate-400 block uppercase">Raw Auth Ingestion Rows</span>
+                  <span className="text-[10px] text-slate-400 block">Raw Auth Ingestion Rows</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
                     {fmtCount(dataIntegrity?.total_auth_attempts_raw)}
                   </p>
@@ -1133,7 +1133,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-slate-700">
-                  <span className="text-[10px] text-slate-400 block uppercase">Orphan / Synthetic Auth Rows</span>
+                  <span className="text-[10px] text-slate-400 block">Orphan / Synthetic Auth Rows</span>
                   <p className="text-xl font-bold text-slate-300 mt-1">
                     {fmtCount(dataIntegrity?.orphan_auth_attempts)}
                   </p>
@@ -1141,7 +1141,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0b101b]/80 border border-cyan-500/40 shadow-neon">
-                  <span className="text-[10px] text-cyan-300 block uppercase font-bold">External Auth Telemetry</span>
+                  <span className="text-[10px] text-cyan-300 block font-bold">External Auth Telemetry</span>
                   <p className="text-xl font-bold text-cyan-300 mt-1">
                     {fmtCount(dataIntegrity?.external_auth_attempts)}
                   </p>
@@ -1162,7 +1162,7 @@ export default function AnalyticsPage() {
 
             {/* Session Partition Proof */}
             <div className="pt-3 border-t border-cyan-500/10">
-              <h4 className="text-xs text-cyan-300 uppercase tracking-wider font-bold mb-3 flex items-center gap-2">
+              <h4 className="text-xs text-cyan-300 tracking-wider font-bold mb-3 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-cyan-400" />
                 SESSION STORE PARTITION EQUATION
               </h4>

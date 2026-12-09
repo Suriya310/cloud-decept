@@ -1532,6 +1532,10 @@ async def _explorer_query(params: dict, *, paginate: bool, max_limit: int = 500)
 
     if rows:
         total = int(rows[0].get("total_count") or 0)
+    elif not paginate or f.offset == 0:
+        # G9: no rows from the first page (or the unpaged export) means nothing matches; the exact
+        # total is 0, so the second full query is not needed. Paging past the end still probes.
+        total = 0
     else:
         # Page past the end (or no match): still report the exact total.
         probe = sessexp.ExplorerFilters(**{**f.__dict__, "limit": 1, "offset": 0})
@@ -2441,6 +2445,18 @@ async def get_session_analysis_runs(session_id: str):
     except Exception as e:
         logger.warning(f"analysis_runs query failed for {session_id}: {e}")
         raise HTTPException(status_code=502, detail="Analysis run history unavailable (ClickHouse query failed)")
+
+    if not rows:
+        # G9: tell "no runs recorded" apart from "no such session" (both used to return 200 with zero runs).
+        try:
+            exists = list((await run_ch_query(
+                f"SELECT count() AS n FROM clouddecept.sessions WHERE session_id = '{sid}'"
+            )).named_results())[0]["n"]
+        except Exception as e:
+            logger.warning(f"session existence check failed for {session_id}: {e}")
+            exists = 1  # cannot tell: keep the previous answer rather than claim the session does not exist
+        if not exists:
+            raise HTTPException(status_code=404, detail="Session not found")
 
     runs = []
     for r in rows:
@@ -3632,29 +3648,34 @@ async def get_technique_sessions(
     technique_id: str,
     limit: int = Query(15, ge=1, le=100),
 ):
-    """Get historical sessions that exhibited commands matching this MITRE technique"""
+    """
+    The most recent sessions (by their latest matching command) with commands mapped to
+    this MITRE technique. G9: ordered (it was an arbitrary DISTINCT ... LIMIT) and a query
+    failure is an error, not an empty list.
+    """
     safe_tech = technique_id.replace("'", "''")
-    matching_sids = []
-    if clickhouse_client:
-        try:
-            ch_res = await run_ch_query(
-                f"""
-                SELECT DISTINCT session_id
-                FROM clouddecept.commands
-                WHERE has(mitre_techniques, '{safe_tech}')
-                LIMIT {int(limit)}
-                """
-            )
-            matching_sids = [r["session_id"] for r in ch_res.named_results() if r.get("session_id")]
-        except Exception as e:
-            logger.warning(f"Failed to query ClickHouse for technique sessions: {e}")
+    try:
+        ch_res = await run_ch_query(
+            f"""
+            SELECT session_id, max(timestamp) AS last_match
+            FROM clouddecept.commands
+            WHERE has(mitre_techniques, '{safe_tech}') AND session_id != ''
+            GROUP BY session_id
+            ORDER BY last_match DESC, session_id DESC
+            LIMIT {int(limit)}
+            """
+        )
+        matching_sids = [r["session_id"] for r in ch_res.named_results() if r.get("session_id")]
+    except Exception as e:
+        logger.warning(f"Failed to query ClickHouse for technique sessions: {e}")
+        raise HTTPException(status_code=502, detail="Technique session query failed")
 
     if not matching_sids:
         return []
 
     placeholders = ",".join(f"'{sid}'" for sid in matching_sids)
     try:
-        sess_rows = (await run_ch_query(
+        sess_rows = {r["session_id"]: r for r in (await run_ch_query(
             f"""
             SELECT session_id, any(attacker_ip) as attacker_ip, any(country) as country,
                    min(timestamp) as start_time, max(timestamp) as end_time,
@@ -3663,7 +3684,8 @@ async def get_technique_sessions(
             WHERE session_id IN ({placeholders})
             GROUP BY session_id
             """
-        )).named_results()
+        )).named_results()}
+        sess_rows = [sess_rows.get(sid) or {"session_id": sid} for sid in matching_sids]
         return [
             {
                 "session_id": r.get("session_id"),

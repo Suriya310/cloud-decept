@@ -264,7 +264,7 @@ Afterwards I'll remove the preview containers (`cd-g9-pg`, `cd-g9-api`, `cd-g9-d
 
 ---
 
-## 10. Restricted ClickHouse account for the API (prepared, not yet switched on)
+## 10. Restricted ClickHouse account for the API (switched on 2026-12-09 12:52 UTC)
 
 **Why:** the API used ClickHouse's `default` account, which can alter, delete, truncate or drop any table. The "append-only" records (`analysis_runs`, `deception_actions`) and the raw telemetry were protected only by the API code's discipline.
 
@@ -306,3 +306,18 @@ Afterwards I'll remove the preview containers (`cd-g9-pg`, `cd-g9-api`, `cd-g9-d
 5. Verify with reads only.
 
 **Rollback:** remove the two `.env` values and restart `backend-api`.
+
+**Switched on at 2026-12-09 12:52 UTC:**
+- `.env` was backed up to `/home/ubuntu/env.pre-g9c.bak` (mode 600), and the password was generated on the VM (48 hex characters, never printed).
+- `cd_api` was created by the script. Only `backend-api` was restarted, on the same image `616d35ccac97`.
+- **Verified with reads only:**
+  - the API is healthy with 0 restarts and connects as `cd_api`;
+  - it no longer holds the `default` password;
+  - from 12:52:27 on, every query from the API has run as `cd_api` with 0 errors. The last `default` query (12:52:21) was the old container's health check.
+- **Unchanged after the switch:**
+  - Overview and explorer totals: 224,856;
+  - `analysis_runs` 12, `deception_actions` 0, `session_summaries` 890;
+  - the fc8fe4601601 row (md5 `76d9fa4a…`);
+  - no new mutations.
+- **Still working:** the case file, commands, analysis runs, stats and MITRE endpoints all return 200. The dashboard proxy still refuses requests without a session (401).
+- **Rollback:** restore the backup, or delete the two `CLICKHOUSE_API_*` lines from `.env`, then restart `backend-api`.

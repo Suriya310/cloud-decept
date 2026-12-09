@@ -1,0 +1,79 @@
+[
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "CloudDecept\nHoneypot investigation",
+    "outcome": "navigated to /; h1 \"Command center\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Command center",
+    "outcome": "navigated to /; h1 \"Command center\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Sessions",
+    "outcome": "navigated to /sessions; h1 \"Sessions\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Source IPs",
+    "outcome": "navigated to /attackers; h1 \"Source IPs\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Commands",
+    "outcome": "navigated to /commands; h1 \"Commands\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Authentication",
+    "outcome": "navigated to /auth; h1 \"Authentication\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Threat intelligence",
+    "outcome": "navigated to /threat-intel; h1 \"Threat intelligence\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "MITRE ATT&CK",
+    "outcome": "navigated to /mitre; h1 \"MITRE ATT&CK\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Analytics",
+    "outcome": "navigated to /analytics; h1 \"Analytics\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Deception policy",
+    "outcome": "navigated to /adaptations; h1 \"Deception policy preview\"",
+    "ok": true
+  },
+  {
+    "page": "sidebar",
+    "kind": "link",
+    "label": "Settings & health",
+    "outcome": "navigated to /settings; h1 \"Settings and health\"",
+    "ok": true
+  }
+]

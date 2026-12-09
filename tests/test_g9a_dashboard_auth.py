@@ -411,3 +411,15 @@ class TestG9ExplorerEmptyResult(unittest.TestCase):
     def test_page_past_the_end_still_probes_for_the_total(self):
         (_f, items, total, _d), calls = self._run({"limit": "50", "offset": "500"})
         self.assertEqual(len(calls), 2)
+
+
+class TestG9CommandsExportScope(unittest.TestCase):
+    """The Commands page loads at most 300 events; it must say so and the export must not imply 'all'."""
+
+    def test_limit_is_disclosed(self):
+        page = read(SRC, "app", "commands", "page.tsx")
+        self.assertIn("const COMMANDS_LIMIT = 300;", page)
+        self.assertIn("limit: COMMANDS_LIMIT,", page)
+        self.assertIn('data-testid="commands-limit-note"', page)
+        self.assertIn("Export loaded rows ({filteredCommands.length})", page)
+        self.assertNotIn("<span>Export CSV</span>", page)

@@ -1,0 +1,113 @@
+[
+  {
+    "page": "/sessions",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "Source",
+    "outcome": "navigated to /sessions?source=all",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "Auth outcome",
+    "outcome": "navigated to /sessions?auth=accepted",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "Command events",
+    "outcome": "navigated to /sessions?has_commands=true",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "Severity",
+    "outcome": "navigated to /sessions?severity=critical",
+    "endpoints": [
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "AI analysis",
+    "outcome": "navigated to /sessions?ai_status=recorded_run",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "button",
+    "label": "Source: external",
+    "outcome": "navigated to /sessions?source=all",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "button",
+    "label": "Reset",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "select",
+    "label": "N N N N",
+    "outcome": "navigated to /sessions?limit=25",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "button",
+    "label": "Reload",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions",
+    "kind": "link",
+    "label": "/api/backend/explorer/sessions/export.csv?source=…&sort=…&order=…",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  }
+]

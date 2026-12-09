@@ -1,0 +1,50 @@
+[
+  {
+    "page": "/mitre",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/mitre",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/mitre",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/mitre",
+    "kind": "button",
+    "label": "Refresh MITRE telemetry",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/mitre/techniques 200",
+      "GET /api/backend/mitre/techniques/T1082/sessions?limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/mitre",
+    "kind": "link",
+    "label": "/sessions",
+    "outcome": "navigated to /sessions",
+    "endpoints": [],
+    "ok": true
+  }
+]

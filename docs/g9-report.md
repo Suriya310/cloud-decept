@@ -1,0 +1,213 @@
+# G9 report: authentication, button audit, browser tests, deception findings, polish
+
+**Branch:** `v1-runtime-fix/redis-retention`
+**Date:** 2026-12-09
+**Status:**
+- The API is deployed.
+- **The dashboard is not deployed yet.** It waits for you to create your admin account (§8).
+
+## 1. Commits and images
+
+| Commit | Content |
+|---|---|
+| `107b8a9` | G9a: dashboard authentication, allow-listed proxy, audited credential reveal, browser suite |
+| `ebfa108` | Fixes to the remaining G8 issues; empty-result query; button sweep records endpoints; deception findings |
+| (this commit) | Commands export scope, button inventory, this report |
+
+| Image | Tag | ID | State |
+|---|---|---|---|
+| API | `g9-ebfa108` = `latest` | `9aa8baf4e4b4` | **Deployed** to `clouddecept-api` |
+| API | `rollback-pre-g9` | `05f898dbe073` | The G6 image that ran before G9 |
+| Dashboard | `latest` = `g8-d9806f9` | `b7dff2221977` | **Still serving** (G8) |
+| Dashboard | `rollback-pre-g8` | `129e237a460b` | Kept, unchanged |
+| Dashboard | `g9a-candidate` | built from this commit | Tested on the preview; not deployed |
+
+**Protected refs, checked after each commit:**
+- `patent-development` = `21b39c9`.
+- `clouddecept-architecture-v1` resolves to `b53f75e`.
+
+**Data checked after the API deploy:**
+- `analysis_runs` = 10.
+- `session_summaries` = 890, including the fc8fe4601601 row.
+- No telemetry was written, deleted or rewritten.
+
+## 2. Authentication (Priority 1)
+
+**Design.** The backend owns accounts, sessions and audit in PostgreSQL. No outside provider is used.
+
+- **Passwords:** scrypt (N=2^14, r=8, p=1) with a per-user salt. Accounts are created only with a CLI on the VM, which prompts for the password. There is no sign-up page.
+- **Sessions:**
+  - Stored server-side; the database holds only the SHA-256 of each token.
+  - The browser gets an opaque cookie `cd_session`, flagged HttpOnly, Secure and SameSite=Strict.
+  - A session ends after 30 minutes idle or 8 hours in total.
+  - Logout revokes the session server-side.
+- **Brute force:**
+  - 5 failures lock the account for 15 minutes, and the lock survives restarts.
+  - Logins are limited to 30 per minute across all accounts.
+  - Unknown users take the same hashing time as real ones.
+- **Roles:**
+  - *viewer*: captured attacker passwords are always masked.
+  - *admin*: can reveal them through `/api/credentials/reveal`. The backend re-checks the role, and every grant and denial is written to `dashboard_audit`.
+- **Every page** is protected by middleware, which sends you to `/login?next=…`, with `&reason=expired` after expiry.
+- **Every `/api` route** checks the session itself.
+- **Proxy:** the open Next.js rewrites are replaced by one route with a method-and-path allow-list, containing only what the UI uses. These are no longer reachable from the browser:
+  - collector ingest;
+  - deception decide/apply;
+  - analysis execute/orchestrate;
+  - summary POST;
+  - all DELETEs.
+- POSTs must come from the same origin.
+- **Secrets:**
+  - The dashboard reaches the API with `DASHBOARD_SERVICE_TOKEN`. It was generated on the VM into `.env` (now mode 600) and was never printed or committed.
+  - No secret is in the frontend bundle.
+  - If the token is missing, both sides fail closed with 503.
+- **SSH tunnel access is unchanged.** Ports stay bound to 127.0.0.1.
+- Security headers: `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `no-referrer`.
+
+**Security results.** These were measured against the preview stack: a throwaway PostgreSQL and API, plus a dashboard on 127.0.0.1:3001. Only the test accounts were used.
+
+| Check | Result |
+|---|---|
+| Page without a session | 307 to `/login?next=…` |
+| API route without a session | 401 |
+| Off-site `next=` | ignored |
+| Wrong password, or unknown user | same generic 401 |
+| 6th wrong password | 423 locked; audit row written |
+| Login or POST from another origin | 403 |
+| Cookie flags | HttpOnly, Secure, SameSite=Strict, Path=/ |
+| Collector ingest, deception apply, analysis execute, threat-intel service, `dashboard-auth/*` through the proxy | 404 |
+| Path traversal | 404 |
+| DELETE | 405 |
+| Captured passwords in auth rows and stats | masked `•••••••• #tag` |
+| Viewer reveal | 403, audited |
+| Admin reveal | 200, audited |
+| Logout, then reuse the cookie | 401 |
+| Idle 31 min (row aged in the test DB) | page 307 `reason=expired`; API 401 |
+| Absolute expiry passed | page 307 `reason=expired`; API 401 |
+| Dashboard without a service token | 503 (fails closed) |
+| Dashboard with a wrong token | API 403 |
+| Upstream host down | 502 "could not be reached" |
+| Upstream hangs | 504 "did not respond in time" |
+| Token storage | 64-hex hashes only |
+| Live API, `dashboard-auth/validate` without the token | 403 |
+
+**Audit rows from the preview runs:**
+- login: 17 successes, 2 failures;
+- logout: 4;
+- reveal: 2 granted, 2 denied;
+- user created: 2.
+
+## 3. Button-by-button audit (Priority 2)
+
+See `docs/g9-button-inventory.md`. The raw JSON is in `docs/g9-evidence/`.
+
+- **Crawled:** 1,071 interactive elements across 16 page or tab states, counting the sidebar and header on each.
+- **Exercised:** 209 controls on 13 pages plus the sidebar. Each control is clicked on a freshly loaded page, and the test records:
+  - URL change;
+  - markup change;
+  - page errors;
+  - every `/api` call with its status.
+- **Result:** 209 pass, 0 fail.
+- **No visible change:** 45 controls. Each row has an explanation. They are mainly:
+  - refresh buttons with unchanged data;
+  - Reset with nothing set;
+  - the active tab;
+  - Settings fields that apply on Save;
+  - Commands filters whose response came after the 1.2 s window. Their requests were verified separately.
+- **Checked separately:**
+  - The Commands CSV downloads: 300 data rows.
+  - Every Threat intelligence severity filter shows the same empty state, because no indicators are stored.
+- **Not clicked for real:**
+  - "Analyse with AI" was answered by a mocked 503, so no chargeable call was made.
+  - Sign-out and reveal are covered by the auth tests.
+- **Defects found by the audit and fixed:**
+  - The Authentication page had a client-side "Show passwords" toggle, now removed.
+  - A failed explorer export now says nothing was downloaded.
+  - A missing duration showed "NaNh NaNm".
+  - A malformed IP showed "No sessions" instead of a validation error.
+  - The Deception policy page said "N of 224,907 decisions".
+  - `/adaptations` overflowed horizontally at 375 px.
+  - **Commands export:** it silently exported only the 300 loaded rows. The button now reads "Export loaded rows (N)", and a note appears when the 300-row limit is reached.
+
+## 4. Automated browser tests (Priority 3)
+
+The suite is in `apps/dashboard/e2e` and uses Playwright 1.49.1 in Docker. It runs only against the preview, never production.
+
+| Area | Tests |
+|---|---|
+| Auth | sign-in, wrong password, off-site `next`, revoked session mid-use, viewer masking, no client toggle, admin reveal and re-mask |
+| Journeys A–F | source profile, then filter, then case, then back; high-value, then case, then timeline; 50-command case complete; header search; map country = explorer count; AI run history; deception preview labelled |
+| Edge | invalid IDs (400 / not-found), empty results, large source (paging, ≤500 rows), backend unavailable, slow backend, 504 timeout, failed export, missing fields |
+| Responsive | every page at 375, 800 and 1440 px with no page-level overflow; drawer |
+| Navigation | refresh and direct navigation on every page; every sidebar link |
+| Buttons | the sweep in §3 |
+
+**Final run: 79 of 80 passed.** The one failure is the large-source test, which took 21.5 s against a 20 s limit while two workers and the button sweep shared ClickHouse. Rerun alone, it passes in 8.2 s. It is a load-dependent timing problem, not a functional one (see §6).
+
+**Unit tests:** 571/571 pass in Docker with no network and no API key, up from 526 at G8.
+
+## 5. Deception outcomes (Priority 4)
+
+See `docs/g9-deception-outcomes.md`. In short, **no adaptation has ever reached an attacker.**
+
+- The stream processor writes to a Redis stream that nothing consumes. All 69 retained entries say `adaptation_applied: false`.
+- The cloud-API mock adapts after it has already responded, and logs `adaptation_applied=True` regardless.
+- DDE v1 `apply` defaults to dry-run. Its non-dry-run adapters report `environment_changed: true` without doing anything.
+
+The dashboard claims no outcome. Nothing was applied during this investigation. **The fixes are proposals that need your decision.**
+
+## 6. Performance and polish (Priority 5)
+
+**Overview's newest-sessions query (G8 item 7)** takes 2.4–5 s under load.
+
+- Each part costs about 0.5 s:
+  - grouping 3.4 M session rows into 224,909 sessions;
+  - the command and auth aggregates;
+  - the analysis-run aggregate.
+- I tried a "page first, then join" rewrite. It returned identical rows on 7 filter shapes but was slower, so it was **reverted**.
+- **Options (your choice; neither changes what any metric means):**
+  - **(a)** A per-session summary table maintained alongside ingestion. This is a schema addition, not a rewrite of telemetry.
+  - **(b)** A 15–30 s server cache for the Overview query, showing its age.
+- **Fixed:** an empty first page no longer runs a second full query. The empty-result page went from over 20 s (timed out) to 4 s.
+
+**The other G8 items:**
+
+| G8 item | G9 |
+|---|---|
+| 4. Unknown explorer parameters ignored | **Fixed**: 400 "unknown filter parameter(s)" (explorer and CSV) |
+| 5. analysis-runs 200 for a non-existent session | **Fixed**: 404 |
+| 6. MITRE technique sessions unordered | **Fixed**: most recent first; a query failure is 502, not `[]` |
+| 8. All-caps labels (Analytics, Threat intelligence, Commands) | **Fixed**: sentence case (table headers unchanged) |
+| 9. Tablet widths | **Tested**: every page at 800 px, with no overflow |
+| 10. No header search on phones | Unchanged; the session-ID filter is the alternative |
+| 11. fc8fe4601601 row | **Kept** (your decision) |
+
+**Screenshots:** 18 "before" (live G8) and 18 "after" (G9 preview), each set covering 9 pages at desktop and phone widths. They are in `/home/ubuntu/cloud-decept-evidence/g9/{before,after}/` on the VM, outside the repository, because the full-page PNGs total 20 MB.
+
+## 7. Remaining limitations
+
+1. **The dashboard is not deployed**, pending your admin account (§8).
+2. **Minor username enumeration:** after 5 failures, the 423 "locked" response reveals that an account exists.
+3. **The global login limit is in memory.** It resets when the dashboard API restarts. The per-account lockout is persisted.
+4. **MITRE technique sessions** are always empty. `commands.mitre_techniques` is empty in all 3,257,148 rows, and the G8 endpoint behaved the same. This is a data gap, not a dashboard bug.
+5. **Threat intelligence** has no stored indicators.
+6. **The Commands page** loads at most 300 events. This is now disclosed; it is not paged on the server.
+7. **Query latency under load:** see §6. The inventory crawl also undercounts when run alongside the full suite, so the 1,071 figure comes from a run on its own.
+8. **Deception:** see §5. Nothing reaches attackers, and the `apply` adapters overstate success.
+9. **Playwright image:** 3.39 GB, not the 1.5–2 GB I estimated when asking.
+10. **Browsers:** tests run on Chromium only.
+11. **Phone header search:** still hidden below 640 px.
+
+## 8. Next step: your admin account, then the dashboard
+
+Deploying the G9 dashboard turns on the login. Until an account exists, nobody can sign in.
+
+1. Create your account on the VM. It prompts for the password twice, and I never see it:
+   `docker exec -it clouddecept-api python -m backend.api.dashboard_auth create-user --username <you> --role admin`
+2. Then I deploy the dashboard:
+   - tag `rollback-pre-g9` (keeping `rollback-pre-g8`);
+   - deploy `g9-<commit>`;
+   - verify the sign-in redirect, protected APIs and masking through the tunnel.
+3. Rollback: retag `cloud-decept-dashboard:rollback-pre-g9` as `latest` and recreate the container. This brings back the G8 dashboard without login. The new API stays compatible with it.
+
+Afterwards I'll remove the preview containers (`cd-g9-pg`, `cd-g9-api`, `cd-g9-dash`) and `/tmp/g9test`.

@@ -1,0 +1,823 @@
+[
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/sessions/:id 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Copy Session ID",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Analyse with AI",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Export case file",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "NfeeNbdNc…N",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "NdNdNaNd…ffNdN",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "UNIFIED ATTACK TIMELINE N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "COMMAND FORENSICS N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "AUTHENTICATION N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "THREAT INTEL & DECEPTION",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "RAW DOSSIER",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Expand All",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "button",
+    "label": "Collapse All",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • CONNECTION ESTABLISHED SSH SSH connection in",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • AUTHENTICATION SUCCESS RECORDED ACCEPTED Aut",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ netstat -tulpn COM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ env COMMAND No out",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ echo $PATH COMMAND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ echo $HOME COMMAND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ echo $SHELL COMMAN",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ echo $USER COMMAND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ echo $LOGNAME COMM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ which sh COMMAND N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ which bash COMMAND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ which aws COMMAND ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ aws --version COMM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ aws sts get-caller",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ aws ecN describe-i",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/login.def",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/pam.conf ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/timezone ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/locale.ge",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ whoami COMMAND No ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ id COMMAND No outp",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ pwd COMMAND No out",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ uname -a COMMAND N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ hostname COMMAND N",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/issue COM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/debian_ve",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/hostname ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/os-releas",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/hosts COM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/resolv.co",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/nsswitch.",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/passwd CO",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/group COM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/hosts.all",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/hosts.den",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/shells CO",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/environme",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/profile C",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/fstab COM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ cat /etc/mtab COMM",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ls -la COMMAND No ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ls -la /etc COMMAN",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ls -la /var COMMAN",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ls -la /home COMMA",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ls -la /root COMMA",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ find /etc -maxdept",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ find /var -maxdept",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ find /home -maxdep",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ ps aux COMMAND No ",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ free -m COMMAND No",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • COMMAND RECORDED [N/N]: $ exit COMMAND No ou",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "row",
+    "label": "Sep N N N:N:N • SESSION CLOSE RECORDED Ns DURATION Close rec",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "link",
+    "label": "/sessions",
+    "outcome": "navigated to /sessions",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "link",
+    "label": "/attackers/:ip",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/commands?limit 200",
+      "GET /api/backend/sessions/:id/auth 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/sessions/2d034c0a16be",
+    "kind": "link",
+    "label": "/sessions/:id?from=…",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200",
+      "GET /api/backend/sessions/:id/analysis-route 200",
+      "GET /api/backend/sessions/:id/analysis-runs 200",
+      "GET /api/backend/sessions/:id/evidence-integrity 200"
+    ],
+    "ok": true
+  }
+]

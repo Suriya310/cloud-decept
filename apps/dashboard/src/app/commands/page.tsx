@@ -33,6 +33,9 @@ import { api } from '@/lib/api';
 import { Command, CommandSummary } from '@/lib/types';
 import { getTechniqueInfo } from '@/lib/mitre';
 
+// G9: the list endpoint returns at most this many command events; the page says so when it is reached.
+const COMMANDS_LIMIT = 300;
+
 function renderSourceBadge(sourceClass?: string) {
   if (sourceClass === 'EXTERNAL_HONEYPOT') {
     return (
@@ -133,7 +136,7 @@ function GlobalCommandsContent() {
         intent: selectedIntent !== 'all' ? selectedIntent : undefined,
         hours: hoursToUse,
         include_synthetic: includeSynthetic,
-        limit: 300,
+        limit: COMMANDS_LIMIT,
       });
       setCommandsList(data || []);
     } catch (e) {
@@ -286,10 +289,12 @@ function GlobalCommandsContent() {
           </button>
           <button
             onClick={exportToCSV}
+            data-testid="commands-export"
+            title={`Downloads the ${filteredCommands.length} command events loaded on this page (the API returns at most ${COMMANDS_LIMIT}), not every matching event.`}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0e1422] border border-cyan-500/25 text-xs text-cyan-300 hover:border-cyan-400"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>Export loaded rows ({filteredCommands.length})</span>
           </button>
         </div>
       </div>
@@ -881,6 +886,13 @@ function GlobalCommandsContent() {
                 );
               })}
             </div>
+          )}
+
+          {commandsList.length >= COMMANDS_LIMIT && (
+            <p data-testid="commands-limit-note" className="pt-3 text-xs text-amber-300/90">
+              Only the {COMMANDS_LIMIT} most recent matching command events were loaded; older matches may exist and are not shown or exported here.
+              Narrow the filters, or use a session or source page for the complete record.
+            </p>
           )}
 
           {/* Pagination */}

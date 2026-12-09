@@ -1,0 +1,70 @@
+[
+  {
+    "page": "/commands",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "button",
+    "label": "Refresh commands",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "button",
+    "label": "Export loaded rows (N)",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "select",
+    "label": "All Adversary Intents Credential Hunting System Discovery Pe",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "select",
+    "label": "All emulator exit codes Emulator exit code N Emulator exit c",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/commands",
+    "kind": "checkbox",
+    "label": "INPUT",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  }
+]

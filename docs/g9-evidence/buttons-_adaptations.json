@@ -1,0 +1,96 @@
+[
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "Refresh adaptation decisions",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/sessions?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "ALL PREVIEWED (N)",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "WOULD SELECT DYNAMIC (N)",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "FALLBACK POLICY (N)",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "button",
+    "label": "PASSIVE TELEMETRY (N)",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "select",
+    "label": "All Strategies Would select a dynamic strategy Fallback Base",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/adaptations",
+    "kind": "link",
+    "label": "/sessions/:id",
+    "outcome": "navigated to /sessions/e87d88a433cb",
+    "endpoints": [
+      "GET /api/adaptive/session/:id 200",
+      "GET /api/backend/sessions/:id/summary 404",
+      "GET /api/backend/sessions/:id/commands?limit 200",
+      "GET /api/backend/sessions/:id/auth 200",
+      "GET /api/backend/sessions/:id 200"
+    ],
+    "ok": true
+  }
+]

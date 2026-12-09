@@ -1,0 +1,68 @@
+[
+  {
+    "page": "/threat-intel",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/threat-intel",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/threat-intel?limit 200",
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/sessions?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/threat-intel",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/threat-intel",
+    "kind": "button",
+    "label": "Refresh threat intel",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/threat-intel?limit 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/threat-intel",
+    "kind": "select",
+    "label": "All IOC Severities Critical Only High Only Medium Only Low O",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/threat-intel",
+    "kind": "link",
+    "label": "/sessions/:id",
+    "outcome": "navigated to /sessions/a3ef2072eae5",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/summary 404",
+      "GET /api/adaptive/session/:id 404",
+      "GET /api/backend/sessions/:id/auth 200",
+      "GET /api/backend/sessions/:id/commands?limit 200",
+      "GET /api/backend/sessions/:id 200",
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  }
+]

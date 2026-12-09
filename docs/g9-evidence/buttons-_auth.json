@@ -1,0 +1,49 @@
+[
+  {
+    "page": "/auth",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/auth",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/auth",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/auth",
+    "kind": "button",
+    "label": "Refresh authentication events",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/auth",
+    "kind": "select",
+    "label": "All Authentication Results Successful Logins Only Failed Pro",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/health 200",
+      "GET /api/backend/auth?hours,limit 200"
+    ],
+    "ok": true
+  }
+]

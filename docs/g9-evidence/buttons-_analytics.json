@@ -1,0 +1,182 @@
+[
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200",
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "NH",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/health 200",
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "ND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "ND",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/health 200",
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "ALL TIME",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "REFRESH",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200",
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "BY ATTACKERS",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "BY SESSIONS",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "button",
+    "label": "DATA INTEGRITY & TELEMETRY STORE (ENGINEERING AUDIT) parts s",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/attackers",
+    "outcome": "navigated to /attackers",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/sessions",
+    "outcome": "navigated to /sessions",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/commands",
+    "outcome": "navigated to /commands",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/auth",
+    "outcome": "navigated to /auth",
+    "endpoints": [
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/threat-intel",
+    "outcome": "navigated to /threat-intel",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/threat-intel?limit 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/analytics",
+    "kind": "link",
+    "label": "/attackers/:ip",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  }
+]

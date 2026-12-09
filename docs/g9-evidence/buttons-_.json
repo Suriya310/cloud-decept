@@ -1,0 +1,218 @@
+[
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit,sort_by 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Refresh dashboard telemetry",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Attack Arcs",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/incidents/high-value?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Hotspots",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Expand full canvas",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Singapore SG N N%",
+    "outcome": "navigated to /sessions?country=SG",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Hong Kong HK N N%",
+    "outcome": "navigated to /sessions?country=HK",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "China CN N N%",
+    "outcome": "navigated to /sessions?country=CN",
+    "endpoints": [
+      "GET /api/backend/incidents/high-value?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Bulgaria BG N N%",
+    "outcome": "navigated to /sessions?country=BG",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "Germany DE N N%",
+    "outcome": "navigated to /sessions?country=DE",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "United Arab Emirates AE N N%",
+    "outcome": "navigated to /sessions?country=AE",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "button",
+    "label": "PAUSE",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/attackers",
+    "outcome": "navigated to /attackers",
+    "endpoints": [
+      "GET /api/backend/incidents/high-value?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/sessions",
+    "outcome": "navigated to /sessions",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/commands",
+    "outcome": "navigated to /commands",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/sessions?auth=…",
+    "outcome": "navigated to /sessions?auth=accepted",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/threat-intel",
+    "outcome": "navigated to /threat-intel",
+    "endpoints": [
+      "GET /api/backend/incidents/high-value?hours,limit 200",
+      "GET /api/backend/threat-intel?limit 200",
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/attackers/:ip",
+    "outcome": "navigated to /attackers/195.178.110.218",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/commands?command=…&exact=…",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/",
+    "kind": "link",
+    "label": "/sessions/:id",
+    "outcome": "navigated to /sessions/94b6034d5d12",
+    "endpoints": [
+      "GET /api/backend/sessions/:id/summary 404",
+      "GET /api/adaptive/session/:id 200",
+      "GET /api/backend/commands/top?hours,limit 200"
+    ],
+    "ok": true
+  }
+]

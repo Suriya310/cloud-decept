@@ -1,0 +1,160 @@
+[
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/:ip 200",
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/health 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Copy IP",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/:ip 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "Auth outcome",
+    "outcome": "navigated to /attackers/47.84.5.135?auth=accepted",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,auth,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "Command events",
+    "outcome": "navigated to /attackers/47.84.5.135?has_commands=true",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,has_commands,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "Severity",
+    "outcome": "navigated to /attackers/47.84.5.135?severity=critical",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,severity,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "AI analysis",
+    "outcome": "navigated to /attackers/47.84.5.135?ai_status=recorded_run",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?ai_status,attacker_ip,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Reset",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "select",
+    "label": "N N N N",
+    "outcome": "navigated to /attackers/47.84.5.135?limit=25",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Reload",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Next page",
+    "outcome": "navigated to /attackers/47.84.5.135?offset=50",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "button",
+    "label": "Last",
+    "outcome": "navigated to /attackers/47.84.5.135?offset=25500",
+    "endpoints": [
+      "GET /api/backend/explorer/sessions?attacker_ip,limit,offset,order,sort,source 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "link",
+    "label": "/attackers",
+    "outcome": "navigated to /attackers",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "link",
+    "label": "/api/backend/explorer/sessions/export.csv?attacker_ip=…&source=…&sort=…&order=…",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers/47.84.5.135",
+    "kind": "link",
+    "label": "/sessions/:id?from=…",
+    "outcome": "navigated to /sessions/4f943b266729?from=%2Fattackers%2F47.84.5.135",
+    "endpoints": [
+      "GET /api/adaptive/session/:id 404",
+      "GET /api/backend/sessions/:id/summary 404",
+      "GET /api/backend/sessions/:id/commands?limit 200",
+      "GET /api/backend/sessions/:id/auth 200",
+      "GET /api/backend/sessions/:id 200"
+    ],
+    "ok": true
+  }
+]

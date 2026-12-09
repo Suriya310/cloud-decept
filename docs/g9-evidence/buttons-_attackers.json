@@ -1,0 +1,89 @@
+[
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "Refresh Ns",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/attackers/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "select",
+    "label": "Select global time window",
+    "outcome": "content changed",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200",
+      "GET /api/backend/attackers/top?hours,limit 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "Refresh now",
+    "outcome": "no visible change in main",
+    "endpoints": [
+      "GET /api/backend/stats?hours 200"
+    ],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "Refresh threat actor rosters",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "LISTED (N)",
+    "outcome": "no visible change in main",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "WITH COMMANDS",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "NO COMMANDS",
+    "outcome": "content changed",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "button",
+    "label": "Copy IP",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "link",
+    "label": "/attackers/:ip",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  },
+  {
+    "page": "/attackers",
+    "kind": "link",
+    "label": "/commands?attacker_ip=…",
+    "outcome": "not present after reload (state-dependent control)",
+    "endpoints": [],
+    "ok": true
+  }
+]

@@ -28,6 +28,8 @@ export function formatTimestamp(ts?: string | number | Date | null): string {
 }
 
 export function formatDuration(seconds: number): string {
+  // A missing duration is unknown, not "NaNh NaNm" (G9 edge-case test).
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return '—';
   if (seconds < 60) return `${seconds}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
   const hours = Math.floor(seconds / 3600);

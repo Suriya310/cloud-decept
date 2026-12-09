@@ -441,8 +441,10 @@ export default function AdaptationsPage() {
               <option value="system_emulation">System Emulation Strategy</option>
               <option value="containment_isolation">Containment Isolation</option>
             </select>
-            <div className="text-xs text-slate-400 whitespace-nowrap">
-              Showing <span className="text-cyan-300 font-bold">{filteredDecisions.length}</span> of {totalSessionsCount} Decisions
+            <div className="text-xs text-slate-400" data-testid="preview-scope">
+              Showing <span className="text-cyan-300 font-bold">{filteredDecisions.length.toLocaleString()}</span> previews for the{' '}
+              {decisionsList.length.toLocaleString()} most recent sessions loaded (a sample of{' '}
+              {Number(totalSessionsCount).toLocaleString()} in this window, not all of them)
             </div>
           </div>
         </div>

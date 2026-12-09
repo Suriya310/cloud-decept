@@ -1,6 +1,4 @@
-import { Sidebar } from '@/components/Sidebar';
-import { ContentShell } from '@/components/ContentShell';
-import { SidebarProvider } from '@/lib/SidebarContext';
+import { AppChrome } from '@/components/AppChrome';
 import '@/app/globals.css';
 
 export const metadata = {
@@ -16,10 +14,7 @@ export default function DashboardLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-[#070b14] text-slate-100 selection:bg-cyan-500/30">
-        <SidebarProvider>
-          <Sidebar />
-          <ContentShell>{children}</ContentShell>
-        </SidebarProvider>
+        <AppChrome>{children}</AppChrome>
       </body>
     </html>
   );

@@ -1,36 +1,22 @@
 /** @type {import('next').NextConfig} */
+// G9a: the open rewrites to internal services were removed. All service calls
+// now go through the authenticated, allow-listed route handler at
+// src/app/api/[service]/[...path]/route.ts (which also carries the long
+// ai-analysis timeout that `experimental.proxyTimeout` used to provide).
+const securityHeaders = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
-  experimental: {
-    // /api/backend/*/ai-analysis waits on Gemini retries and the fallback model
-    // (worst case ~364 s at GEMINI_TIMEOUT_SECONDS=60). Next defaults to 30 s, which
-    // dropped successful analyses as HTTP 500. See tests/test_dashboard_proxy_timeout.py.
-    proxyTimeout: 420000,
-  },
-  async rewrites() {
-    return [
-      {
-        source: '/api/backend/:path*',
-        destination: `${process.env.NEXT_PUBLIC_BACKEND_URL || process.env.BACKEND_URL || 'http://backend-api:8004'}/:path*`,
-      },
-      {
-        source: '/api/collector/:path*',
-        destination: `${process.env.NEXT_PUBLIC_COLLECTOR_URL || process.env.COLLECTOR_URL || 'http://event-collector:8000'}/:path*`,
-      },
-      {
-        source: '/api/threat-intel/:path*',
-        destination: `${process.env.NEXT_PUBLIC_THREAT_INTEL_URL || process.env.THREAT_INTEL_URL || 'http://threat-intel:8005'}/:path*`,
-      },
-      {
-        source: '/api/adaptive/:path*',
-        destination: `${process.env.NEXT_PUBLIC_ADAPTIVE_URL || process.env.ADAPTIVE_URL || 'http://adaptive-engine:8002'}/:path*`,
-      },
-      {
-        source: '/api/intent/:path*',
-        destination: `${process.env.NEXT_PUBLIC_INTENT_URL || process.env.INTENT_URL || 'http://intent-engine:8001'}/:path*`,
-      },
-    ];
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
   },
 };
 

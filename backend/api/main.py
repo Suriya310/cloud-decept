@@ -59,6 +59,7 @@ try:
         OrchestrationConfig,
         ORCHESTRATION_VERSION,
     )
+    from backend.api import dashboard_auth as dauth
 except ImportError:
     from ai_service import (
         AIForensicAnalysis,
@@ -95,6 +96,7 @@ except ImportError:
         OrchestrationConfig,
         ORCHESTRATION_VERSION,
     )
+    import dashboard_auth as dauth
 
 logging.basicConfig(level=logging.INFO)
 
@@ -340,6 +342,12 @@ async def init_schemas():
             conn.commit()
     finally:
         postgres_pool.putconn(conn)
+
+    # G9a: dashboard accounts, sessions and audit (additive tables; no telemetry involved)
+    try:
+        _dashboard_auth().store.init_schema()
+    except Exception as e:
+        logger.error(f"Dashboard auth schema init failed: {e}")
 
 
 async def close_databases():
@@ -4253,6 +4261,86 @@ async def search_sessions(
                 s_dict["commands_executed"] = int(s_dict.get("commands_executed") or 0)
 
     return consolidated_search[:limit_val]
+
+
+# ============================================================
+# G9a: dashboard authentication (called only by the dashboard server)
+# ============================================================
+
+_dash_auth_service = None
+
+
+def _dashboard_auth():
+    global _dash_auth_service
+    if _dash_auth_service is None:
+        _dash_auth_service = dauth.AuthService(dauth.PostgresStore(lambda: postgres_pool))
+    return _dash_auth_service
+
+
+def require_dashboard_service(request: Request) -> None:
+    configured = os.getenv("DASHBOARD_SERVICE_TOKEN", "")
+    if not configured or len(configured) < 32:
+        raise HTTPException(status_code=503, detail="Dashboard authentication is not configured on the API.")
+    if not dauth.service_token_ok(request.headers.get(dauth.SERVICE_TOKEN_HEADER), configured):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+class DashboardLoginRequest(BaseModel):
+    username: str = Field(default="", max_length=128)
+    password: str = Field(default="", max_length=1024)
+    user_agent: str = Field(default="", max_length=300)
+
+
+class DashboardTokenRequest(BaseModel):
+    token: str = Field(default="", max_length=200)
+
+
+class DashboardRevealRequest(BaseModel):
+    token: str = Field(default="", max_length=200)
+    session_id: str = Field(default="", max_length=128)
+
+
+def _auth_http_error(e: "dauth.AuthError") -> HTTPException:
+    return HTTPException(status_code=e.status, detail=e.message)
+
+
+@app.post("/dashboard-auth/login", dependencies=[Depends(require_dashboard_service)])
+async def dashboard_login(body: DashboardLoginRequest):
+    try:
+        token, principal = await asyncio.to_thread(
+            _dashboard_auth().login, body.username, body.password, body.user_agent
+        )
+    except dauth.AuthError as e:
+        raise _auth_http_error(e)
+    return {"token": token, "user": principal.to_dict()}
+
+
+@app.post("/dashboard-auth/validate", dependencies=[Depends(require_dashboard_service)])
+async def dashboard_validate(body: DashboardTokenRequest):
+    try:
+        principal = await asyncio.to_thread(_dashboard_auth().validate, body.token)
+    except dauth.AuthError as e:
+        raise _auth_http_error(e)
+    return principal.to_dict()
+
+
+@app.post("/dashboard-auth/logout", dependencies=[Depends(require_dashboard_service)])
+async def dashboard_logout(body: DashboardTokenRequest):
+    await asyncio.to_thread(_dashboard_auth().logout, body.token)
+    return {"status": "signed_out"}
+
+
+@app.post("/dashboard-auth/credential-reveal", dependencies=[Depends(require_dashboard_service)])
+async def dashboard_credential_reveal(body: DashboardRevealRequest):
+    """Raw captured passwords for one session. Admin only; every grant and denial is audited."""
+    if not srccls.is_valid_session_id(body.session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+    try:
+        await asyncio.to_thread(_dashboard_auth().authorize_credential_reveal, body.token, body.session_id)
+    except dauth.AuthError as e:
+        raise _auth_http_error(e)
+    rows = await get_session_auth(body.session_id)
+    return {"session_id": body.session_id, "auth_attempts": [r.model_dump(mode="json") for r in rows]}
 
 
 if __name__ == "__main__":

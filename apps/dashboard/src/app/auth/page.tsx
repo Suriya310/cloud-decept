@@ -14,8 +14,6 @@ import {
   Check,
   Shield,
   Filter,
-  Eye,
-  EyeOff,
   Globe,
   UserCheck,
 } from 'lucide-react';
@@ -40,7 +38,6 @@ export default function AuthenticationForensicsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [showRawPasswords, setShowRawPasswords] = useState(false);
   const itemsPerPage = 50;
 
   useEffect(() => {
@@ -188,7 +185,7 @@ export default function AuthenticationForensicsPage() {
       a.country || '',
       a.session_id ?? '',
       a.username ?? '',
-      showRawPasswords ? (a.password ?? '').replace(/"/g, '""') : '••••••••',
+      (a.password ?? '').replace(/"/g, '""'),
       a.success ? 'SUCCESS' : 'FAILED',
       a.auth_method ?? 'password',
     ]);
@@ -355,7 +352,7 @@ export default function AuthenticationForensicsPage() {
               topPasswords.map(([pw, count]) => (
                 <div key={pw} className="flex items-center justify-between text-xs p-2 rounded bg-[#0b1019] border border-cyan-500/10">
                   <span className="font-bold text-amber-300 font-mono">
-                    {showRawPasswords ? pw : '••••••••'}
+                    {pw}
                   </span>
                   <span className="text-slate-400">{count.toLocaleString()} attempts</span>
                 </div>
@@ -371,7 +368,7 @@ export default function AuthenticationForensicsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
           <input
             type="search"
-            placeholder="Search IP, username, password, session ID..."
+            placeholder="Search IP, username, session ID..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -395,13 +392,13 @@ export default function AuthenticationForensicsPage() {
             <option value="failed">Failed Probes Only</option>
           </select>
 
-          <button
-            onClick={() => setShowRawPasswords(!showRawPasswords)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1019] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 transition-all"
+          <span
+            className="text-[11px] text-slate-500 max-w-xs"
+            data-testid="passwords-masked-note"
+            title="Captured passwords are masked by the dashboard server. Equal tags mean equal passwords. Administrators can reveal a session's passwords from its case file; each reveal is audited."
           >
-            {showRawPasswords ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
-            <span>{showRawPasswords ? 'Mask Passwords' : 'Show Passwords'}</span>
-          </button>
+            Passwords are masked; equal tags mean equal passwords. Admins can reveal them per session in the case file (audited).
+          </span>
         </div>
       </div>
 
@@ -499,7 +496,7 @@ export default function AuthenticationForensicsPage() {
                       <td className="py-2.5 px-4 text-slate-300">
                         {a.password ? (
                           <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 font-mono">
-                            {showRawPasswords ? a.password : '••••••••'}
+                            {a.password}
                           </span>
                         ) : (
                           <span className="text-slate-600 italic">(none / key)</span>

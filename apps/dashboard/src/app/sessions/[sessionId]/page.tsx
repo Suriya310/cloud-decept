@@ -44,6 +44,7 @@ import { FinalAssessment, AIForensicAnalysis, AnalysisRoutingRecord } from '@/li
 import { getTechniqueInfo, normalizeMitreId } from '@/lib/mitre';
 import { isSyntheticSession } from '@/lib/sourceClass';
 import { CaseProvenance } from '@/components/CaseProvenance';
+import { useAuth } from '@/lib/AuthContext';
 
 // Timeline event union type
 interface TimelineEvent {
@@ -93,7 +94,32 @@ export default function SessionInvestigationPage() {
   const [loadingAdaptive, setLoadingAdaptive] = useState(false);
   const [analysisRouting, setAnalysisRouting] = useState<AnalysisRoutingRecord | null>(null);
   const [commandFilter, setCommandFilter] = useState('');
-  const [showRawPasswords, setShowRawPasswords] = useState(false);
+  // G9a: raw captured passwords come only from the audited, admin-only reveal endpoint.
+  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin';
+  const [rawPasswords, setRawPasswords] = useState<Record<string, string> | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
+  const showRawPasswords = rawPasswords !== null;
+  const toggleRawPasswords = useCallback(async () => {
+    if (rawPasswords) {
+      setRawPasswords(null);
+      return;
+    }
+    setRevealing(true);
+    setRevealError(null);
+    try {
+      const res = await api.revealSessionCredentials(sessionId);
+      const map: Record<string, string> = {};
+      for (const a of res.auth_attempts || []) if (a.event_id) map[a.event_id] = a.password ?? '';
+      setRawPasswords(map);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setRevealError(/API Error: 403/.test(msg) ? 'Only administrators can reveal captured passwords.' : `Could not reveal passwords: ${msg}`);
+    } finally {
+      setRevealing(false);
+    }
+  }, [rawPasswords, sessionId]);
   const [exportError, setExportError] = useState<string | null>(null);
 
   // AI Forensic Analysis State (Gemini Integration)
@@ -1391,14 +1417,24 @@ export default function SessionInvestigationPage() {
             <span className="text-xs text-slate-400">
               Credential records captured by honeypot authentication layer.
             </span>
-            <button
-              onClick={() => setShowRawPasswords(!showRawPasswords)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0e1422] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all"
-            >
-              {showRawPasswords ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{showRawPasswords ? 'Mask Credentials' : 'Reveal Raw Passwords'}</span>
-            </button>
+            {isAdmin ? (
+              <button
+                onClick={toggleRawPasswords}
+                disabled={revealing}
+                data-testid="reveal-passwords"
+                title="Administrators only. Every reveal is recorded in the audit log."
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0e1422] border border-cyan-500/25 text-xs text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-all disabled:opacity-50"
+              >
+                {showRawPasswords ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
+                <span>{revealing ? 'Revealing…' : showRawPasswords ? 'Mask passwords' : 'Reveal passwords (audited)'}</span>
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-500" data-testid="reveal-admin-only">Passwords are masked. Only administrators can reveal them.</span>
+            )}
           </div>
+          {revealError && (
+            <p className="text-xs text-red-300 px-1" role="alert" data-testid="reveal-error">{revealError}</p>
+          )}
 
           <div className="rounded-xl border border-cyan-500/20 bg-[#0e1422] overflow-hidden">
             <div className="overflow-x-auto">
@@ -1427,7 +1463,7 @@ export default function SessionInvestigationPage() {
                         <td className="py-2.5 px-4 text-slate-300">
                           {a.password ? (
                             <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-                              {showRawPasswords ? a.password : '••••••••'}
+                              {showRawPasswords && a.event_id && rawPasswords?.[a.event_id] !== undefined ? rawPasswords[a.event_id] : a.password}
                             </span>
                           ) : (
                             <span className="text-slate-600 italic">(none / key)</span>

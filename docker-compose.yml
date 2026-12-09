@@ -137,6 +137,7 @@ services:
     ports:
       - "127.0.0.1:8004:8004"
     environment:
+      - DASHBOARD_SERVICE_TOKEN=${DASHBOARD_SERVICE_TOKEN:-}
       - CLICKHOUSE_HOST=clickhouse
       - CLICKHOUSE_PORT=8123
       - CLICKHOUSE_USER=default
@@ -487,6 +488,8 @@ services:
       - THREAT_INTEL_URL=http://threat-intel:8005
       - ADAPTIVE_URL=http://adaptive-engine:8002
       - INTENT_URL=http://intent-engine:8001
+      # G9a: shared secret between the dashboard server and backend-api (never sent to the browser)
+      - DASHBOARD_SERVICE_TOKEN=${DASHBOARD_SERVICE_TOKEN:-}
     depends_on:
       backend-api:
         condition: service_healthy

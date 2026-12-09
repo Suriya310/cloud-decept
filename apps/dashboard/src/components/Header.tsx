@@ -7,7 +7,10 @@ import {
   RefreshCw,
   Clock,
   Menu,
+  LogOut,
+  UserCircle2,
 } from 'lucide-react';
+import { useAuth } from '@/lib/AuthContext';
 import { useDashboardStore } from '@/lib/store';
 import { useSidebar } from '@/lib/SidebarContext';
 import { useRouter } from 'next/navigation';
@@ -27,6 +30,7 @@ export function Header() {
   const timeWindowHours = useDashboardStore((s) => s.timeWindowHours);
   const setTimeWindowHours = useDashboardStore((s) => s.setTimeWindowHours);
   const { collapsed, setMobileOpen } = useSidebar();
+  const { user, signOut } = useAuth();
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
@@ -215,6 +219,24 @@ export function Header() {
             aria-label="Refresh now"
           >
             <RefreshCw className={cn('w-4 h-4', isRefreshing && 'animate-spin')} />
+          </button>
+
+          {/* Signed-in account */}
+          {user && (
+            <span className="hidden md:flex items-center gap-1.5 text-xs text-slate-400" data-testid="current-user" title={`Signed in as ${user.username} (${user.role})`}>
+              <UserCircle2 className="w-4 h-4" aria-hidden="true" />
+              <span className="text-slate-200">{user.username}</span>
+              <span className="text-slate-500">{user.role}</span>
+            </span>
+          )}
+          <button
+            onClick={() => signOut()}
+            className="p-2 rounded-md border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
+            title="Sign out"
+            aria-label="Sign out"
+            data-testid="sign-out"
+          >
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>

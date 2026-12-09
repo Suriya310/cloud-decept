@@ -34,7 +34,9 @@ def _read(*parts):
 
 
 def dashboard_proxy_timeout_ms() -> int:
-    m = re.search(r"proxyTimeout\s*:\s*([0-9_]+)", _read("apps", "dashboard", "next.config.js"))
+    # Since G9a the proxy is a route handler; the ai-analysis allow-list rule carries the timeout.
+    src = _read("apps", "dashboard", "src", "lib", "server", "proxyAllowlist.ts")
+    m = re.search(r"/ai-analysis`, \{ timeoutMs: ([0-9_]+) \}", src)
     return int(m.group(1).replace("_", "")) if m else NEXT_DEFAULT_PROXY_TIMEOUT_MS
 
 

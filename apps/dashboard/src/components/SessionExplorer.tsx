@@ -112,6 +112,8 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Write the canonical parameter set into the URL (drops defaults and pinned filters)
@@ -316,13 +318,49 @@ export default function SessionExplorer({ fixed = {}, hideIpColumn = false }: Se
             <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
           </button>
           <a href={api.explorerExportUrl(apiParams)}
+             data-testid="explorer-export"
+             onClick={async (e) => {
+               // G9a: download through fetch so a failed export is reported here instead of replacing the page.
+               e.preventDefault();
+               if (exporting || total <= 0) return;
+               setExporting(true);
+               setExportError(null);
+               try {
+                 const res = await fetch(api.explorerExportUrl(apiParams), { cache: 'no-store' });
+                 if (res.status === 401) { window.location.assign('/login?reason=expired'); return; }
+                 if (!res.ok) {
+                   let detail = '';
+                   try { const j = await res.json(); detail = typeof j?.detail === 'string' ? j.detail : ''; } catch { /* not JSON */ }
+                   throw new Error(`HTTP ${res.status}${detail ? ` - ${detail}` : ''}`);
+                 }
+                 const blob = await res.blob();
+                 const cd = res.headers.get('content-disposition') || '';
+                 const name = /filename="?([^";]+)"?/.exec(cd)?.[1] || 'sessions.csv';
+                 const url = URL.createObjectURL(blob);
+                 const link = document.createElement('a');
+                 link.href = url;
+                 link.download = name;
+                 document.body.appendChild(link);
+                 link.click();
+                 link.remove();
+                 setTimeout(() => URL.revokeObjectURL(url), 10000);
+               } catch (err) {
+                 setExportError(`Export failed: ${err instanceof Error ? err.message : String(err)}. Nothing was downloaded.`);
+               } finally {
+                 setExporting(false);
+               }
+             }}
+             aria-busy={exporting}
              className={cn('flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs',
-               total > 0 ? 'border-cyan-500/30 text-cyan-300 hover:border-cyan-400' : 'pointer-events-none border-slate-700 text-slate-600')}
+               total > 0 && !exporting ? 'border-cyan-500/30 text-cyan-300 hover:border-cyan-400' : 'pointer-events-none border-slate-700 text-slate-600')}
              title="Exports every matching session (refused, not truncated, above 250,000 rows)">
-            <Download className="w-3.5 h-3.5" /> Export CSV ({total.toLocaleString()})
+            <Download className="w-3.5 h-3.5" /> {exporting ? 'Exporting…' : `Export CSV (${total.toLocaleString()})`}
           </a>
         </div>
       </div>
+      {exportError && (
+        <p className="text-xs text-rose-300" role="alert" data-testid="export-error">{exportError}</p>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-950/30 text-xs text-rose-200 flex items-center gap-2">

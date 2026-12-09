@@ -21,6 +21,7 @@ import {
 
 
 import { getTechniqueInfo } from './mitre';
+import { redirectToLogin } from './AuthContext';
 
 // Must match the backend's maximum for GET /sessions/{id}/commands
 export const SESSION_COMMANDS_LIMIT = 5000;
@@ -40,6 +41,11 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
+
+  if (response.status === 401) {
+    // Session missing, expired or revoked: send the user to sign in again (G9a).
+    redirectToLogin('expired');
+  }
 
   if (!response.ok) {
     const error = await response.text();
@@ -281,6 +287,7 @@ export const api = {
   checkConnection: async () => {
     try {
       const response = await fetch(`${API_BASE}/health`);
+      if (response.status === 401) redirectToLogin('expired');
       if (!response.ok) {
         return {
           connected: false,
@@ -335,6 +342,10 @@ export const api = {
   // Collector
   getCollectorHealth: () =>
     fetchJson<any>(`${COLLECTOR_BASE}/health`),
+
+  // Raw captured passwords for one session: admin only, audited server-side (G9a)
+  revealSessionCredentials: (sessionId: string): Promise<{ session_id: string; auth_attempts: AuthEvent[] }> =>
+    fetchJson(`/api/credentials/reveal`, { method: 'POST', body: JSON.stringify({ session_id: sessionId }) }),
 
   // Real-time events (SSE)
   analyzeSessionWithAI: (sessionId: string) => {

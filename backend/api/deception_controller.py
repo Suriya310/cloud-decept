@@ -722,6 +722,14 @@ _SESSION_LAST_ACTION_TIMESTAMP: Dict[str, float] = {}
 
 DEFAULT_COOLDOWN_SECONDS = 30.0
 
+# G9: bindings named in the registry that have no implementation that changes anything.
+# apply_deception_action reports CAPABILITY_NOT_EXECUTABLE for them (never APPLIED).
+UNIMPLEMENTED_ADAPTER_BINDINGS = frozenset({
+    "synthetic_credential_adapter",
+    "decoy_cloud_resource_adapter",
+    "latency_throttle_adapter",
+})
+
 
 def reset_deception_store() -> None:
     """Testing helper to clear in-memory idempotency and cooldown tracking."""
@@ -921,33 +929,44 @@ def apply_deception_action(
     env_changed = False
     details: Dict[str, Any] = {}
 
-    if binding == "synthetic_credential_adapter":
-        # Safe synthetic non-production credential deployment
-        env_changed = True
-        details = {
-            "decoy_id": f"decoy-cred-{session_id[:8]}",
-            "synthetic_credential_type": decision.action_parameters.get("decoy_type"),
-            "target_path": decision.action_parameters.get("target_path"),
-            "access_key_id": decision.action_parameters.get("access_key_id"),
-            "deployed_to_sandbox": True,
-        }
-    elif binding == "decoy_cloud_resource_adapter":
-        # Safe mock cloud resource profile activation
-        env_changed = True
-        details = {
-            "profile_type": decision.action_parameters.get("resource_type"),
-            "mock_account_id": decision.action_parameters.get("mock_account_id"),
-            "mock_region": decision.action_parameters.get("mock_region"),
-            "instances_exposed": len(decision.action_parameters.get("mock_instances", [])),
-            "mock_services_active": ["sts", "ec2"],
-        }
-    elif binding == "latency_throttle_adapter":
-        # Safe latency throttling within bounded ms
-        env_changed = True
-        details = {
-            "delay_ms": decision.action_parameters.get("throttle_ms", 150),
-            "applied_to": "interactive_commands",
-        }
+    if binding in UNIMPLEMENTED_ADAPTER_BINDINGS:
+        # G9: these adapters have no implementation in this deployment. They used to return
+        # APPLIED with environment_changed=True without performing any I/O. Report the truth:
+        # nothing was changed, and say what would have been done.
+        planned = {
+            "synthetic_credential_adapter": {
+                "synthetic_credential_type": decision.action_parameters.get("decoy_type"),
+                "target_path": decision.action_parameters.get("target_path"),
+            },
+            "decoy_cloud_resource_adapter": {
+                "profile_type": decision.action_parameters.get("resource_type"),
+                "mock_region": decision.action_parameters.get("mock_region"),
+                "instances_planned": len(decision.action_parameters.get("mock_instances", [])),
+            },
+            "latency_throttle_adapter": {
+                "delay_ms": decision.action_parameters.get("throttle_ms", 150),
+            },
+        }[binding]
+        logger.warning(
+            f"Capability {cap_id} for session {session_id}: adapter '{binding}' has no implementation; "
+            "nothing was applied (CAPABILITY_NOT_EXECUTABLE)."
+        )
+        return DeceptionApplicationResult(
+            decision=dec_dict,
+            application={
+                "status": ApplicationStatus.CAPABILITY_NOT_EXECUTABLE.value,
+                "capability_id": cap_id,
+                "action_fingerprint": fingerprint,
+                "environment_changed": False,
+                "details": {
+                    "dry_run": False,
+                    "adapter": binding,
+                    "reason": "No adapter implementation performs this action in this deployment; the environment was not changed.",
+                    "planned_effect": cap_def.effect,
+                    "planned_parameters": planned,
+                },
+            },
+        )
     elif binding in ("host_emulation_adapter", "passive_telemetry_adapter", "session_sandboxing_adapter"):
         env_changed = False
         details = {"mode": "passive_baseline_active"}

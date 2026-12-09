@@ -252,7 +252,9 @@ class TestDashboardStatic(unittest.TestCase):
         src = read(SRC, "lib", "server", "proxyAllowlist.ts")
         allow = src[src.index("export const ALLOWLIST"):src.index("];", src.index("export const ALLOWLIST"))]
         allow = re.sub(r"//[^\n]*", "", allow)
-        for forbidden in ("ingest", "update-session", "deception", "analysis/execute", "orchestrate",
+        # G9: the read-only GET /deception/actions is allowed; decide/apply never are.
+        self.assertEqual(re.findall(r"r\('backend', '(\w+)', '/deception[^']*'", allow), ["GET"])
+        for forbidden in ("ingest", "update-session", "deception/decide", "deception/apply", "analysis/execute", "orchestrate",
                           "'DELETE'", "'PUT'", "/summarize", "/classify", "/adapt", "/extract-iocs", "/map-mitre"):
             self.assertNotIn(forbidden, allow, forbidden)
         services = set(re.findall(r"r\('(\w+)',", allow))

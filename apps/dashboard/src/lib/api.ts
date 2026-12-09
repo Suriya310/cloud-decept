@@ -56,6 +56,18 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // G9: Overview newest external sessions (explorer query, cached up to 15 s server-side)
+  overviewRecent: (hours: number, signal?: AbortSignal) =>
+    fetchJson<any>(`${API_BASE}/explorer/overview-recent?hours=${encodeURIComponent(String(hours))}`, { signal }),
+
+  // G9: recorded DDE v1 decisions and apply outcomes (read-only)
+  deceptionActions: (params: { session_id?: string; limit?: number } = {}, signal?: AbortSignal) => {
+    const q = new URLSearchParams();
+    if (params.session_id) q.set('session_id', params.session_id);
+    q.set('limit', String(params.limit ?? 50));
+    return fetchJson<any>(`${API_BASE}/deception/actions?${q}`, { signal });
+  },
+
   // Sessions
   getSessions: (params?: {
     status?: string;

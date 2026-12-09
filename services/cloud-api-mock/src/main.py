@@ -172,7 +172,8 @@ async def log_event(
     request_data: Dict,
     response_data: Dict,
     intent: str = "unknown",
-    adaptation_applied: bool = False
+    adaptation_applied: bool = False,
+    adaptation_computed_not_delivered: bool = False,
 ):
     """Log event to Event Collector (async, fire-and-forget)"""
     if not event_collector_client:
@@ -196,6 +197,7 @@ async def log_event(
                 "adaptation_applied": adaptation_applied,
                 "metadata": {
                     "org_profile": get_org_profile(session_id),
+                    "adaptation_computed_not_delivered": adaptation_computed_not_delivered,
                 }
             }
         }
@@ -238,7 +240,10 @@ async def aws_describe_instances(
                 {"cmd": "aws ec2 describe-instances", "endpoint": "/aws/ec2/describe-instances"}
             ])
 
-            # Adapt response
+            # Compute the adaptation the engine would make. G9: it is NOT delivered: the client
+            # already received `response` (live delivery needs explicit approval). Log what was
+            # actually sent and adaptation_applied=False; whether an adaptation was computed is
+            # recorded separately so it is not mistaken for one that was applied.
             adapted = await adapt_response(
                 intent_result.get("intent", "cloud_recon"),
                 response,
@@ -247,7 +252,8 @@ async def aws_describe_instances(
             )
 
             await log_event(session_id, "api_call", "/aws/ec2/describe-instances",
-                            {}, adapted, intent_result.get("intent"), True)
+                            {}, response, intent_result.get("intent"), False,
+                            adaptation_computed_not_delivered=(adapted != response))
         except Exception as e:
             logger.warning(f"Background processing failed for describe-instances: {e}")
 
@@ -362,13 +368,16 @@ async def aws_assume_role(
         {"cmd": "aws sts assume-role", "endpoint": "/aws/sts/assume-role", "role_arn": role_arn}
     ])
 
-    # If credential hunting, make credentials look more real
-    if intent_result.get("intent") == "credential_hunting":
+    # If credential hunting, make credentials look more real. This adaptation IS delivered
+    # (it changes the response before it is returned).
+    adapted = intent_result.get("intent") == "credential_hunting"
+    if adapted:
         response["Credentials"]["AccessKeyId"] = "AKIAIOSFODNN7EXAMPLE"
         response["Credentials"]["SecretAccessKey"] = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 
+    # G9: was hard-coded True; now true only when the response was actually changed.
     await log_event(session_id, "api_call", "/aws/sts/assume-role",
-                    {"role_arn": role_arn}, response, intent_result.get("intent"), True)
+                    {"role_arn": role_arn}, response, intent_result.get("intent"), adapted)
 
     return response
 

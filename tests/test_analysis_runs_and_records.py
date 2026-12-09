@@ -279,16 +279,27 @@ class TestEndpointRecordingAndCache(unittest.IsolatedAsyncioTestCase):
         client = MagicMock()
         out = await self._run_deception("decide_deception_endpoint", client)
         self.assertEqual(out, {"decision": "observe"})
-        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        values = dict(zip(COLUMNS, self._insert_for(client, "analysis_runs")[1][0]))
         self.assertEqual(values["endpoint"], "deception:decide")
         self.assertEqual(values["attempt_count"], 3)
+        # G9: the decision itself is also recorded, as a decision only.
+        rec = dict(zip(self._insert_for(client, "deception_actions")[2]["column_names"], self._insert_for(client, "deception_actions")[1][0]))
+        self.assertEqual((rec["endpoint"], rec["application_status"], rec["environment_changed"]), ("decide", "NOT_APPLIED", 0))
 
     async def test_deception_apply_records_run(self):
         client = MagicMock()
         out = await self._run_deception("apply_deception_endpoint", client, dry_run=True)
         self.assertEqual(out, {"applied": False, "dry_run": True})
-        values = dict(zip(COLUMNS, client.insert.call_args[0][1][0]))
+        values = dict(zip(COLUMNS, self._insert_for(client, "analysis_runs")[1][0]))
         self.assertEqual(values["endpoint"], "deception:apply")
+        self._insert_for(client, "deception_actions")  # G9: the outcome is recorded too
+
+    @staticmethod
+    def _insert_for(client, table):
+        for c in client.insert.call_args_list:
+            if c[0][0] == table:
+                return (c[0][0], c[0][1], c[1])
+        raise AssertionError(f"no insert into {table}: {[c[0][0] for c in client.insert.call_args_list]}")
 
     async def test_deception_survives_record_failure(self):
         client = MagicMock()

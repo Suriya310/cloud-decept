@@ -373,7 +373,8 @@ class TestDeceptionController(unittest.IsolatedAsyncioTestCase):
     # PART Z: IDEMPOTENCY
     # =========================================================================
     def test_part_z_identical_fingerprint_idempotency(self):
-        """Applying the exact same action fingerprint twice returns ALREADY_APPLIED without duplicate side effects."""
+        """Running the exact same action fingerprint twice returns ALREADY_APPLIED without duplicate side effects.
+        G9: idempotency is exercised in dry-run, the only mode that records an application here."""
         cfe, acx = make_test_evidence(
             commands=["aws sts get-caller-identity"],
             techniques=["T1059.009"],
@@ -382,16 +383,46 @@ class TestDeceptionController(unittest.IsolatedAsyncioTestCase):
         state = extract_validated_decision_state(orch_res, cfe, acx)
         decision = decide_deception_action(state)
 
-        # First application
-        res1 = apply_deception_action(decision, cfe, acx, dry_run=False)
-        self.assertEqual(res1.application["status"], ApplicationStatus.APPLIED.value)
-        self.assertTrue(res1.application["environment_changed"])
+        res1 = apply_deception_action(decision, cfe, acx, dry_run=True)
+        self.assertEqual(res1.application["status"], ApplicationStatus.DRY_RUN.value)
+        self.assertFalse(res1.application["environment_changed"])
 
-        # Second application with same decision
-        res2 = apply_deception_action(decision, cfe, acx, dry_run=False)
+        res2 = apply_deception_action(decision, cfe, acx, dry_run=True)
         self.assertEqual(res2.application["status"], ApplicationStatus.ALREADY_APPLIED.value)
         self.assertFalse(res2.application["environment_changed"])
         self.assertTrue(res2.application["details"]["repetition_prevented"])
+
+    def test_g9_unimplemented_adapter_reports_not_executable(self):
+        """G9: a non-dry-run apply of an adapter with no implementation must not claim a change."""
+        cfe, acx = make_test_evidence(
+            commands=["aws sts get-caller-identity"],
+            techniques=["T1059.009"],
+        )
+        orch_res = make_mock_orchestration_result(cfe, acx)
+        decision = decide_deception_action(extract_validated_decision_state(orch_res, cfe, acx))
+        self.assertEqual(decision.selected_capability, "DECOY_CLOUD_RESOURCE")
+
+        res1 = apply_deception_action(decision, cfe, acx, dry_run=False)
+        self.assertEqual(res1.application["status"], ApplicationStatus.CAPABILITY_NOT_EXECUTABLE.value)
+        self.assertFalse(res1.application["environment_changed"])
+        self.assertIn("not changed", res1.application["details"]["reason"])
+        self.assertNotIn("mock_account_id", str(res1.application["details"]))
+
+        # Nothing was applied, so a repeat is not "ALREADY_APPLIED" either.
+        res2 = apply_deception_action(decision, cfe, acx, dry_run=False)
+        self.assertEqual(res2.application["status"], ApplicationStatus.CAPABILITY_NOT_EXECUTABLE.value)
+
+    def test_g9_no_adapter_ever_reports_a_change(self):
+        """G9: across every registered capability, a non-dry-run apply never reports environment_changed."""
+        from backend.api.deception_controller import (
+            DECEPTION_CAPABILITY_REGISTRY, UNIMPLEMENTED_ADAPTER_BINDINGS,
+        )
+        bindings = {c.implementation_binding for c in DECEPTION_CAPABILITY_REGISTRY.values()}
+        for b in ("synthetic_credential_adapter", "decoy_cloud_resource_adapter", "latency_throttle_adapter"):
+            self.assertIn(b, bindings)
+            self.assertIn(b, UNIMPLEMENTED_ADAPTER_BINDINGS)
+        src = open(os.path.join(os.path.dirname(__file__), "..", "backend", "api", "deception_controller.py")).read()
+        self.assertNotIn("env_changed = True", src)
 
     # =========================================================================
     # PART AA: STALE DECISION PREVENTION BEFORE APPLICATION

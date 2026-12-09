@@ -1,0 +1,155 @@
+"""
+Durable record of deception decisions and their outcomes (G9).
+
+Before G9, DDE v1 decisions and apply outcomes existed only in the HTTP response
+and in process memory, so nothing could later say what was decided or whether
+anything was carried out. Each /deception/decide and /deception/apply call now
+appends one row to ClickHouse `deception_actions`.
+
+Rules:
+- Append-only; rows are never updated or deleted by the application.
+- `environment_changed` is copied from the apply outcome. It is 1 only when an
+  adapter actually performed and verified a change. In this deployment no
+  adapter does, so it is always 0 (see deception_controller.apply_deception_action).
+- Writes are best-effort: a storage failure is logged and never changes the API
+  response.
+- Values of secret-looking parameters are masked before storage.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
+
+logger = logging.getLogger("backend-api.deception-action-store")
+
+DECEPTION_ACTIONS_TABLE = "deception_actions"
+
+DECEPTION_ACTIONS_DDL = """
+        CREATE TABLE IF NOT EXISTS deception_actions (
+            event_id String,
+            recorded_at DateTime64(6),
+            session_id String,
+            endpoint LowCardinality(String),
+            policy_version String,
+            decision_status LowCardinality(String),
+            selected_capability LowCardinality(String),
+            execution_mode LowCardinality(String),
+            reason_codes String,
+            action_fingerprint String,
+            forensic_evidence_hash String,
+            analysis_context_hash String,
+            application_status LowCardinality(String),
+            dry_run UInt8,
+            environment_changed UInt8,
+            action_parameters String,
+            application_details String
+        ) ENGINE = MergeTree() ORDER BY (session_id, recorded_at)
+        PARTITION BY toYYYYMM(recorded_at)
+        """
+
+COLUMNS = [
+    "event_id", "recorded_at", "session_id", "endpoint", "policy_version", "decision_status",
+    "selected_capability", "execution_mode", "reason_codes", "action_fingerprint",
+    "forensic_evidence_hash", "analysis_context_hash", "application_status", "dry_run",
+    "environment_changed", "action_parameters", "application_details",
+]
+
+_SECRET_HINTS = ("secret", "password", "passwd", "token", "private_key")
+
+
+def _mask(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: ("[masked]" if any(h in str(k).lower() for h in _SECRET_HINTS) else _mask(v))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_mask(v) for v in value]
+    return value
+
+
+def _dumps(obj: Any) -> str:
+    try:
+        return json.dumps(_mask(obj), sort_keys=True, default=str)[:20000]
+    except Exception:
+        return "{}"
+
+
+def build_deception_action_row(
+    endpoint: str,
+    decision: Dict[str, Any],
+    application: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    endpoint: "decide" or "apply".
+    decision: DeceptionDecision.to_dict().
+    application: the "application" part of DeceptionApplicationResult (apply only).
+    """
+    app = application or {}
+    details = app.get("details") or {}
+    return {
+        "event_id": str(uuid.uuid4()),
+        "recorded_at": datetime.now(timezone.utc),
+        "session_id": str(decision.get("session_id") or ""),
+        "endpoint": endpoint,
+        "policy_version": str(decision.get("deception_policy_version") or ""),
+        "decision_status": str(decision.get("decision_status") or ""),
+        "selected_capability": str(decision.get("selected_capability") or ""),
+        "execution_mode": str(decision.get("execution_mode") or ""),
+        "reason_codes": _dumps(decision.get("reason_codes") or []),
+        "action_fingerprint": str(decision.get("action_fingerprint") or ""),
+        "forensic_evidence_hash": str(decision.get("forensic_evidence_hash") or ""),
+        "analysis_context_hash": str(decision.get("analysis_context_hash") or ""),
+        # A decision alone is never an application.
+        "application_status": str(app.get("status") or ("NOT_APPLIED" if endpoint == "decide" else "")),
+        "dry_run": 1 if details.get("dry_run") else 0,
+        "environment_changed": 1 if app.get("environment_changed") is True else 0,
+        "action_parameters": _dumps(decision.get("action_parameters") or {}),
+        "application_details": _dumps(details),
+    }
+
+
+def persist_deception_action(client: Any, row: Dict[str, Any]) -> bool:
+    """Insert one row; never raises. Returns True on success."""
+    if client is None:
+        logger.warning(f"deception_actions not recorded for {row.get('session_id')}: no ClickHouse client")
+        return False
+    try:
+        client.insert(DECEPTION_ACTIONS_TABLE, [[row[c] for c in COLUMNS]], column_names=COLUMNS)
+        return True
+    except Exception as e:
+        logger.error(f"Failed to record deception action for {row.get('session_id')} ({row.get('endpoint')}): {e}")
+        return False
+
+
+def shape_action(r: Dict[str, Any]) -> Dict[str, Any]:
+    """Row -> API item. JSON columns are parsed; unparseable ones are returned as null."""
+    def load(s):
+        try:
+            return json.loads(s) if s else None
+        except Exception:
+            return None
+
+    return {
+        "event_id": r.get("event_id"),
+        "recorded_at": str(r.get("recorded_at") or ""),
+        "session_id": r.get("session_id"),
+        "endpoint": r.get("endpoint"),
+        "policy_version": r.get("policy_version") or None,
+        "decision_status": r.get("decision_status") or None,
+        "selected_capability": r.get("selected_capability") or None,
+        "execution_mode": r.get("execution_mode") or None,
+        "reason_codes": load(r.get("reason_codes")) or [],
+        "action_fingerprint": r.get("action_fingerprint") or None,
+        "forensic_evidence_hash": r.get("forensic_evidence_hash") or None,
+        "analysis_context_hash": r.get("analysis_context_hash") or None,
+        "application_status": r.get("application_status") or None,
+        "dry_run": bool(r.get("dry_run")),
+        "environment_changed": bool(r.get("environment_changed")),
+        "action_parameters": load(r.get("action_parameters")),
+        "application_details": load(r.get("application_details")),
+    }

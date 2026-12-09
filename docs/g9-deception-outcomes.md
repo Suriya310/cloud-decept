@@ -1,19 +1,25 @@
-# G9d: Why deception outcomes are only a preview
+# G9d: Deception outcomes — findings and fixes
 
 **Date:** 2026-12-09
-**Method:** read-only. I traced the code and read the stored data: ClickHouse row counts and Redis `XLEN` / `XRANGE`. No deception endpoint was called, nothing was applied, and no stream was acknowledged, trimmed or modified.
+
+**Method:** the investigation was read-only. I traced the code and read the stored data: ClickHouse row counts and Redis `XLEN` / `XRANGE`. During it:
+- no deception endpoint was called;
+- nothing was applied;
+- no stream was acknowledged, trimmed or modified.
+
+The fixes are described in the last two sections. They change what is reported and recorded, not what attackers see.
 
 ## Summary
 
-CloudDecept has three separate "deception" paths. **None of them changes what an attacker sees, and none keeps a durable record of a decision that was carried out.**
+CloudDecept has three separate "deception" paths. **None of them has changed what an attacker sees in the recorded data.** Before G9, none kept a durable record of what was decided.
 
-The dashboard's "Deception policy" page is a fourth, separate thing: a browser-side preview, already labelled as one in G3.
+The dashboard's "Deception policy" page is a fourth, separate thing: a browser-side preview, labelled as one since G3.
 
 | Path | Implemented | Persisted | Reaches the attacker |
 |---|---|---|---|
 | 1. Adaptive engine `/adapt`, called by the stream processor | Yes: computes an adapted response | Redis stream `adaptive:actions` (bounded; **no consumer group reads it**) | **No** |
-| 2. Adaptive engine `/adapt`, called by the cloud-API mock | One of 26 endpoints (`describe-instances`) | Event sent to the collector; the field is **not stored** in ClickHouse | **No**: the original response is returned before adaptation runs |
-| 3. Backend DDE v1: `/deception/decide`, `/deception/apply` | Deterministic policy and an apply step | Only the orchestration step, as an `analysis_runs` row; decisions are kept **in process memory** only | **No**: the apply "adapters" do not perform any action |
+| 2. Cloud-API mock | `describe-instances` calls `/adapt`; `assume-role` adapts inline | Event sent to the collector; the flag is **not stored** in ClickHouse | `describe-instances`: **no**, because the original response is returned before adaptation runs. `assume-role`: **yes** when the intent is `credential_hunting`, but no such request was ever recorded |
+| 3. Backend DDE v1: `/deception/decide`, `/deception/apply` | Deterministic policy and an apply step | Before G9: only the orchestration step, in `analysis_runs`. **G9: every decision and outcome, in `deception_actions`** | **No**: no apply adapter performs any action |
 | Dashboard "Deception policy" page | Browser-side policy table | Nothing | n/a (labelled "preview only") |
 
 ## Evidence
@@ -22,37 +28,53 @@ The dashboard's "Deception policy" page is a fourth, separate thing: a browser-s
 
 - `services/stream-processor/src/processor.py:394` calls the adaptive engine for each processed session.
 - It then publishes an `adaptation_applied` event to the Redis stream `adaptive:actions`.
-- `XLEN adaptive:actions` = **69** (the stream is length-bounded, so older entries are gone).
+- `XLEN adaptive:actions` = **69**. The stream is length-bounded, so older entries are gone.
 - `XINFO GROUPS adaptive:actions` returns **no consumer groups**. Nothing in the repository reads the stream. Cowrie's config has `adaptive_engine_url`, but no Cowrie code in the image uses it.
 - All 69 retained entries (2026-11-13 to 2026-12-09) have `"adaptation_applied": false` and `"strategy": "none"`.
 - **Conclusion:** within the retained window the engine never produced an adaptation. Even if it had, nothing would have delivered it to a honeypot session.
 
-### 2. Cloud-API mock
+### 2. Cloud-API mock (`services/cloud-api-mock/src/main.py`)
 
-- In `services/cloud-api-mock/src/main.py`, only `/aws/ec2/describe-instances` calls `adapt_response`, out of 26 endpoints.
-- It runs in a background task created **after** the handler has already decided to return the unmodified response, so the adapted content is never sent.
-- The logged event hard-codes `adaptation_applied=True` whether or not anything was adapted.
-- ClickHouse `cloud_api_requests` has no adaptation or intent columns, so that flag is dropped at ingest anyway.
-- The table holds 574 rows for 49 distinct events (deduplicated with `uniqExact(event_id)`), the last on 2026-12-07.
+- **`/aws/ec2/describe-instances`:**
+  - It calls `adapt_response` in a background task, *after* the handler has already chosen to return the unmodified response. The adapted content is never sent.
+  - It nevertheless logged the adapted body with `adaptation_applied=True`.
+- **`/aws/sts/assume-role`:**
+  - When the intent is classified as `credential_hunting`, it swaps in AWS documentation example keys *before* returning. That adaptation is delivered.
+  - It logged `adaptation_applied=True` on every call, adapted or not.
+  - This path was found while making the fixes; the first version of this document missed it.
+- **Recorded data:** ClickHouse `cloud_api_requests` holds 574 rows for **49 distinct events** (deduplicated with `uniqExact(event_id)`). **All 49 are `describe-instances`**, from 2026-09-14 to 2026-12-07. No `assume-role` request was ever recorded. The table has no adaptation or intent columns.
 
 ### 3. Backend DDE v1 (`backend/api/deception_controller.py`)
 
-- `decide` is a deterministic policy over validated analysis state. Only the orchestration step is persisted, as `analysis_runs` rows with endpoint `deception:decide`. One such row exists. The decision itself is returned, not stored.
-- `apply` defaults to dry-run (`DECEPTION_DRY_RUN` is unset, so `"true"`), and dry-run returns `environment_changed: false`.
-- **Defect:** with `dry_run=false`, the three "executable adapters" (`synthetic_credential_adapter`, `decoy_cloud_resource_adapter`, `latency_throttle_adapter`) perform no I/O. They return `status: APPLIED` and `environment_changed: true` with descriptive details. No credential is planted, no mock profile is switched, no latency is added, and there is no verification step.
+- **`decide`:** a deterministic policy over validated analysis state. Before G9, only the orchestration step was persisted, as an `analysis_runs` row (`deception:decide`; one exists). The decision itself was returned, not stored.
+- **`apply`:** defaults to dry-run. `DECEPTION_DRY_RUN` is unset in the running API, so it is `"true"`, and dry-run returns `environment_changed: false`.
+- **Defect (fixed in G9):** with `dry_run=false`, three "executable adapters" performed no I/O but returned `status: APPLIED` and `environment_changed: true`:
+  - `synthetic_credential_adapter`;
+  - `decoy_cloud_resource_adapter`;
+  - `latency_throttle_adapter`.
 - The idempotency and cooldown stores are module-level dictionaries, lost on restart.
-- Since G9a these endpoints are not reachable from the dashboard (the proxy allow-list returns 404). They remain reachable on the API port from the VM itself.
+- Since G9a, `decide` and `apply` are not reachable from the dashboard: the proxy allow-list returns 404. They remain reachable on the API port from the VM itself.
 
-## What this means for the dashboard
+## What was done in G9 (approved scope: "truthful + recorded")
 
-- The dashboard must not show any session as "deceived", "applied" or "environment changed". It does not:
-  - G3 labelled the policy page a preview.
-  - G9 corrected that page's scope line. It said "Showing N of 224,907 decisions"; it now says these are previews for a sample of recent sessions.
-- There is no data a "deception outcomes" view could truthfully show today.
+**Attackers see nothing different. No live deception was enabled.**
 
-## What it would take (not done, needs your decision)
+1. **`apply` reports the truth.**
+   - The three adapters with no implementation return `CAPABILITY_NOT_EXECUTABLE`, with `environment_changed: false`, the reason, and the planned effect and parameters.
+   - They are not registered as applied, so a repeat is not reported as a duplicate.
+   - Dry-run behaviour is unchanged.
+2. **Cloud-mock logging is truthful.**
+   - `describe-instances` logs the response actually sent, with `adaptation_applied: false`, and adds `metadata.adaptation_computed_not_delivered`.
+   - `assume-role` sets `adaptation_applied` only when it actually changed the response. The response itself is unchanged.
+3. **Decisions and outcomes are persisted.** Every `decide` and `apply` call appends one row to the new ClickHouse table `deception_actions`.
+   - **Contents:** decision status, capability, fingerprint, evidence and context hashes, outcome, `environment_changed`, and parameters with secret-like values masked.
+   - **Behaviour:** append-only and best-effort; a storage failure never changes the API response.
+   - **Read path:** `GET /deception/actions`, with exact totals via `uniqExact(event_id)`, `LIMIT 1 BY event_id`, and no `FINAL`.
+   - **Where it shows:** the case file's deception state and the Deception policy page's **Recorded decisions** section.
+   - **Start:** recording begins at deployment. Earlier calls cannot be reconstructed.
 
-1. **Make `apply` honest:** when no adapter actually ran, return `CAPABILITY_NOT_EXECUTABLE` and `environment_changed: false` instead of `APPLIED` / `true`. This changes the behaviour of the research module (`deception_controller.py`), so I have not changed it without your approval.
-2. **Make the cloud-mock adaptation real or remove it:** either await the adaptation and return the adapted response (with an intent-classification latency cost on that endpoint), or stop logging `adaptation_applied=True`.
-3. **Persist decisions and outcomes:** an append-only `deception_actions` table with decision, fingerprint, adapter result, a verification probe, and who or what triggered it. Then a dashboard view of real outcomes.
-4. **Live action:** any non-dry-run apply against the honeypot needs your explicit approval first, per the standing rule.
+## Still open (needs your decision)
+
+1. **Real adapters.** No adapter changes anything. Making one real, or delivering the `describe-instances` adaptation, changes what live attackers see, and needs your explicit approval.
+2. **Verification.** `environment_changed` can only become true once an adapter can verify its own effect. No such probe exists.
+3. **Stream processor.** It still publishes `adaptation_applied`-type events, all with `adaptation_applied: false`, to a Redis stream nobody consumes. They are harmless, so I left them unchanged.

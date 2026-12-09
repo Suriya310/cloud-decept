@@ -29,6 +29,7 @@ import { getCountryName } from '@/lib/countries';
 import { normalizeIntent } from '@/lib/intents';
 import { evaluateThreat } from '@/lib/threatScore';
 import { safeCopyToClipboard } from '@/lib/clipboard';
+import RecordedDeceptionActions from '@/components/RecordedDeceptionActions';
 
 interface StrategyCatalogItem {
   id: string;
@@ -267,8 +268,8 @@ export default function AdaptationsPage() {
           </p>
           <p className="text-[11px] text-amber-300 mt-1.5 max-w-3xl">
             PREVIEW ONLY &mdash; NOT A RECORD OF APPLIED ACTIONS. Every entry below is computed in the browser from the
-            session&apos;s stored intent and skill level. No persisted deception-decision log exists yet, so nothing here
-            shows that a decoy, delay or containment was actually applied to any session.
+            session&apos;s stored intent and skill level, so nothing in the preview shows that a decoy, delay or containment
+            was applied. Decisions actually made by the backend engine are listed under &ldquo;Recorded decisions&rdquo;.
           </p>
         </div>
 
@@ -285,6 +286,8 @@ export default function AdaptationsPage() {
           </button>
         </div>
       </div>
+
+      <RecordedDeceptionActions />
 
       {/* Platform Baseline Capabilities */}
       <div className="space-y-3">

@@ -134,3 +134,22 @@ test('direct navigation and refresh keep filters and the case', async ({ page })
   await page.goBack();
   await expect(page).toHaveURL(/has_commands=true/);
 });
+
+test('deception page lists recorded decisions separately from the preview', async ({ page }) => {
+  await page.goto('/adaptations');
+  const section = page.getByTestId('recorded-deception');
+  await expect(section).toBeVisible();
+  await expect(section.getByText(/Recorded decisions/)).toBeVisible();
+  // Either an honest empty state or a table; never a claim of an environment change without a record.
+  await expect(section.getByTestId('recorded-deception-empty').or(section.locator('table'))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('PREVIEW ONLY')).toBeVisible();
+});
+
+test('overview newest sessions match the explorer total', async ({ page }) => {
+  await page.goto('/settings');
+  const r = await pageFetch(page, '/api/backend/explorer/overview-recent?hours=87600');
+  const e = await pageFetch(page, '/api/backend/explorer/sessions?source=external&sort=start_time&order=desc&limit=8&offset=0');
+  expect(r.status).toBe(200);
+  expect(r.json.total).toBe(e.json.total);
+  expect(r.json.items.map((i: any) => i.session_id)).toEqual(e.json.items.map((i: any) => i.session_id));
+});

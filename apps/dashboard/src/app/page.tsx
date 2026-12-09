@@ -63,7 +63,7 @@ export default function OverviewPage() {
 
   const [highValue, setHighValue] = useState<HighValueResponse | null>(null);
   const [highValueError, setHighValueError] = useState<string | null>(null);
-  const [recent, setRecent] = useState<{ items: ExplorerItem[]; total: number } | null>(null);
+  const [recent, setRecent] = useState<{ items: ExplorerItem[]; total: number; cacheAge: number } | null>(null);
   const [recentError, setRecentError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -83,10 +83,9 @@ export default function OverviewPage() {
   useEffect(() => {
     const ctrl = new AbortController();
     setRecentError(null);
-    const p: Record<string, string> = { source: 'external', sort: 'start_time', order: 'desc', limit: '8', offset: '0' };
-    if (timeWindowHours < 87600) p.start_from = new Date(Date.now() - timeWindowHours * 3600_000).toISOString().slice(0, 19);
-    api.explorerSessions(p, ctrl.signal)
-      .then((r) => setRecent({ items: r.items, total: r.total }))
+    // G9: same explorer query, computed server-side and cached for up to 15 s (age shown).
+    api.overviewRecent(timeWindowHours, ctrl.signal)
+      .then((r) => setRecent({ items: r.items, total: r.total, cacheAge: r.cache_age_seconds ?? 0 }))
       .catch((e) => { if (e?.name !== 'AbortError') { setRecent(null); setRecentError(e?.message || 'request failed'); } });
     return () => ctrl.abort();
   }, [timeWindowHours, reloadKey]);
@@ -730,6 +729,7 @@ export default function OverviewPage() {
             {recent && (
               <span className="text-[10px] text-slate-400">
                 {recent.items.length} of {recent.total.toLocaleString()}
+                {recent.cacheAge > 0 && <span data-testid="recent-cache-age"> · as of {recent.cacheAge}s ago</span>}
               </span>
             )}
           </div>

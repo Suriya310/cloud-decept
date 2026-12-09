@@ -136,7 +136,7 @@ The suite is in `apps/dashboard/e2e` and uses Playwright 1.49.1 in Docker. It ru
 | Area | Tests |
 |---|---|
 | Auth | sign-in, wrong password, off-site `next`, revoked session mid-use, viewer masking, no client toggle, admin reveal and re-mask |
-| Journeys A–F | source profile, then filter, then case, then back; high-value, then case, then timeline; 50-command case complete; header search; map country = explorer count; AI run history; deception preview labelled |
+| Journeys A–F | A: source profile, then filter, then case, then back keeps the filter; B: high-value, then case, then timeline (B2: 50-command case complete); C: header search, then case; D: map country = explorer count; E: AI run history; F: filtered CSV export has exactly the total's rows |
 | Edge | invalid IDs (400 / not-found), empty results, large source (paging, ≤500 rows), backend unavailable, slow backend, 504 timeout, failed export, missing fields |
 | Responsive | every page at 375, 800 and 1440 px with no page-level overflow; drawer |
 | Navigation | refresh and direct navigation on every page; every sidebar link |

@@ -35,6 +35,7 @@ try:
     )
     from backend.api.analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from backend.api.analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    from backend.api import deception_action_store as dstore
     from backend.api import source_classification as srccls
     from backend.api import session_explorer as sessexp
     from backend.api.forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
@@ -72,6 +73,7 @@ except ImportError:
     )
     from analysis_executor import execute_session_analysis, AnalysisExecutionResult
     from analysis_run_store import ANALYSIS_RUNS_DDL, build_analysis_run_row, persist_analysis_run
+    import deception_action_store as dstore
     import source_classification as srccls
     import session_explorer as sessexp
     from forensic_output_validator import VALIDATION_VERSION as FOV_VERSION
@@ -244,6 +246,8 @@ async def init_schemas():
         """,
         # Append-only record of analysis runs (orchestrate/execute/ai-analysis), no TTL.
         ANALYSIS_RUNS_DDL,
+        # G9: append-only record of deception decisions and apply outcomes, no TTL.
+        dstore.DECEPTION_ACTIONS_DDL,
     ]
 
     for table_sql in ch_tables:
@@ -1585,6 +1589,48 @@ async def explore_sessions(request: Request):
 
 HIGH_VALUE_MIN_SKILL = 4  # the existing triage rule: threat score (skill x 10) >= 40
 HIGH_VALUE_MAX_ITEMS = 20
+OVERVIEW_RECENT_CACHE_TTL = 15
+_OVERVIEW_RECENT_CACHE: dict = {}
+_OVERVIEW_RECENT_LOCKS: dict = {}
+
+
+@app.get("/explorer/overview-recent")
+async def overview_recent_sessions(hours: int = Query(87600, ge=1, le=87600)):
+    """
+    G9: the Overview's "most recent external sessions" panel. Exactly the explorer query
+    (source=external, newest first, 8 rows, exact total), with the window computed here and
+    the result cached for OVERVIEW_RECENT_CACHE_TTL seconds per window. Concurrent misses share
+    one query. `cache_age_seconds` says how old the answer is; the numbers mean the same as the
+    explorer's, they are just up to 15 s old.
+    """
+    now_m = time.monotonic()
+    hit = _OVERVIEW_RECENT_CACHE.get(hours)
+    if hit and now_m - hit[0] < OVERVIEW_RECENT_CACHE_TTL:
+        return {**hit[1], "cache_age_seconds": int(now_m - hit[0])}
+    lock = _OVERVIEW_RECENT_LOCKS.setdefault(hours, asyncio.Lock())
+    async with lock:
+        hit = _OVERVIEW_RECENT_CACHE.get(hours)
+        now_m = time.monotonic()
+        if hit and now_m - hit[0] < OVERVIEW_RECENT_CACHE_TTL:
+            return {**hit[1], "cache_age_seconds": int(now_m - hit[0])}
+        params = {"source": "external", "sort": "start_time", "order": "desc", "limit": "8", "offset": "0"}
+        if hours < 87600:
+            params["start_from"] = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S")
+        f, items, total, degraded = await _explorer_query(params, paginate=True)
+        body = {
+            "items": items,
+            "total": total,
+            "returned": len(items),
+            "window_hours": hours,
+            "filters": f.active(),
+            "degraded": degraded,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if not degraded:  # never keep a degraded answer
+            _OVERVIEW_RECENT_CACHE[hours] = (time.monotonic(), body)
+        return {**body, "cache_age_seconds": 0}
+
+
 HIGH_VALUE_CACHE_TTL = 60
 _HIGH_VALUE_CACHE: dict = {}
 HIGH_VALUE_RULES = [
@@ -2120,8 +2166,9 @@ async def get_session_case_file(session_id: str):
                     "confidence": None,
                 })
 
-    # 8. Adaptive Deception State - explicit honest state
-    # No persisted deception-decision record exists, so neither "applied" nor "not applied" can be claimed.
+    # 8. Adaptive Deception State - explicit honest state.
+    # G9: DDE v1 decide/apply calls are recorded in deception_actions from the G9 deployment on.
+    # Without a record, neither "applied" nor "not applied" can be claimed.
     adaptive_state = {
         "status": "NOT_RECORDED",
         "state": "NOT_RECORDED",
@@ -2129,7 +2176,31 @@ async def get_session_case_file(session_id: str):
         "decision": None,
         "reason": "No persisted deception-decision record exists for this session; whether any adaptation was applied is unknown.",
         "strategy": None,
+        "records": [],
     }
+    try:
+        recorded, _n = await _fetch_deception_actions(session_id, 5)
+        recorded = [r for r in recorded if r.get("endpoint") in ("decide", "apply") and r.get("session_id") == session_id]
+    except Exception as e:
+        logger.warning(f"deception_actions lookup failed for {session_id}: {e}")
+        recorded = []
+    if recorded:
+        latest = recorded[0]
+        changed = any(r["environment_changed"] for r in recorded)
+        adaptive_state = {
+            "status": latest.get("application_status") or "NOT_APPLIED",
+            "state": "RECORDED",
+            "action_taken": "environment_changed" if changed else None,
+            "decision": latest.get("decision_status"),
+            "reason": (
+                f"{len(recorded)} recorded DDE v1 call(s); latest: {latest.get('endpoint')} at {latest.get('recorded_at')} "
+                f"-> {latest.get('application_status')}. "
+                + ("An adapter reported a verified environment change." if changed
+                   else "None changed the environment (no adapter in this deployment performs changes).")
+            ),
+            "strategy": latest.get("selected_capability"),
+            "records": recorded,
+        }
 
     # 9. Unified Chronological Attack Timeline
     timeline_events = []
@@ -2656,6 +2727,62 @@ async def orchestrate_session_analysis_endpoint(
     return await execute_session_analysis_endpoint(session_id=session_id, force_tier=None)
 
 
+async def _record_deception_action(endpoint: str, decision: dict, application: Optional[dict] = None) -> None:
+    """Best-effort append of one decision/outcome to ClickHouse deception_actions (G9)."""
+    try:
+        row = dstore.build_deception_action_row(endpoint, decision, application)
+        await asyncio.to_thread(dstore.persist_deception_action, clickhouse_client, row)
+    except Exception as e:  # never affect the API response
+        logger.error(f"Could not record deception action ({endpoint}): {e}")
+
+
+DECEPTION_ACTIONS_MAX = 200
+
+
+async def _fetch_deception_actions(session_id: Optional[str], limit: int) -> tuple[list, int]:
+    where = f"WHERE session_id = '{escape_sql_literal(session_id)}'" if session_id else ""
+    res = await run_ch_query(
+        f"""
+        SELECT *, (SELECT uniqExact(event_id) FROM clouddecept.deception_actions {where}) AS total_rows
+        FROM clouddecept.deception_actions
+        {where}
+        ORDER BY recorded_at DESC, event_id DESC
+        LIMIT 1 BY event_id
+        LIMIT {int(limit)}
+        """
+    )
+    rows = list(res.named_results())
+    total = int(rows[0].get("total_rows") or 0) if rows else 0
+    return [dstore.shape_action(r) for r in rows], total
+
+
+@app.get("/deception/actions")
+async def list_deception_actions(
+    session_id: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=DECEPTION_ACTIONS_MAX),
+):
+    """
+    Recorded DDE v1 decisions and apply outcomes, newest first (G9). Read-only.
+    environment_changed is true only if an adapter actually changed something; no adapter
+    in this deployment does, so a recorded apply is DRY_RUN, BLOCKED or CAPABILITY_NOT_EXECUTABLE.
+    Records start at the G9 deployment; earlier calls were not recorded.
+    """
+    if session_id is not None and not srccls.is_valid_session_id(session_id):
+        raise HTTPException(status_code=400, detail="Invalid session_id format")
+    try:
+        items, total = await _fetch_deception_actions(session_id, limit)
+    except Exception as e:
+        logger.error(f"deception_actions query failed: {e}")
+        raise HTTPException(status_code=502, detail="Deception action history unavailable (ClickHouse query failed)")
+    return {
+        "items": items,
+        "total": total,
+        "truncated": total > len(items),
+        "environment_changed_count": sum(1 for i in items if i["environment_changed"]),
+        "recording_since": "G9 deployment (2026-12-09); earlier decide/apply calls were not recorded",
+    }
+
+
 @app.post("/sessions/{session_id}/deception/decide")
 @app.post("/api/sessions/{session_id}/deception/decide")
 async def decide_deception_endpoint(
@@ -2727,6 +2854,7 @@ async def decide_deception_endpoint(
     )
 
     decision = decide_deception_action(validated_state)
+    await _record_deception_action("decide", decision.to_dict())
     return decision.to_dict()
 
 
@@ -2811,6 +2939,7 @@ async def apply_deception_endpoint(
         analysis_context=analysis_context,
         dry_run=dry_run,
     )
+    await _record_deception_action("apply", result.decision, result.application)
     return result.to_dict()
 
 

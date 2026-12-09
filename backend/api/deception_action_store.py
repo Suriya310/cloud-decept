@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -58,15 +59,26 @@ COLUMNS = [
     "environment_changed", "action_parameters", "application_details",
 ]
 
-_SECRET_HINTS = ("secret", "password", "passwd", "token", "private_key")
+_SECRET_HINTS = ("secret", "password", "passwd", "token", "private_key", "apikey")
+# Name parts that mark a value as key material (api_key, key, signing-key, ...).
+_SECRET_PARTS = frozenset({"key", "pwd", "pass", "credentials", "creds"})
+# Identifiers, not secrets: kept so a record stays useful. access_key_id is the synthetic
+# decoy ID (NON_PRODUCTION_HONEY_TOKEN) the engine generates.
+_NOT_SECRET = frozenset({"access_key_id", "key_id"})
+
+
+def _is_secret_name(name: Any) -> bool:
+    n = str(name).lower()
+    if n in _NOT_SECRET:
+        return False
+    if any(h in n for h in _SECRET_HINTS):
+        return True
+    return any(p in _SECRET_PARTS for p in re.split(r"[^a-z0-9]+", n))
 
 
 def _mask(value: Any) -> Any:
     if isinstance(value, dict):
-        return {
-            k: ("[masked]" if any(h in str(k).lower() for h in _SECRET_HINTS) else _mask(v))
-            for k, v in value.items()
-        }
+        return {k: ("[masked]" if _is_secret_name(k) else _mask(v)) for k, v in value.items()}
     if isinstance(value, list):
         return [_mask(v) for v in value]
     return value

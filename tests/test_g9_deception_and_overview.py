@@ -59,6 +59,24 @@ class TestDeceptionActionStore(unittest.TestCase):
         self.assertEqual(params["nested"]["password"], "[masked]")
         self.assertEqual(params["resource_type"], "ec2")
 
+    def test_key_material_is_masked_but_identifiers_are_kept(self):
+        masked = ["api_key", "API-Key", "key", "signing_key", "apikey", "x_api_key", "private_key",
+                  "session_token", "db_password", "pwd", "client_secret", "aws_credentials"]
+        kept = ["access_key_id", "key_id", "keyword", "monkey", "keys_seen", "decoy_type",
+                "target_path", "resource_type", "username_hint", "synthetic_marker", "synthetic_credential_type"]
+        params = {n: "VALUE-" + n for n in masked + kept}
+        out = json.loads(dstore.build_deception_action_row("decide", {**DECISION, "action_parameters": params})["action_parameters"])
+        for n in masked:
+            self.assertEqual(out[n], "[masked]", n)
+        for n in kept:
+            self.assertEqual(out[n], "VALUE-" + n, n)
+
+    def test_engine_parameters_keep_their_decoy_id(self):
+        # The synthetic decoy ID the engine emits is an identifier, not a secret.
+        row = dstore.build_deception_action_row("decide", {**DECISION, "action_parameters": {
+            "access_key_id": "AKIA0000000000000000", "synthetic_marker": "NON_PRODUCTION_HONEY_TOKEN"}})
+        self.assertIn("AKIA0000000000000000", row["action_parameters"])
+
     def test_environment_changed_only_when_explicitly_true(self):
         for value, expected in ((True, 1), (False, 0), (None, 0), ("true", 0), (1, 0)):
             row = dstore.build_deception_action_row(

@@ -211,3 +211,53 @@ Deploying the G9 dashboard turns on the login. Until an account exists, nobody c
 3. Rollback: retag `cloud-decept-dashboard:rollback-pre-g9` as `latest` and recreate the container. This brings back the G8 dashboard without login. The new API stays compatible with it.
 
 Afterwards I'll remove the preview containers (`cd-g9-pg`, `cd-g9-api`, `cd-g9-dash`) and `/tmp/g9test`.
+
+---
+
+## 9. Follow-up: deception outcomes and Overview speed (commit `8b03615`)
+
+**Your choices:** "truthful + recorded" deception (no live delivery) and a short, labelled cache for the Overview.
+
+**Deception** (details in `docs/g9-deception-outcomes.md`):
+- **Apply is truthful.** The three adapters with no implementation now return `CAPABILITY_NOT_EXECUTABLE` with `environment_changed: false`. They used to return `APPLIED` / `true` without doing anything.
+- **Decisions and outcomes are recorded.** Every `decide` and `apply` call is appended to the new ClickHouse table `deception_actions`:
+  - parameters that look like secrets are masked;
+  - it is read through `GET /deception/actions` (exact `uniqExact` totals, no `FINAL`);
+  - it feeds the case file and a new **Recorded decisions** section on the Deception policy page.
+  - It currently has 0 rows. Recording started at this deployment, and nothing has called `decide` or `apply` since; the dashboard cannot call them.
+- **Cloud-API mock logging is truthful.**
+  - `describe-instances` logs what it actually sent, with `adaptation_applied=false` plus `adaptation_computed_not_delivered`.
+  - `assume-role` sets `adaptation_applied` only when it really changed the response.
+  - Attacker-visible responses are unchanged.
+- **Correction to §5:** `assume-role` does deliver an adaptation (example AWS keys when the intent is credential hunting). No such request appears in the recorded data, so the statement "no adaptation has reached an attacker" holds for the recorded data only.
+
+**Overview:**
+- A new `GET /explorer/overview-recent?hours=` runs the same explorer query, with the window computed on the server.
+- Results are cached for 15 s per window, and concurrent misses share one query. Degraded answers are never cached.
+- The panel shows "as of N s ago" when the answer comes from the cache.
+- **Measured on the preview:** about 1 s uncached, about 20 ms cached. The total (224,842 external sessions, all time) was identical to the uncached explorer.
+- Other explorer queries are unchanged.
+
+**Tests:**
+- Unit tests: 590/590.
+- Browser suite: 82/82, including new checks for the Recorded decisions section and for "Overview equals the explorer".
+- **Not exercised live:** `decide` and `apply`. The preview API writes to production ClickHouse, so a test call would have added rows to `analysis_runs` and `deception_actions`. The recording path is covered by unit tests.
+
+**Deployed images:**
+
+| Service | Now `latest` | Rollback tag |
+|---|---|---|
+| API | `g9-8b03615` | `rollback-pre-g9b` (= `g9-ebfa108`) |
+| Dashboard | `g9-8b03615` | `rollback-pre-g9b` (= `g9-5f46e71`); `rollback-pre-g9` and `rollback-pre-g8` kept |
+| Cloud-API mock | `g9-8b03615` | `rollback-pre-g9b` (the 2026-09-01 image) |
+
+- **The cloud-API mock** was redeployed. Its previous image matched the committed source exactly, so only the logging change shipped. Its public port 8080 is unchanged (it is a honeypot service).
+
+**Data after deploy:**
+- `analysis_runs` = 12. The two new rows are AI analyses run from your dashboard session at 08:37 and 08:47 UTC, not by me.
+- `session_summaries` = 890, including the fc8fe4601601 row.
+- `deception_actions` = 0.
+
+**Still open (needs your decision):**
+- No deception adapter changes anything.
+- Making one real, or delivering the cloud-mock adaptation, changes what live attackers see.

@@ -138,6 +138,7 @@ services:
       - "127.0.0.1:8004:8004"
     environment:
       - DASHBOARD_SERVICE_TOKEN=${DASHBOARD_SERVICE_TOKEN:-}
+      - DECEPTION_LIVE_TOKEN=${CD_DECEPTION_TOKEN:-}
       - CLICKHOUSE_HOST=clickhouse
       - CLICKHOUSE_PORT=8123
       - CLICKHOUSE_USER=${CLICKHOUSE_API_USER:-default}
@@ -390,6 +391,11 @@ services:
       - EVENT_COLLECTOR_URL=http://event-collector:8000
       - CLOUD_API_MOCK_URL=http://cloud-api-mock:8080
       - COWRIE_CONFIG=/cowrie/etc/cowrie.cfg
+      # G10 live credential honeytokens: off unless CD_HONEYTOKENS=on and a secret is set
+      - CD_HONEYTOKENS=${CD_HONEYTOKENS:-off}
+      - CD_HONEYTOKEN_SECRET=${CD_HONEYTOKEN_SECRET:-}
+      - CD_DECEPTION_TOKEN=${CD_DECEPTION_TOKEN:-}
+      - CD_DECEPTION_API_URL=http://backend-api:8004
       - LOG_LEVEL=INFO
     volumes:
       - cowrie_tty:/cowrie/tty

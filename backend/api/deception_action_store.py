@@ -125,6 +125,76 @@ def build_deception_action_row(
     }
 
 
+LIVE_ENDPOINT = "live:cowrie"
+LIVE_KEY_ID_RE = re.compile(r"^AKIA[A-Z2-7]{16}$")
+LIVE_FINGERPRINT_RE = re.compile(r"^[0-9a-f]{12}$")
+LIVE_PATH_RE = re.compile(r"^/[A-Za-z0-9._/-]{1,255}$")
+LIVE_EVENT_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+LIVE_SESSION_RE = re.compile(r"^([0-9a-f]{8,64}|unattributed)$")
+
+
+def validate_live_delivery(p: Dict[str, Any]) -> Optional[str]:
+    """None if the honeytoken delivery payload is well formed, else the reason."""
+    checks = (
+        ("event_id", LIVE_EVENT_ID_RE),
+        ("session_id", LIVE_SESSION_RE),
+        ("path", LIVE_PATH_RE),
+        ("access_key_id", LIVE_KEY_ID_RE),
+        ("fingerprint", LIVE_FINGERPRINT_RE),
+    )
+    for field, rx in checks:
+        if not isinstance(p.get(field), str) or not rx.match(p[field]):
+            return f"invalid {field}"
+    if p.get("synthetic_marker") != "NON_PRODUCTION_HONEY_TOKEN":
+        return "invalid synthetic_marker"
+    if not isinstance(p.get("policy_version"), str) or not re.match(r"^[a-z0-9.-]{1,40}$", p["policy_version"]):
+        return "invalid policy_version"
+    ts = p.get("delivered_at")
+    if not isinstance(ts, (int, float)) or not (1.6e9 < float(ts) < 4.1e9):
+        return "invalid delivered_at"
+    return None
+
+
+def build_live_delivery_row(p: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    A credential honeytoken the SSH honeypot actually served (G10). Unlike decide/apply,
+    this is a real change to what the attacker saw, so environment_changed is 1.
+    The secret part of the key is never received; only its 12-hex fingerprint is.
+    """
+    params = {
+        "path": p["path"],
+        "access_key_id": p["access_key_id"],  # synthetic decoy ID, kept for reuse matching
+        "fingerprint": p["fingerprint"],
+        "synthetic_marker": p["synthetic_marker"],
+    }
+    return {
+        "event_id": p["event_id"],
+        "recorded_at": datetime.fromtimestamp(float(p["delivered_at"]), tz=timezone.utc),
+        "session_id": p["session_id"],
+        "endpoint": LIVE_ENDPOINT,
+        "policy_version": p["policy_version"],
+        "decision_status": "DELIVERED",
+        "selected_capability": "SYNTHETIC_CREDENTIAL_DECOY",
+        "execution_mode": "LIVE_INLINE",
+        "reason_codes": _dumps(["CREDENTIAL_FILE_READ"]),
+        "action_fingerprint": "",
+        "forensic_evidence_hash": "",
+        "analysis_context_hash": "",
+        "application_status": "DELIVERED",
+        "dry_run": 0,
+        "environment_changed": 1,
+        "action_parameters": _dumps(_mask(params)),
+        "application_details": _dumps({"delivered_by": "cowrie", "served_once_per_session_and_path": True}),
+    }
+
+
+def insert_deception_action(client: Any, row: Dict[str, Any]) -> None:
+    """Insert one row; raises on failure (the caller reports it so the sender retries)."""
+    if client is None:
+        raise RuntimeError("no ClickHouse client")
+    client.insert(DECEPTION_ACTIONS_TABLE, [[row[c] for c in COLUMNS]], column_names=COLUMNS)
+
+
 def persist_deception_action(client: Any, row: Dict[str, Any]) -> bool:
     """Insert one row; never raises. Returns True on success."""
     if client is None:

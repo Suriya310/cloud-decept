@@ -269,7 +269,8 @@ export default function AdaptationsPage() {
           <p className="text-[11px] text-amber-300 mt-1.5 max-w-3xl">
             PREVIEW ONLY &mdash; NOT A RECORD OF APPLIED ACTIONS. Every entry below is computed in the browser from the
             session&apos;s stored intent and skill level, so nothing in the preview shows that a decoy, delay or containment
-            was applied. Decisions actually made by the backend engine are listed under &ldquo;Recorded decisions&rdquo;.
+            was applied. Decisions actually made by the backend engine, and decoy credentials the SSH honeypot actually
+            served, are listed under &ldquo;Recorded decisions&rdquo;.
           </p>
         </div>
 

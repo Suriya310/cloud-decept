@@ -2180,23 +2180,28 @@ async def get_session_case_file(session_id: str):
     }
     try:
         recorded, _n = await _fetch_deception_actions(session_id, 5)
-        recorded = [r for r in recorded if r.get("endpoint") in ("decide", "apply") and r.get("session_id") == session_id]
+        recorded = [
+            r for r in recorded
+            if r.get("endpoint") in ("decide", "apply", dstore.LIVE_ENDPOINT) and r.get("session_id") == session_id
+        ]
     except Exception as e:
         logger.warning(f"deception_actions lookup failed for {session_id}: {e}")
         recorded = []
     if recorded:
         latest = recorded[0]
         changed = any(r["environment_changed"] for r in recorded)
+        live = [r for r in recorded if r.get("endpoint") == dstore.LIVE_ENDPOINT]
         adaptive_state = {
             "status": latest.get("application_status") or "NOT_APPLIED",
             "state": "RECORDED",
             "action_taken": "environment_changed" if changed else None,
             "decision": latest.get("decision_status"),
             "reason": (
-                f"{len(recorded)} recorded DDE v1 call(s); latest: {latest.get('endpoint')} at {latest.get('recorded_at')} "
+                f"{len(recorded)} recorded deception record(s); latest: {latest.get('endpoint')} at {latest.get('recorded_at')} "
                 f"-> {latest.get('application_status')}. "
-                + ("An adapter reported a verified environment change." if changed
-                   else "None changed the environment (no adapter in this deployment performs changes).")
+                + (f"The SSH honeypot served synthetic decoy credentials to this session ({len(live)} file read(s) recorded)."
+                   if live else
+                   "None changed the environment (no decide/apply adapter in this deployment performs changes).")
             ),
             "strategy": latest.get("selected_capability"),
             "records": recorded,
@@ -2774,13 +2779,112 @@ async def list_deception_actions(
     except Exception as e:
         logger.error(f"deception_actions query failed: {e}")
         raise HTTPException(status_code=502, detail="Deception action history unavailable (ClickHouse query failed)")
+    reuse_error = False
+    live_items = [i for i in items if i.get("endpoint") == dstore.LIVE_ENDPOINT]
+    if live_items:
+        key_ids = sorted({(i.get("action_parameters") or {}).get("access_key_id") for i in live_items} - {None})
+        try:
+            reuse = await _honeytoken_reuse(key_ids)
+        except Exception as e:
+            logger.error(f"honeytoken reuse query failed: {e}")
+            reuse, reuse_error = None, True
+        for i in live_items:
+            kid = (i.get("action_parameters") or {}).get("access_key_id")
+            if reuse is None or not kid:
+                i["reuse"] = None
+                continue
+            seen = reuse.get(kid, [])
+            i["reuse"] = {
+                "sessions": seen,
+                "other_sessions": sum(1 for s in seen if s["session_id"] != i.get("session_id")),
+            }
     return {
         "items": items,
         "total": total,
         "truncated": total > len(items),
         "environment_changed_count": sum(1 for i in items if i["environment_changed"]),
-        "recording_since": "G9 deployment (2026-12-09); earlier decide/apply calls were not recorded",
+        "live_delivery_count": len(live_items),
+        "reuse_unavailable": reuse_error,
+        "recording_since": (
+            "decide/apply: G9 deployment (2026-12-09), earlier calls were not recorded; "
+            "live honeytoken deliveries: from the moment the honeypot switch is turned on"
+        ),
     }
+
+
+HONEYTOKEN_REUSE_MAX_KEYS = 200
+
+
+async def _honeytoken_reuse(key_ids: list) -> dict:
+    """
+    For each delivered decoy key ID: the sessions whose typed commands contain it (any
+    session, including the one it was served to), first time seen and how many commands.
+    Commands are the only place a reuse is visible to this deployment: the keys are valid
+    nowhere, so use against real AWS is rejected by AWS and never reaches us.
+    """
+    keys = [k for k in key_ids if isinstance(k, str) and dstore.LIVE_KEY_ID_RE.match(k)][:HONEYTOKEN_REUSE_MAX_KEYS]
+    if not keys:
+        return {}
+    arr = ", ".join(f"'{k}'" for k in keys)  # validated: AKIA + base32 only
+    res = await run_ch_query(
+        f"""
+        SELECT key, session_id, min(timestamp) AS first_seen, uniqExact(event_id) AS commands
+        FROM clouddecept.commands
+        ARRAY JOIN [{arr}] AS key
+        WHERE position(command, key) > 0
+        GROUP BY key, session_id
+        ORDER BY first_seen
+        LIMIT 1000
+        """
+    )
+    out: dict = {}
+    for r in res.named_results():
+        out.setdefault(r["key"], []).append({
+            "session_id": r["session_id"],
+            "first_seen": str(r["first_seen"]),
+            "commands": int(r["commands"]),
+        })
+    return out
+
+
+DECEPTION_LIVE_TOKEN_HEADER = "X-CD-Deception-Token"
+DECEPTION_LIVE_BODY_MAX = 4096
+
+
+@app.post("/internal/deception/live-deliveries", status_code=201, include_in_schema=False)
+async def record_live_delivery(request: Request):
+    """
+    G10: the SSH honeypot reports a credential honeytoken it actually served.
+    Internal only: requires the shared token DECEPTION_LIVE_TOKEN (>= 32 chars); answers 404
+    otherwise, so the route is indistinguishable from a missing one. Not in the dashboard
+    proxy allow-list. Idempotent per event_id (reads deduplicate with LIMIT 1 BY event_id).
+    """
+    import hmac as _hmac
+    configured = os.getenv("DECEPTION_LIVE_TOKEN", "")
+    given = request.headers.get(DECEPTION_LIVE_TOKEN_HEADER, "")
+    if len(configured) < 32 or not _hmac.compare_digest(given.encode(), configured.encode()):
+        raise HTTPException(status_code=404, detail="Not Found")
+    body = await request.body()
+    if len(body) > DECEPTION_LIVE_BODY_MAX:
+        raise HTTPException(status_code=413, detail="payload too large")
+    try:
+        payload = json.loads(body)
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="invalid payload")
+    reason = dstore.validate_live_delivery(payload)
+    if reason:
+        raise HTTPException(status_code=422, detail=reason)
+    row = dstore.build_live_delivery_row(payload)
+    try:
+        async with clickhouse_lock:
+            await asyncio.to_thread(dstore.insert_deception_action, clickhouse_client, row)
+    except Exception as e:
+        logger.error(f"live honeytoken delivery {row['event_id']} not stored: {e}")
+        raise HTTPException(status_code=503, detail="not stored; retry")
+    logger.info(f"live honeytoken delivery recorded: session={row['session_id']} event={row['event_id']}")
+    return {"recorded": True, "event_id": row["event_id"]}
 
 
 @app.post("/sessions/{session_id}/deception/decide")

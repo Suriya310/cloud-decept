@@ -44,8 +44,11 @@ class CommandAWS(HoneyPotCommand):
     def _call_api_mock(self, endpoint, method='GET', body=None):
         """Make a request to the cloud-api-mock service"""
         try:
-            # Use the Cowrie session ID for consistency
-            session_id = getattr(self.protocol, 'id', 'unknown')
+            # Use the Cowrie session ID (the "session" field of every Cowrie event), so the
+            # cloud-API mock's records join to the SSH session. G10: protocol.id does not
+            # exist in Cowrie 3, which made every request "unknown".
+            identity = getattr(getattr(self.protocol, 'events', None), 'identity', None) or {}
+            session_id = identity.get('session') or 'unknown'
             url = f"http://cloud-api-mock:8080{endpoint}"
             headers = {
                 "Content-Type": "application/json",

@@ -41,10 +41,16 @@ COPY --from=builder /install /usr/local
 COPY --chown=cowrie:cowrie commands/aws.py /usr/local/lib/python3.11/site-packages/cowrie/commands/aws.py
 COPY --chown=cowrie:cowrie commands/azure.py /usr/local/lib/python3.11/site-packages/cowrie/commands/azure.py
 COPY --chown=cowrie:cowrie commands/gcp.py /usr/local/lib/python3.11/site-packages/cowrie/commands/gcp.py
+# G10: live credential honeytokens (no-op unless CD_HONEYTOKENS=on and a secret is set)
+COPY --chown=cowrie:cowrie commands/honeytoken_core.py /usr/local/lib/python3.11/site-packages/cowrie/commands/honeytoken_core.py
+COPY --chown=cowrie:cowrie commands/cd_honeytoken.py /usr/local/lib/python3.11/site-packages/cowrie/commands/cd_honeytoken.py
 
 # Correctly extend Cowrie's existing command_modules list with our commands
 # We append to the existing list rather than replacing it
 RUN sed -i '/command_modules = \[/a\    "aws",\n    "azure",\n    "gcp",' /usr/local/lib/python3.11/site-packages/cowrie/commands/__init__.py
+# G10: load the honeytoken module at startup (it registers no commands)
+RUN sed -i '/command_modules = \[/a\    "cd_honeytoken",' /usr/local/lib/python3.11/site-packages/cowrie/commands/__init__.py \
+    && grep -q '"cd_honeytoken"' /usr/local/lib/python3.11/site-packages/cowrie/commands/__init__.py
 
 # Create cowrie user
 RUN useradd --create-home --shell /bin/bash --uid 1000 cowrie && \
